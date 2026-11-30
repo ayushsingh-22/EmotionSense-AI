@@ -4,6 +4,7 @@ import { strictPgConfig } from '../lib/pgStrictTls.js';
 import journalGenerator from './journalGenerator.js';
 import prisma from '../lib/prisma.js';
 import logger from '../utils/logger.js';
+import { purgeRecommendationRuns } from '../recommendations/service.js';
 import { normalizeNodeEnv } from '../config/environment.js';
 
 /**
@@ -27,6 +28,17 @@ export class CronScheduler {
     this.cronSchedule = process.env.JOURNAL_CRON_SCHEDULE || '30 23 * * *';
     this.isRunning = false;
     this.cronTask = null;
+    // Phase 3-1 retention: suggestions without consent after 30 days, consented after 180 days.
+    this.purgeRecommendations = () => purgeRecommendationRuns(prisma);
+  }
+
+  /** Never fails the nightly run; logs only a count. */
+  async runRetention() {
+    try {
+      const count = await this.purgeRecommendations();
+      logger.info({ event: 'recommendation retention purge', count });
+      return count;
+    } catch (error) { logger.error({ event: 'recommendation retention purge', code: typeof error?.code === 'string' && /^P\d{4}$/.test(error.code) ? error.code : undefined }); return null; }
   }
 
   /**
@@ -81,7 +93,8 @@ export class CronScheduler {
       this.assertLock = () => { if (disconnected) throw new Error('Journal lock connection lost'); };
       const summary = await this.generateNightlyJournals(date);
       this.assertLock();
-      return { started: true, ...summary };
+      const recommendationsPurged = await this.runRetention();
+      return { started: true, ...summary, recommendationsPurged };
     } finally {
       this.assertLock = null;
       if (locked && !disconnected) await client.query('SELECT pg_advisory_unlock($1, $2)', [183562, 202610]).catch(() => {});

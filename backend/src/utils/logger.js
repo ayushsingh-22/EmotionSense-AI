@@ -14,6 +14,7 @@ const allowedProviderCodes = new Set(['tls_certificate_error','provider_network_
 const allowedEvents = new Set([
   'gmail refresh token invalid', 'email configuration incomplete',
   'data export completed', 'data export denied', 'data export too large', 'data export rate limited', 'data export failed',
+  'recommendation run created', 'recommendation selected', 'recommendation history cleared', 'recommendation retention purge',
   'http request', 'auth register rejected', 'auth password minimum mismatch', 'auth email sent', 'auth email delivery failed',
   'email provider check', 'emergency alert delivery failed'
 ]);
@@ -38,6 +39,12 @@ function fields(args) {
     if (allowedEvents.has(value.event)) out.event = value.event;
     if (allowedMethods.has(value.method)) out.method = value.method;
     if (typeof value.ok === 'boolean') out.ok = value.ok;
+    // Recommendation fields: never feelings, energy, distress or content titles.
+    if (typeof value.rulesVersion === 'string' && /^rules-v\d+(\.\d+)?$/.test(value.rulesVersion)) out.rulesVersion = value.rulesVersion;
+    if (Number.isInteger(value.itemCount) && value.itemCount >= 0 && value.itemCount <= 3) out.itemCount = value.itemCount;
+    if (typeof value.personalized === 'boolean') out.personalized = value.personalized;
+    if (Number.isInteger(value.position) && value.position >= 1 && value.position <= 3) out.position = value.position;
+    if (Number.isInteger(value.count) && value.count >= 0 && value.count <= 10000000) out.count = value.count;
     if (allowedTriggers.has(value.trigger)) out.trigger = value.trigger;
     const route = safeRoute(value.route);
     if (route) out.route = route;
