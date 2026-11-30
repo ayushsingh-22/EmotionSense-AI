@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 export const SYNTHETIC_DOMAIN = '@example.invalid';
 // Every prefix used by a suite or probe in tests/.
-export const SYNTHETIC_PREFIXES = Object.freeze(['phase2a-test-', 'spike-test-', 'spike-cold-', 'wellbeing-test-', 'catalog-test-', 'export-test-']);
+export const SYNTHETIC_PREFIXES = Object.freeze(['phase2a-test-', 'spike-test-', 'spike-cold-', 'wellbeing-test-', 'catalog-test-', 'export-test-', 'reco-test-']);
 
 export const syntheticWhere = prefixes => {
   if (!prefixes.length || prefixes.some(p => typeof p !== 'string' || !/^[a-z0-9-]+-$/.test(p))) throw new Error('Invalid synthetic prefix');

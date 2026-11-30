@@ -1,5 +1,6 @@
 import { mountEntries } from '../wellbeing/entries.js';
 import { mountActivity } from '../wellbeing/activity.js';
+import { mountRecommendations } from './recommendationRoutes.js';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import { NOTICE_VERSIONS, currentConsent, changeConsent } from '../wellbeing/consents.js';
@@ -30,6 +31,7 @@ export function createWellbeingRouter(db){
   try{const result=await db.$transaction(async tx=>{if(b.purpose==='emergency_alert_sharing'){await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`emergency-contact:${req.userId}`}, 0))::text`;const contact=await tx.emergencyContact.findUnique({where:{userId:req.userId},select:{notifyEnabled:true}});if(b.granted&&!contact)return null;if(contact)await tx.emergencyContact.update({where:{userId:req.userId},data:{notifyEnabled:b.granted}})}return changeConsent(tx,req.userId,b.purpose,b.granted,b.noticeVersion)});if(!result)return invalid(res);return res.status(result.changed?201:200).json({data:view(b.purpose,result.row)})}catch{return unavailable(res)} });
  mountEntries(router,db);
  mountActivity(router,db);
+ mountRecommendations(router,db);
  return router;
 }
 export function requireVoiceConsent(db){return async(req,res,next)=>{try{const row=await currentConsent(db,req.userId,'voice_processing');if(!row?.granted)return fail(res,403,'CONSENT_REQUIRED','Consent required');return next()}catch{return unavailable(res)}}}

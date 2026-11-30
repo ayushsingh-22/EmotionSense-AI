@@ -238,7 +238,10 @@ test('activity log, recommendations and sign-in history are included without sec
   assert.equal(doc.activityLog[0].chatSessionId, 's1');
   assert.deepEqual(doc.activityLog[0].emotionData, { emotion: 'joy' });
   assert.deepEqual(doc.recommendations.map(x => x.rulesVersion), ['rules-v1']);
-  assert.equal(doc.recommendations[0].items[0].reasonCode, 'calm');
+  assert.deepEqual(doc.recommendations[0].items[0].reasonCodes, ['calm']);
+  assert.equal(doc.recommendations[0].contextCode, undefined, 'raw context_code is decoded, not exported');
+  assert.deepEqual(doc.recommendations[0].context, { timeOfDay: null, minutes: null });
+  assert.equal(doc.recommendations[0].personalized, false);
   // Two rotations of one family collapse to one sign-in; the revoked older family is inactive.
   assert.equal(doc.loginSessions.length, 2);
   const [old, current] = doc.loginSessions;

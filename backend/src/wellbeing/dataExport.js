@@ -1,4 +1,5 @@
 // Phase 2C-6: builds a JSON copy of one user's own data.
+import { decodeContext } from '../recommendations/contextCode.js';
 //
 // Every query below is constrained to the requesting user's id and uses an
 // explicit `select`; nothing is spread from a full row. Free-form JSON columns
@@ -96,7 +97,7 @@ export const README = Object.freeze({
     emergencyContact: 'The emergency contact you entered and whether alerts to them are switched on (notifyEnabled). null means no contact is saved.',
     alerts: 'Records of emergency alerts: only when they happened and their outcome. Message excerpts and the contact\'s address are not repeated here.',
     activityLog: 'MindHaven\'s running log of your activity (chat messages, analyses and similar events) with the emotion data recorded for each, oldest first. It overlaps with the chat and emotion analysis sections.',
-    recommendations: 'Activity recommendations MindHaven produced for you, with the catalog items suggested, their order and reason codes, and whether you picked one.',
+    recommendations: 'Activity suggestions MindHaven produced for you: the catalog items suggested, their order and reason codes, whether you picked one and the activity it started. Time of day and time available are always shown; the feeling and energy you entered appear only for suggestions made while personalised suggestions were on. Clearing your suggestion history removes these records.',
     loginSessions: 'Your sign-in history: one entry per sign-in, with the device label (if any), when it started, was last used and expires, and whether it is still active or was signed out.'
   },
   notIncluded: 'For your security this file never contains your password or its stored hash, sign-in tokens or refresh tokens (only the sign-in history above), verification or reset codes, server keys, or any other person\'s account data. Copies that third-party AI, speech or email providers may have processed are held by those providers and are not part of this file.'
@@ -210,9 +211,15 @@ export async function buildUserExport(db, userId, { maxBytes = EXPORT_MAX_BYTES,
     const recommendations = await collect(tx.recommendationRun, {
       where: own,
       select: { id: true, moodCheckinId: true, rulesVersion: true, contextCode: true, createdAt: true,
-        items: { select: { contentItemId: true, position: true, score: true, reasonCode: true, selectedAt: true }, orderBy: { position: 'asc' } } },
+        items: { select: { contentItemId: true, position: true, score: true, reasonCode: true, selectedAt: true, activitySessionId: true }, orderBy: { position: 'asc' } } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]
-    }, budget);
+    }, budget, ({ contextCode, items, ...r }) => {
+      // Decoded context; feeling/energy appear only for runs made with personalisation consent.
+      const c = decodeContext(contextCode);
+      return { ...r, personalized: c.personalized,
+        context: { timeOfDay: c.timeOfDay, minutes: c.minutes, ...(c.personalized ? { feeling: c.feeling, energy: c.energy } : {}) },
+        items: items.map(({ reasonCode, ...i }) => ({ ...i, reasonCodes: reasonCode ? reasonCode.split('+') : [] })) };
+    });
 
     // Sign-in history: one entry per login (refresh-token family). Only
     // non-secret metadata is read; token hashes and replay data never are.

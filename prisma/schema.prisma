@@ -343,6 +343,7 @@ model ActivitySession {
   user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   contentItem ContentItem       @relation(fields: [contentItemId], references: [id], onDelete: Restrict)
   feedback    ActivityFeedback?
+  recommendationItems RecommendationItem[]
 
   @@index([userId, startedAt(sort: Desc)], map: "activity_sessions_user_time_idx")
   @@map("activity_sessions")
@@ -385,9 +386,14 @@ model RecommendationItem {
   score               Float?
   reasonCode          String?   @map("reason_code")
   selectedAt          DateTime? @map("selected_at") @db.Timestamptz(6)
+  // Phase 3-1: session started from this suggestion. Partial unique index (not expressible in Prisma),
+  // created in migration 20261129120000_recommendation_item_session:
+  //   UNIQUE INDEX recommendation_items_activity_session_id_key ON (activity_session_id) WHERE activity_session_id IS NOT NULL
+  activitySessionId   String?   @map("activity_session_id")
 
-  run         RecommendationRun @relation(fields: [recommendationRunId], references: [id], onDelete: Cascade)
-  contentItem ContentItem       @relation(fields: [contentItemId], references: [id], onDelete: Restrict)
+  run             RecommendationRun @relation(fields: [recommendationRunId], references: [id], onDelete: Cascade)
+  contentItem     ContentItem       @relation(fields: [contentItemId], references: [id], onDelete: Restrict)
+  activitySession ActivitySession?  @relation(fields: [activitySessionId], references: [id], onDelete: SetNull)
 
   @@unique([recommendationRunId, position])
   @@unique([recommendationRunId, contentItemId])

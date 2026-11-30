@@ -12,6 +12,8 @@ test('separate direct Postgres sessions prevent overlapping nightly runs', {skip
     const barrier=new Promise(resolve=>{release=resolve});let entered;
     const started=new Promise(resolve=>{entered=resolve});let runs=0;
     const first=new CronScheduler(),second=new CronScheduler();
+    // Shared development DB: never run the unscoped retention purge from this lock test.
+    first.purgeRecommendations=second.purgeRecommendations=async()=>0;
     first.generateNightlyJournals=async()=>{runs++;entered();await barrier;return {success:0}};
     second.generateNightlyJournals=async()=>{runs++;return {success:0}};
     const pending=first.runNightly();

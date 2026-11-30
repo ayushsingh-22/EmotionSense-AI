@@ -21,7 +21,7 @@ test('separate schedulers cannot overlap when advisory lock is held', async () =
   const old=process.env.DIRECT_URL, oldPooled=process.env.DATABASE_URL;process.env.DIRECT_URL='postgresql://localhost/test';process.env.DATABASE_URL='postgresql://localhost/test';let held=false;let release;
   const blocker=new Promise(resolve=>{release=resolve});let count=0;
   const factory=()=>{const c=new EventEmitter();c.connect=async()=>{};c.end=async()=>{};c.query=async sql=>{if(sql.includes('try_advisory')) {if(held)return {rows:[{locked:false}]};held=true;return {rows:[{locked:true}]}}held=false;return {rows:[]}};return c};
-  try {const a=new CronScheduler(), b=new CronScheduler();a.generateNightlyJournals=async()=>{count++;await blocker};b.generateNightlyJournals=async()=>{count++};const first=a.runNightly({clientFactory:factory});await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(await b.runNightly({clientFactory:factory}),{started:false});release();await first;assert.equal(count,1)}
+  try {const a=new CronScheduler(), b=new CronScheduler();a.purgeRecommendations=b.purgeRecommendations=async()=>0; /* never touch a real DB from unit tests */a.generateNightlyJournals=async()=>{count++;await blocker};b.generateNightlyJournals=async()=>{count++};const first=a.runNightly({clientFactory:factory});await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(await b.runNightly({clientFactory:factory}),{started:false});release();await first;assert.equal(count,1)}
   finally {release();if(old===undefined)delete process.env.DIRECT_URL;else process.env.DIRECT_URL=old;if(oldPooled===undefined)delete process.env.DATABASE_URL;else process.env.DATABASE_URL=oldPooled}
 });
 test('nightly skips existing generated journal on repeat and new generator instance', async () => {
@@ -54,4 +54,16 @@ test('a lost lock aborts the nightly write', async () => {
   const g=new JournalGenerator({db,storage});g.getDateRangeIST=()=>({startTime:new Date(),endTime:new Date()});g.aggregateEmotions=()=>({emotionCounts:{},primaryEmotion:'neutral',totalMessages:1});g.generateJournalContent=async()=> 'synthetic';g.parseJournalSections=()=>({});
   await assert.rejects(g.generateDailyJournal('u','2026-01-01',{ensureLock:()=>{throw new Error('lock lost')}}));
   assert.equal(writes,0);
+});
+
+test('nightly run applies recommendation retention once and never fails the run when the purge errors', async () => {
+  const oldDirect=process.env.DIRECT_URL, oldDatabase=process.env.DATABASE_URL;
+  process.env.DIRECT_URL='postgresql://db.invalid/test'; process.env.DATABASE_URL='postgresql://db-pooler.invalid/test';
+  const client={on(){},connect:async()=>{},query:async sql=>/pg_try_advisory_lock/.test(sql)?{rows:[{locked:true}]}:{rows:[]},end:async()=>{}};
+  try {
+    const ok=new CronScheduler(); let calls=0; ok.generateNightlyJournals=async()=>({success:1}); ok.purgeRecommendations=async()=>{calls++;return 7};
+    const r=await ok.runNightly({clientFactory:()=>client}); assert.equal(calls,1); assert.equal(r.recommendationsPurged,7); assert.equal(r.started,true);
+    const broken=new CronScheduler(); broken.generateNightlyJournals=async()=>({success:1}); broken.purgeRecommendations=async()=>{throw Object.assign(new Error('db'),{code:'P1001'})};
+    const r2=await broken.runNightly({clientFactory:()=>client}); assert.equal(r2.started,true); assert.equal(r2.recommendationsPurged,null);
+  } finally { if(oldDirect===undefined) delete process.env.DIRECT_URL; else process.env.DIRECT_URL=oldDirect; if(oldDatabase===undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL=oldDatabase; }
 });
