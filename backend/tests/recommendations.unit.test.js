@@ -177,7 +177,8 @@ test('consent granted: history is read, feeling/energy stored in context_code; d
   for (const history of ['activityFeedback', 'activitySession', 'moodCheckin']) assert.ok(touched.some(t => t.startsWith(history)), `${history} not read with consent`);
   assert.equal(data.personalized, true);
   assert.equal(created[0].contextCode, 'v1|tod=late_evening|t=none|f=overwhelmed|e=high|c=1');
-  assert.ok(data.support && data.support.reviewStatus === 'PENDING_SAFETY_REVIEW');
+  assert.deepEqual(Object.keys(data.support).sort(), ['body', 'contacts', 'title']);
+  assert.ok(!/reviewStatus|PENDING_SAFETY_REVIEW/.test(JSON.stringify(data)), 'internal review marker never sent');
   assert.ok(!JSON.stringify(created).includes('distress'));
 }));
 

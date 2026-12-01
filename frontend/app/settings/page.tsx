@@ -12,6 +12,7 @@ import { GradientHeader } from '@/components/ui/GradientHeader';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { WellbeingSettings } from '@/components/WellbeingSettings';
 import { DataExportSettings } from '@/components/DataExportSettings';
+import { ClearSuggestionHistory } from '@/components/recommendations/ClearSuggestionHistory';
 
 
 export default function SettingsPage() {
@@ -27,6 +28,7 @@ export default function SettingsPage() {
         icon={<SettingsIcon className="h-10 w-10 text-primary" />}
       />
       <WellbeingSettings />
+      <ClearSuggestionHistory />
       <DataExportSettings />
 
       {/* Appearance Settings */}
