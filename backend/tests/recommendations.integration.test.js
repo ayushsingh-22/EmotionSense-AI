@@ -58,7 +58,8 @@ test('create without consent stores no feeling; ownership: other users cannot se
 
 test('distress without feeling: support block above items, grounding only, nothing about distress stored', async () => {
   const r = await as(appFresh(), tokenA).post('/api/me/recommendations', { distress: true });
-  assert.equal(r.status, 201); assert.equal(r.body.data.support.reviewStatus, 'PENDING_SAFETY_REVIEW');
+  assert.equal(r.status, 201); assert.deepEqual(Object.keys(r.body.data.support).sort(), ['body', 'contacts', 'title']);
+  assert.ok(!/reviewStatus|PENDING_SAFETY_REVIEW/.test(JSON.stringify(r.body)), 'internal review marker never in the API response');
   assert.ok(r.body.data.items.every(i => ['breathing', 'meditation'].includes(i.type)));
   const stored = await prisma.recommendationRun.findUnique({ where: { id: r.body.data.runId }, select: { contextCode: true } });
   assert.ok(!/distress|overwhelmed/.test(stored.contextCode));

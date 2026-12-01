@@ -39,9 +39,9 @@ test('a play-through whose last timeupdate is slightly early still counts; unkno
   assert.equal(createPlayTracker().stopOutcome(Number.NaN), 'abandoned');
 });
 
-test('library page renders the Loop toggle and wires loop, tracking and outcome into playback', () => {
-  const src = fs.readFileSync(new URL('../app/library/page.tsx', import.meta.url), 'utf8');
-  for (const needle of ['loop={loop}', 'onTimeUpdate=', 'setLoop(defaultLoop(detail.type))', 'finish(outcome())', 'stopOutcome(length.current)', '>Loop</label>'])
+test('shared ActivityPlayer (used by Library and Suggestions) wires loop, tracking and outcome into playback', () => {
+  const src = fs.readFileSync(new URL('../components/ActivityPlayer.tsx', import.meta.url), 'utf8');
+  for (const needle of ['loop={loop}', 'onTimeUpdate=', 'useState(defaultLoop(content.type))', 'finish(outcome())', 'stopOutcome(length.current)', '>Loop</label>'])
     assert.ok(src.includes(needle), needle);
   assert.ok(!src.includes("finish('abandoned')"), 'no unconditional abandon on stop');
 });

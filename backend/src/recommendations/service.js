@@ -69,7 +69,7 @@ export async function createRecommendationRun(db, userId, input, { now = new Dat
   const textCtx = { feeling: input.feeling, minutes: input.minutes, timeOfDay: result.timeOfDay };
   return {
     runId: run.id, rulesVersion: RULES_VERSION, personalized,
-    support: needsSupport(input) ? { title: SUPPORT_BLOCK.title, body: [...SUPPORT_BLOCK.body], contacts: SUPPORT_BLOCK.contacts.map(c => ({ ...c })), reviewStatus: SUPPORT_BLOCK.reviewStatus } : null,
+    support: needsSupport(input) ? { title: SUPPORT_BLOCK.title, body: [...SUPPORT_BLOCK.body], contacts: SUPPORT_BLOCK.contacts.map(c => ({ ...c })) } : null, // reviewStatus is internal only, never sent
     items: result.items.map(i => ({ position: i.position, contentItemId: i.contentItemId, title: i.item.title, type: i.item.type, durationSeconds: i.item.durationSeconds,
       imageUrl: i.item.imageUrl, hasAudio: i.item.hasAudio, reasonCodes: i.reasonCodes, reason: reasonText(i.reasonCodes, { ...textCtx, type: i.item.type }) })),
     emptyReason: result.items.length ? null : 'NO_MATCHING_ACTIVITY'
