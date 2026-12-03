@@ -10,7 +10,7 @@ export function YouLinks() {
     <>
       <HubLinks title="You" description="Manage your account, preferences and privacy." links={[
         ...(user ? [{ href: "/profile", label: "Profile", description: "Manage your account and emergency contact." }] :
-          [{ href: "/auth/login", label: "Sign in", description: "Return to your MindHaven account." },
+          [{ href: "/auth/login", label: "Log in", description: "Return to your MindHaven account." },
            { href: "/auth/signup", label: "Create an account", description: "Set up your own space." }]),
         { href: "/settings", label: "Settings", description: "Find accessibility, privacy and consent settings." },
         { href: "/privacy", label: "Privacy policy", description: "Read how MindHaven handles your information." },

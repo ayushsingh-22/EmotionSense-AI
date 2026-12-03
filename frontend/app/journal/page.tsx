@@ -208,9 +208,9 @@ export default function JournalPage() {
       <div className="container mx-auto px-4 py-8">
         <Card className="p-8 text-center">
           <BookOpen className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-          <h2 className="text-2xl font-bold mb-2">Sign In Required</h2>
+          <h2 className="text-2xl font-bold mb-2">Log in required</h2>
           <p className="text-muted-foreground">
-            Please sign in to view your journals
+            Please log in to view your journals
           </p>
         </Card>
       </div>

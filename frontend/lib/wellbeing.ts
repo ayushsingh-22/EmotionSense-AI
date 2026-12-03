@@ -35,6 +35,6 @@ export const wellbeing={
  finish:(id:string,status:'completed'|'abandoned')=>request<Envelope<Activity>>({url:`/api/me/activity-sessions/${id}`,method:'PATCH',data:{status}},true),
  feedback:(id:string,data:Record<string,unknown>)=>request({url:`/api/me/activity-sessions/${id}/feedback`,method:'POST',data},true),
 };
-export function userMessage(error:unknown){const e=error as {response?:{status?:number}};return e.response?.status===503?'Service waking up, please try again.':!e.response?'Not saved yet. Check your connection.':'Something went wrong. Please try again.'}
+export function userMessage(error:unknown){const e=error as {response?:{status?:number}};return e.response?.status===401?'Please log in to continue.':e.response?.status===503?'Service waking up, please try again.':!e.response?'Not saved yet. Check your connection.':'Something went wrong. Please try again.'}
 export const bytes=(s:string)=>new TextEncoder().encode(s).length;
 export const dateRange=()=>{const now=new Date(),from=new Date(now);from.setDate(from.getDate()-30);const local=(d:Date)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;return {from:local(from),to:local(now)}};

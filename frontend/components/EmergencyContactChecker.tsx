@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useChat } from '@/contexts/ChatContext';
 import { EmergencyContactModal } from '@/components/auth/EmergencyContactModal';
-import { fetchEmergencyContactStatus, isRecoverableApiError } from '@/lib/api';
+import { fetchEmergencyContactStatus, isRecoverableApiError, LoginRequiredError } from '@/lib/api';
 
 /**
  * Component that checks if user needs to add an emergency contact.
@@ -44,7 +44,7 @@ export function EmergencyContactChecker() {
           }, 1000);
         }
       } catch (error) {
-        if (!isRecoverableApiError(error)) console.error('Unable to check emergency contact status.');
+        if (!(error instanceof LoginRequiredError) && !isRecoverableApiError(error)) console.error('Unable to check emergency contact status.');
         // Don't show the nudge if there's an error
       } finally {
         setChecked(true);

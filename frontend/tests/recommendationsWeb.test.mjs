@@ -66,7 +66,7 @@ test('client: every failure has a specific visible message (offline, 429, 503, 4
   assert.match(m.suggestionErrorMessage(e(503), 'load'), /waking up/);
   assert.match(m.suggestionErrorMessage(e(409), 'select'), /expired\. Get new suggestions/);
   assert.match(m.suggestionErrorMessage(e(404), 'select'), /no longer available\. Get new suggestions/);
-  assert.match(m.suggestionErrorMessage(e(401), 'select'), /sign in/);
+  assert.match(m.suggestionErrorMessage(e(401), 'select'), /log in/);
   assert.match(m.suggestionErrorMessage(e(400), 'create'), /wasn't accepted/);
   assert.match(m.suggestionErrorMessage(e(500), 'clear'), /Something went wrong/);
 });
@@ -146,7 +146,7 @@ test('distress without feeling: support + grounding cards render; no support blo
   assert.match(out, /Gentle things you could try/); assert.match(out, /A short, steady breathing guide/);
   assert.doesNotMatch(out, /<img/, 'distress cards leave the support view free of artwork');
   const calm = html(view(), { run: runOf() });
-  assert.doesNotMatch(calm, /data-section="support"/); assert.match(calm, /Suggestions for right now/);
+  assert.doesNotMatch(calm, /data-section="support"|Suggestions for right now/);
 });
 
 test('cards: up to 3 with artwork, title, duration, reason and Start; personalisation note links to You only when not personalised', () => {

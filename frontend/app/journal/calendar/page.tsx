@@ -87,9 +87,9 @@ export default function JournalCalendarPage() {
       <div className="container mx-auto px-4 py-12 max-w-4xl">
         <Card className="p-8 text-center">
           <CalendarDays className="mx-auto mb-4 h-14 w-14 text-muted-foreground" />
-          <h2 className="text-2xl font-semibold mb-2">Sign in required</h2>
+          <h2 className="text-2xl font-semibold mb-2">Log in required</h2>
           <p className="text-muted-foreground">
-            Please sign in to view your journal calendar.
+            Please log in to view your journal calendar.
           </p>
         </Card>
       </div>

@@ -30,7 +30,7 @@ test("shell landmarks, destinations, theme, skip link and route titles", async (
   await expect(page.locator("html")).toHaveClass(new RegExp(colorScheme || "light"));
   const nav = page.getByRole("navigation", { name: width < 1024 ? "Primary tabs" : "Primary", exact: true });
   const links = nav.getByRole("link");
-  await expect(links).toHaveText(["Home", "Talk", "Library", "Reflect", "You"]);
+  await expect(links).toHaveText(["Home", "Talk (log in required)", "Library (log in required)", "Reflect (log in required)", "You (log in required)"]);
   expect(await links.evaluateAll(nodes => nodes.map(node => node.getAttribute("href")))).toEqual(["/", "/talk", "/library", "/reflect", "/you"]);
   expect(await links.evaluateAll(nodes => nodes.every(node => {
     const rect = node.getBoundingClientRect();
@@ -47,8 +47,7 @@ test("shell landmarks, destinations, theme, skip link and route titles", async (
   await nav.getByRole("link", { name: "Reflect" }).click();
   await expect(page).toHaveTitle("Reflect | MindHaven");
   await expect(nav.getByRole("link", { name: "Reflect" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("link", { name: /journal calendar/i })).toHaveAttribute("href", "/journal/calendar");
-  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Log in to use your reflection tools" })).toBeVisible();
   await checkAccessibility(page);
 
   const output = process.env.PLAYWRIGHT_SCREENSHOT_DIR;
@@ -56,6 +55,64 @@ test("shell landmarks, destinations, theme, skip link and route titles", async (
     await mkdir(output, { recursive: true });
     await page.screenshot({ path: join(output, "shell-" + testInfo.project.name + ".png"), fullPage: true });
   }
+});
+
+test("signed-out protected routes gate API work and Log in returns to the requested page", async ({ page }) => {
+  test.setTimeout(120_000);
+  let loggedIn = false;
+  let tokenAllowed = false;
+  const protectedRequests: string[] = [];
+  await page.route("**/api/auth/session", route => route.fulfill({ json: loggedIn ? { user: { id: "library-fixture", name: "Test visitor" } } : {} }));
+  await page.route("**/api/auth/providers", route => route.fulfill({ json: { credentials: { id: "credentials", type: "credentials", name: "Credentials" } } }));
+  await page.route("**/api/auth/csrf", route => route.fulfill({ json: { csrfToken: "fixture" } }));
+  await page.route("**/api/auth/callback/credentials", route => {
+    loggedIn = true;
+    tokenAllowed = true;
+    return route.fulfill({ json: { url: new URL("/auth/login", route.request().url()).href } });
+  });
+  await page.route("**/api/access-token", route => {
+    protectedRequests.push("access-token");
+    const token = "fixture." + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url") + ".fixture";
+    return route.fulfill(tokenAllowed ? { json: { token } } : { status: 401, json: {} });
+  });
+  await page.route("http://localhost:8788/api/**", route => {
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    const path = new URL(route.request().url()).pathname;
+    protectedRequests.push(path);
+    if (path.includes("/emergency/check/")) return route.fulfill({ headers, json: { hasEmergencyContact: true } });
+    if (path.endsWith("/preferences")) return route.fulfill({ headers, json: { data: { accessibility: {} } } });
+    return route.fulfill({ headers, json: { data: [], nextCursor: null } });
+  });
+
+  const main = page.getByRole("main");
+  for (const path of ["/talk", "/chat", "/history", "/text", "/voice", "/multimodal", "/reflect",
+    "/mood", "/journal", "/journal/calendar", "/insights", "/suggestions", "/you", "/profile",
+    "/settings", "/setup/emergency-contact", "/auth/change-password", "/library?source=test"]) {
+    await page.goto(path);
+    await expect(main.getByRole("heading", { name: /^Log in to / })).toBeVisible();
+    await expect(main.getByText(/network failure|check your connection/i)).toHaveCount(0);
+  }
+  expect(protectedRequests).toEqual([]);
+  await expect(main.getByRole("heading", { name: "Log in to use your library" })).toBeVisible();
+  await checkAccessibility(page);
+  await main.getByRole("link", { name: "Log in" }).click();
+  await expect(page).toHaveTitle("Log in | MindHaven");
+  await expect(main.getByRole("heading", { name: "Log in" })).toBeVisible();
+  await main.getByLabel("Email").fill(["fixture", "example.test"].join("@"));
+  await main.getByLabel("Password", { exact: true }).fill("fixture-only");
+  await main.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/library\?source=test$/);
+  await expect(main.getByRole("heading", { name: "Activity library" })).toBeVisible();
+  await expect.poll(() => protectedRequests.includes("/api/content")).toBe(true);
+
+  protectedRequests.length = 0;
+  tokenAllowed = false;
+  await page.reload();
+  await expect(main.getByRole("heading", { name: "Log in to use your library" })).toBeVisible();
+  await expect(main.getByText(/network failure|check your connection/i)).toHaveCount(0);
+  expect(protectedRequests).toContain("access-token");
+  expect(protectedRequests).not.toContain("/api/content");
 });
 
 test("showcase uses visible labels, keyboard dialogs and accessible page geometry", async ({ page }) => {
@@ -109,12 +166,17 @@ const catalogueFixture: CatalogueFixture[] = [
 ];
 
 async function mockHomeApi(page: Page, unavailable = false) {
-  await page.clock.setFixedTime(new Date("2026-12-04T04:00:00Z"));
+  const now = new Date("2026-12-04T04:00:00Z");
+  await page.clock.setFixedTime(now);
   await page.route("**/api/auth/session", route => route.fulfill({ json: { user: { id: "home-fixture", name: "Maya Example" } } }));
   const token = "fixture." + Buffer.from(JSON.stringify({ exp: Date.parse("2026-12-05T04:00:00Z") / 1000 })).toString("base64url") + ".fixture";
   await page.route("**/api/access-token", route => route.fulfill({ json: { token } }));
   const requireFixture = createRequire(join(process.cwd(), "package.json"));
-  const { SUPPORT_BLOCK } = requireFixture("../backend/src/recommendations/reasons.js");
+  const { recommend, RULES_VERSION } = requireFixture("../backend/src/recommendations/engine.js");
+  const { reasonText, needsSupport, SUPPORT_BLOCK } = requireFixture("../backend/src/recommendations/reasons.js");
+  const catalog = (requireFixture("../content/catalog.json").items as (CatalogueFixture & { status: string; needTags: string[] })[])
+    .filter(item => item.status === "published")
+    .map(item => ({ ...item, hasAudio: Boolean(item.audio), imageUrl: item.image?.path ?? null }));
   const { title, body, contacts } = SUPPORT_BLOCK;
   const writes: { path: string; body: unknown }[] = [];
   const catalogueReads = new Set<string>();
@@ -138,20 +200,25 @@ async function mockHomeApi(page: Page, unavailable = false) {
       catalogueReads.add(catalogueItem.id);
       return route.fulfill({ headers, json: { data: { ...catalogueItem, imageUrl: catalogueItem.image.path, hasAudio: true } } });
     }
-    if (path === "/api/me/mood-checkins") return route.fulfill({ headers, json: { data: { id: "fixture-mood" } } });
+    if (path === "/api/me/mood-checkins") {
+      if (method === "POST") return route.fulfill({ headers, json: { data: { id: "fixture-mood" } } });
+      const entries = writes.filter(entry => entry.path === path).map(({ body }, index) => ({
+        ...(body as { moodLabel: string; energyScore?: number }), id: "fixture-mood-" + index, createdAt: now.toISOString(),
+      }));
+      return route.fulfill({ headers, json: { data: entries, nextCursor: null } });
+    }
     if (path === "/api/me/activity-sessions") return route.fulfill({ headers, json: { data: { id: "fixture-session" } } });
     if (path === "/api/me/recommendations" && method === "POST") {
       const input = request.postDataJSON();
-      const distress = !!input.distress;
-      const items = (distress ? catalogueFixture.slice(1) : catalogueFixture).map((item, position) => ({
-        position: position + 1, contentItemId: item.id, title: item.title, type: item.type,
-        durationSeconds: item.durationSeconds, hasAudio: true, imageUrl: item.image.path,
-        reasonCodes: [distress ? "grounding" : "fits_time"],
-        reason: distress ? "A short, steady breathing guide" : "This activity fits the time you chose",
+      const result = recommend(input, { now, userId: "home-fixture", timeZone: input.timezone, catalog, personalized: false });
+      const items = (result.items as { item: typeof catalog[number]; position: number; reasonCodes: string[] }[]).map(({ item, position, reasonCodes }) => ({
+        position, contentItemId: item.id, title: item.title, type: item.type,
+        durationSeconds: item.durationSeconds, hasAudio: item.hasAudio, imageUrl: item.imageUrl,
+        reasonCodes, reason: reasonText(reasonCodes, { feeling: input.feeling, minutes: input.minutes, timeOfDay: result.timeOfDay, type: item.type }),
       }));
       return route.fulfill({ headers, json: { data: {
-        runId: "home-suggestions-fixture", rulesVersion: "test", personalized: false,
-        support: distress ? { title, body, contacts } : null, items, emptyReason: null,
+        runId: "home-suggestions-fixture", rulesVersion: RULES_VERSION, personalized: false,
+        support: needsSupport(input) ? { title, body, contacts } : null, items, emptyReason: null,
       } } });
     }
     return route.fulfill({ headers, json: { data: [], sessions: [], success: true } });
@@ -160,28 +227,58 @@ async function mockHomeApi(page: Page, unavailable = false) {
   return { writes, catalogueReads };
 }
 
-async function captureHomeState(page: Page, screen: string, state: string, project: string) {
+async function captureHomeState(page: Page, screen: string, state: string, project: string, fullPage = true) {
   const root = process.env.PLAYWRIGHT_REDESIGN_SCREENSHOT_DIR;
   if (!root) return;
   const folder = join(root, screen);
   await mkdir(folder, { recursive: true });
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: join(folder, "app-" + state + "-" + project + ".png"), fullPage: true, animations: "disabled" });
+  if (fullPage) await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: join(folder, "app-" + state + "-" + project + ".png"), fullPage, animations: "disabled" });
+}
+
+async function checkActivityTones(page: Page, cards: string) {
+  const paints = await page.locator(cards).evaluateAll(nodes => {
+    const tone: Record<string, string> = { sleep: "tertiary-container", breathing: "secondary-container", meditation: "sunshine-container" };
+    const root = getComputedStyle(document.documentElement);
+    const surface = getComputedStyle(document.querySelector(".app-shell")!).backgroundColor;
+    return nodes.map(node => {
+      const color = getComputedStyle(node);
+      const token = tone[node.getAttribute("data-activity-type")!];
+      const expected = root.getPropertyValue("--" + token).trim().split(/\s+/).join(", ");
+      return { matches: color.backgroundColor === "rgb(" + expected + ")", distinct: color.backgroundColor !== surface };
+    });
+  });
+  expect(paints.length).toBeGreaterThan(0);
+  expect(paints.every(({ matches, distinct }) => matches && distinct)).toBe(true);
 }
 
 test.describe("Home hub redesign", () => {
   test.use({ timezoneId: "Asia/Kolkata" });
 
-  test("signed-out welcome uses the shared shell and accessible authentication links", async ({ page }, testInfo) => {
+  test("signed-out welcome uses the shared shell and accessible authentication links", async ({ page, colorScheme }, testInfo) => {
     await page.goto("/");
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { level: 1 })).toHaveText("Welcome to MindHaven");
     await expect(main.getByRole("link", { name: "Sign up" })).toHaveAttribute("href", "/auth/signup");
     await expect(main.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/auth/login");
     await expect(main.getByText("MindHaven is an AI companion, not a therapist.")).toBeVisible();
-    await expect(main.locator('img[alt=""]')).toHaveCount(1);
+    for (const feature of ["Check in with yourself", "Talk things through", "Calming library"]) {
+      await expect(main.getByRole("heading", { name: feature })).toBeVisible();
+    }
+    await expect(main.getByRole("link", { name: "Tele-MANAS 14416" })).toHaveAttribute("href", "tel:14416");
+    await expect(main.getByRole("link", { name: "Emergency 112" })).toHaveAttribute("href", "tel:112");
+    await expect(main.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+    const illustration = main.locator("[data-home-illustration]");
+    await expect(illustration).toHaveAttribute("aria-hidden", "true");
+    await expect(illustration).toHaveCSS("filter", "none");
+    const paper = illustration.locator("stop").first();
+    const darkPaper = "rgb(51, 40, 32)";
+    const lightPaper = "rgb(243, 232, 218)";
+    await expect(paper).toHaveCSS("stop-color", colorScheme === "dark" ? darkPaper : lightPaper);
     await checkAccessibility(page);
     await captureHomeState(page, "home_redesigned", "signed-out", testInfo.project.name);
+    await page.getByRole("button", { name: /^(Switch to (light|dark) theme|Light mode|Warm dark mode)$/ }).click();
+    await expect(paper).toHaveCSS("stop-color", colorScheme === "dark" ? lightPaper : darkPaper);
   });
 
   test("signed-in Home saves one private check-in and starts a real catalogue item through the player", async ({ page }, testInfo) => {
@@ -192,16 +289,42 @@ test.describe("Home hub redesign", () => {
     await expect(save).toBeDisabled();
     await page.getByRole("button", { name: "Calm", exact: true }).click();
     await expect(page.getByRole("button", { name: "Calm", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Medium", exact: true }).click();
+    await page.getByRole("button", { name: "10 min", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Box Breathing" })).toBeVisible();
     expect(catalogueReads.size).toBe(3);
+    await checkActivityTones(page, "[data-activity-type]");
     await checkAccessibility(page);
     await captureHomeState(page, "home_redesigned", "signed-in", testInfo.project.name);
 
-    await page.getByRole("button", { name: "Medium", exact: true }).click();
     await save.click();
-    await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
+    const confirmation = page.getByRole("status").filter({ hasText: /Saved\. See it in Reflect/ });
+    await expect(confirmation).toBeVisible();
+    await expect(confirmation).toHaveAttribute("aria-live", "polite");
+    const moodLink = confirmation.getByRole("link", { name: "See it in Reflect → Mood" });
+    await expect(moodLink).toHaveAttribute("href", "/mood");
     expect(writes).toEqual([{ path: "/api/me/mood-checkins", body: { moodLabel: "calm", energyScore: 6 } }]);
-    await expect(save).toBeDisabled();
+    const saved = page.getByRole("button", { name: "Saved ✓", exact: true });
+    await expect(saved).toHaveAttribute("aria-disabled", "true");
+    await expect(saved).not.toHaveAttribute("disabled", "");
+    await expect(saved).toHaveCSS("opacity", "1");
+    await saved.press("Enter");
+    expect(writes).toHaveLength(1);
+    await checkAccessibility(page);
+    await captureHomeState(page, "home_redesigned", "signed-in-saved", testInfo.project.name);
+
+    if (page.viewportSize()!.width >= 1024) {
+      const nav = page.getByRole("navigation", { name: "Primary", exact: true });
+      const sidebar = page.locator("aside").filter({ has: nav });
+      const beforeScroll = await sidebar.boundingBox();
+      expect(beforeScroll?.y).toBe(0);
+      await page.mouse.move(900, 630);
+      await page.mouse.wheel(0, 650);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+      expect(await sidebar.boundingBox()).toEqual(beforeScroll);
+      await expect(nav.getByRole("link", { name: "Library", exact: true })).toBeInViewport({ ratio: 1 });
+      await captureHomeState(page, "home_redesigned", "sidebar-scrolled", testInfo.project.name, false);
+    }
 
     const rain = page.locator('[data-player="' + catalogueFixture[0].id + '"]');
     await rain.getByRole("button", { name: "Start", exact: true }).click();
@@ -212,19 +335,37 @@ test.describe("Home hub redesign", () => {
     ]);
     await rain.getByRole("button", { name: "Stop activity" }).click();
     await expect(rain.getByRole("heading", { name: "Did this help?" })).toBeVisible();
+    await checkAccessibility(page);
+
+    for (const [index, selection] of ["20 min", "High", "Happy", /finding it hard to cope/i].entries()) {
+      if (index !== 0) {
+        await save.click();
+        await expect(confirmation).toBeVisible();
+      }
+      await page.getByRole("button", { name: selection, exact: true }).click();
+      await expect(confirmation).toHaveCount(0);
+      await expect(save).toBeEnabled();
+    }
+    await save.click();
+    await moodLink.click();
+    await expect(page).toHaveURL(/\/mood$/);
+    await expect(page.getByRole("heading", { name: "Mood check-in" })).toBeVisible();
   });
 
   for (const distress of [false, true]) {
     const state = distress ? "struggling" : "normal";
     test(state + " suggestions use the shell, accessible cards and the correct support treatment", async ({ page }, testInfo) => {
-      await mockHomeApi(page);
+      const { writes } = await mockHomeApi(page);
       await page.goto("/");
+      const timezone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
       await page.getByRole("button", { name: distress ? /finding it hard to cope/i : "Calm" }).click();
+      if (!distress) await page.getByRole("button", { name: "10 min", exact: true }).click();
       await page.getByRole("button", { name: "Show suggestions" }).click();
       await expect(page).toHaveURL(/\/suggestions$/);
       await expect(page.getByRole("main")).toHaveCount(1);
       const support = page.locator('[data-section="support"]');
       await expect(page.locator('[data-section="suggestion"]')).toHaveCount(distress ? 2 : 3);
+      await checkActivityTones(page, "[data-activity-type]");
       await expect(page.locator('[data-section="suggestion"] img')).toHaveCount(distress ? 0 : 3);
       await expect(page.locator('[data-section="personalisation-note"]').getByRole("link")).toHaveAttribute("href", "/you");
       if (distress) {
@@ -235,6 +376,17 @@ test.describe("Home hub redesign", () => {
         await expect(support.locator('a[href="/chat"]')).toHaveCount(0);
       } else {
         await expect(support).toHaveCount(0);
+        expect(writes).toEqual([{ path: "/api/me/recommendations", body: { feeling: "calm", minutes: 10, timezone } }]);
+        const main = page.getByRole("main");
+        await expect(main.getByRole("heading", { level: 1 })).toHaveText("Your suggestions");
+        await expect(main.getByText(/^(Right now|Suggestions for right now)$/i)).toHaveCount(0);
+        await expect(main.getByRole("link", { name: "Get new suggestions" })).toHaveAttribute("href", "/#right-now");
+        const reasons = await main.locator("[data-suggestion-reason]").allTextContents();
+        expect(reasons).toEqual([
+          "Because you said you feel calm and it's morning",
+          "Because you said you feel calm and it fits in the 10 minutes you have",
+          "A gentle option for any moment",
+        ]);
       }
       await checkAccessibility(page);
       await captureHomeState(page, "suggestions_struggling", state, testInfo.project.name);

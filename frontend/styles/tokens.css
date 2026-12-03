@@ -140,6 +140,8 @@
 }
 
 .dark {
+  --sunshine-container: 92 68 29;
+  --on-sunshine-container: 255 237 185;
   --primary: 255 180 163;
   --on-primary: 98 16 1;
   --primary-container: 226 111 84;

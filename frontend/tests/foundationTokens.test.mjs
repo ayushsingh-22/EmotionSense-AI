@@ -40,6 +40,7 @@ const namedPairs = [
   ["primary-foreground", "primary"], ["secondary-foreground", "secondary"],
   ["on-primary", "primary"], ["on-primary-container", "primary-container"],
   ["on-secondary", "secondary"], ["on-secondary-container", "secondary-container"],
+  ["secondary", "surface-container-lowest"],
   ["on-tertiary", "tertiary"], ["on-tertiary-container", "tertiary-container"],
   ["on-error", "error"], ["on-error-container", "error-container"],
   ["on-sunshine-container", "sunshine-container"], ["on-surface-variant", "surface-variant"],

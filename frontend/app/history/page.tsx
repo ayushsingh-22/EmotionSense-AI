@@ -142,7 +142,7 @@ export default function HistoryPage() {
               <MessageCircle className="h-8 w-8 text-white" />
             </div>
             <p className="text-muted-foreground text-lg">
-              Please sign in to view your chat history.
+              Please log in to view your chat history.
             </p>
           </CardContent>
         </Card>

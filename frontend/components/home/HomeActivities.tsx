@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Droplet, Square, Wind } from "lucide-react";
 import { ActivityPlayer } from "@/components/ActivityPlayer";
+import { activityCardTone } from "@/components/activityCardTone";
 import { Card } from "@/components/ui/card";
 import { durationLabel } from "@/lib/rightNow";
 import { wellbeing, type Content } from "@/lib/wellbeing";
@@ -12,22 +13,16 @@ const picks = [
   {
     id: "db31005e-4e35-5f2d-a72d-bb2d4f9c8f4f",
     description: "A recording of steady, light rainfall on a window.",
-    tone: "bg-tertiary-container text-on-tertiary-container",
-    iconTone: "bg-surface text-tertiary",
     Icon: Droplet,
   },
   {
     id: "b353aa11-ee31-5ad8-8a4a-a8d65f0f7d76",
     description: "A tone guide with a four-count inhale, seven-count pause, and eight-count exhale.",
-    tone: "bg-secondary-container text-on-secondary-container",
-    iconTone: "bg-surface text-secondary",
     Icon: Wind,
   },
   {
     id: "c2337ac3-ebb8-51c8-91ad-2a5cbadb51d1",
     description: "Four equal counts for each phase, with a tone marking the changes.",
-    tone: "bg-surface-container-low text-on-surface",
-    iconTone: "bg-sunshine-container text-on-sunshine-container",
     Icon: Square,
   },
 ];
@@ -56,13 +51,13 @@ export function HomeActivities() {
       )}
       {!!catalogue?.size && (
         <div className="grid gap-gutter-md md:grid-cols-3">
-          {picks.map(({ id, description, tone, iconTone, Icon }) => {
+          {picks.map(({ id, description, Icon }) => {
             const item = catalogue.get(id);
             if (!item) return null;
             return (
-              <Card key={item.id} variant="tonal" className={"flex min-w-0 flex-col gap-4 p-gutter-lg " + tone}>
+              <Card key={item.id} variant="tonal" data-activity-type={item.type} className={"flex min-w-0 flex-col gap-4 p-gutter-lg " + activityCardTone(item.type)}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className={"grid size-11 shrink-0 place-items-center rounded-full " + iconTone}>
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-surface text-on-surface">
                     <Icon className="size-5" aria-hidden="true" />
                   </span>
                   {item.durationSeconds !== null && <span className="text-label-sm">{durationLabel(item.durationSeconds)}</span>}

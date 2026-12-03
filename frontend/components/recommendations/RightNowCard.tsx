@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Check, Heart } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -35,10 +36,10 @@ function CheckInChip({ children, pressed, className, ...props }: React.Component
 export function RightNowCard() {
   const [state, setState] = useState<RightNowState>(initialRightNow);
   const [pending, setPending] = useState<"suggestions" | "save" | null>(null);
-  const [savedCheckIn, setSavedCheckIn] = useState<{ feeling: string; energy: RightNowState["energy"] } | null>(null);
+  const [savedCheckIn, setSavedCheckIn] = useState<RightNowState | null>(null);
   const [error, setError] = useState("");
   const router = useRouter();
-  const saved = savedCheckIn?.feeling === state.feeling && savedCheckIn?.energy === state.energy;
+  const saved = savedCheckIn === state;
 
   async function showSuggestions() {
     if (!canSubmit(state) || pending) return;
@@ -61,7 +62,7 @@ export function RightNowCard() {
     setError("");
     try {
       await wellbeing.addMood({ moodLabel: feeling, ...(energy ? { energyScore: moodEnergyScores[energy] } : {}) });
-      setSavedCheckIn({ feeling, energy });
+      setSavedCheckIn(state);
     } catch (error) {
       setError(userMessage(error));
     } finally {
@@ -135,7 +136,7 @@ export function RightNowCard() {
       </div>
       <div className="mt-gutter-lg flex flex-col gap-gutter-md lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
         <p className="text-body-sm text-on-surface-variant">Only you can see your check-ins.</p>
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <Button
             type="button"
             disabled={!canSubmit(state) || pending !== null}
@@ -144,18 +145,29 @@ export function RightNowCard() {
           >
             {pending === "suggestions" ? "Finding suggestions…" : "Show suggestions"}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!state.feeling || pending !== null || saved}
-            aria-busy={pending === "save"}
-            onClick={saveCheckIn}
-          >
-            {pending === "save" ? "Saving…" : "Just save my check-in"}
-          </Button>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <Button
+              type="button"
+              variant={saved ? "secondary" : "outline"}
+              disabled={!saved && (!state.feeling || pending !== null)}
+              aria-disabled={saved || undefined}
+              onClick={saveCheckIn}
+            >
+              {saved ? "Saved ✓" : pending === "save" ? "Saving…" : "Just save my check-in"}
+            </Button>
+            <p role="status" aria-live="polite" aria-atomic="true" className={saved ? "text-body-sm text-secondary" : "sr-only"}>
+              {saved && (
+                <>
+                  <span aria-hidden="true">✓ </span>Saved.{" "}
+                  <Link href="/mood" className="inline-flex min-h-11 items-center underline underline-offset-4">
+                    See it in Reflect → Mood
+                  </Link>
+                </>
+              )}
+            </p>
+          </div>
         </div>
       </div>
-      <p role="status" className={saved ? "mt-3 text-body-sm text-secondary" : "sr-only"}>{saved && "Saved"}</p>
       {error && <p role="alert" className="mt-3 rounded bg-error-container p-3 text-body-sm text-on-error-container">{error}</p>}
     </section>
   );

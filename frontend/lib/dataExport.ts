@@ -15,7 +15,7 @@ export type ExportDeps = {
 };
 
 export const EXPORT_SUMMARY =
-  'Your file includes your profile, preferences, consent history, mood check-ins, journals (yours and generated), chats, emotion analyses and activity log, activities and feedback, recommendations, sign-in history, emergency contact and alert history, but never your password or sign-in tokens.';
+  'Your file includes your profile, preferences, consent history, mood check-ins, journals (yours and generated), chats, emotion analyses and activity log, activities and feedback, recommendations, login history, emergency contact and alert history, but never your password or login tokens.';
 
 /** Local calendar date, so the name matches the day the user downloaded it. */
 export function exportFilename(date: Date = new Date()): string {
