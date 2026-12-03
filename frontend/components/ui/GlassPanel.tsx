@@ -35,23 +35,11 @@ export function GlassPanel({
           <CardHeader className="pb-3">
             <div className="flex items-center gap-3">
               {icon && (
-                <motion.div 
+                <div
                   className="p-3 rounded-xl bg-gradient-to-br from-primary to-primary/60 shadow-md"
-                  animate={{
-                    boxShadow: [
-                      '0 0 20px rgba(168, 85, 247, 0.3)',
-                      '0 0 40px rgba(168, 85, 247, 0.5)',
-                    ],
-                  }}
-                  transition={{ 
-                    duration: 2, 
-                    repeat: Infinity, 
-                    repeatType: "reverse",
-                    ease: "easeInOut" 
-                  }}
                 >
                   {icon}
-                </motion.div>
+                </div>
               )}
               <h3 className="text-xl font-semibold bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
                 {title}

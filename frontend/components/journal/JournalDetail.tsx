@@ -144,7 +144,7 @@ export function JournalDetail({ journal, onBack }: JournalDetailProps) {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {timeSegments.map((segment: TimeSegment, index: number) => (
-                <Card key={index} className="p-4 bg-accent/30">
+                <Card key={index} className="p-4 bg-surface-variant/30">
                   <div className="text-center">
                     <p className="text-xs text-muted-foreground uppercase mb-2">
                       {segment.period}

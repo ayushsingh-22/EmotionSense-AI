@@ -7,7 +7,7 @@ import { recommendations, storeSuggestions, suggestionErrorMessage } from '@/lib
 import { FEELINGS, ENERGY_OPTIONS, TIME_OPTIONS, HARD_TO_COPE_LABEL, initialRightNow, toggle, canSubmit, buildRequest, browserTimezone, type RightNowState } from '@/lib/rightNow';
 
 const chip = (on: boolean) =>
-  `min-h-11 rounded-full border px-4 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${on ? 'border-primary bg-primary text-primary-foreground' : 'bg-background hover:bg-accent'}`;
+  `min-h-11 rounded-full border px-4 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-outline bg-surface text-on-surface hover:bg-surface-variant'}`;
 
 export function RightNowCard() {
   const [state, setState] = useState<RightNowState>(initialRightNow);

@@ -93,7 +93,7 @@ export default function SignUpPage() {
               <Activity className="relative h-10 w-10 text-transparent bg-gradient-to-r from-blue-500 to-purple-600 bg-clip-text mr-3" />
             </div>
             <span className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              MantrAI
+              MindHaven
             </span>
           </div>
           <CardTitle className="text-3xl font-bold mb-2">Create an account</CardTitle>
@@ -156,6 +156,7 @@ export default function SignUpPage() {
                   type="button"
                   variant="ghost"
                   size="icon"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                   className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
                   onClick={() => setShowPassword(!showPassword)}
                   disabled={isLoading}

@@ -119,7 +119,9 @@ export default function ChatPage() {
     if (!messagesEndRef.current) {
       return;
     }
-    messagesEndRef.current.scrollIntoView({ behavior });
+    const reduceMotion = document.documentElement.dataset.reduceMotion === 'true'
+      || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    messagesEndRef.current.scrollIntoView({ behavior: reduceMotion ? 'auto' : behavior });
   }, []);
 
   useEffect(() => {
@@ -266,7 +268,7 @@ export default function ChatPage() {
 
   const headerContent = (
     <div className="flex w-full items-center justify-between gap-4">
-      <h1 className="truncate text-base font-semibold text-foreground">EmotionSense Companion</h1>
+      <h1 className="truncate text-base font-semibold text-foreground">MindHaven</h1>
 
       <div className="flex flex-shrink-0 items-center gap-2">
         <div className="flex rounded-full bg-muted p-0.5">

@@ -1,56 +1,90 @@
-import * as React from "react"
-import { Slot } from "@radix-ui/react-slot"
-import { cva, type VariantProps } from "class-variance-authority"
+import * as React from "react";
+import { Slot } from "@radix-ui/react-slot";
+import { LoaderCircle } from "lucide-react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "@/lib/utils";
 
-import { cn } from "@/lib/utils"
+const primary = "bg-primary text-on-primary hover:shadow-soft";
+const danger = "bg-error text-on-error hover:shadow-soft";
+const text = "text-primary hover:bg-surface-container-high";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full text-label-lg transition-colors duration-state ease-state focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline:
-          "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
+        primary, danger, text,
+        default: primary,
+        destructive: danger,
+        secondary: "bg-secondary-container text-on-secondary-container hover:shadow-soft",
+        outline: "border border-outline bg-surface text-on-surface hover:bg-surface-container-high",
+        ghost: "text-on-surface hover:bg-surface-variant hover:text-on-surface-variant",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-md px-3",
-        lg: "h-11 rounded-md px-8",
-        icon: "h-10 w-10",
+        default: "px-4 py-2",
+        sm: "px-3 py-2",
+        lg: "px-6 py-2",
+        icon: "min-w-11 p-2",
       },
     },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
-    },
-  }
-)
+    defaultVariants: { variant: "primary", size: "default" },
+  },
+);
 
-export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
-  asChild?: boolean
+export interface ButtonProps extends React.ComponentPropsWithoutRef<"button">, VariantProps<typeof buttonVariants> {
+  asChild?: boolean;
+  loading?: boolean;
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
-    const Comp = asChild ? Slot : "button"
+  ({ asChild, loading, className, variant, size, children, disabled, type, onClick, ...props }, ref) => {
+    const classes = cn(buttonVariants({ variant, size }), className);
+    if (asChild) {
+      return (
+        <Slot
+          {...props}
+          ref={ref}
+          className={classes}
+          aria-busy={loading || undefined}
+          aria-disabled={disabled || loading || undefined}
+          tabIndex={disabled || loading ? -1 : props.tabIndex}
+          onClickCapture={disabled || loading ? event => {
+            event.preventDefault();
+            event.stopPropagation();
+          } : props.onClickCapture}
+          onClick={onClick}
+        >
+          {children}
+        </Slot>
+      );
+    }
     return (
-      <Comp
-        className={cn(buttonVariants({ variant, size, className }))}
-        ref={ref}
+      <button
         {...props}
-      />
-    )
-  }
-)
-Button.displayName = "Button"
+        ref={ref}
+        className={classes}
+        type={type}
+        disabled={disabled || loading}
+        aria-busy={loading || undefined}
+        onClick={onClick}
+      >
+        {loading && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+        {children}
+      </button>
+    );
+  },
+);
+Button.displayName = "Button";
 
-export { Button, buttonVariants }
+interface IconButtonProps extends Omit<ButtonProps, "asChild" | "size" | "aria-label"> {
+  label: string;
+}
+
+const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
+  ({ label, type = "button", ...props }, ref) =>
+    <Button {...props} ref={ref} type={type} size="icon" aria-label={label} />,
+);
+IconButton.displayName = "IconButton";
+
+export { Button, IconButton, buttonVariants };

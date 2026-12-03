@@ -155,7 +155,7 @@ export default function HistoryPage() {
       <div className="flex items-center justify-between">
         <GradientHeader 
           title="Chat History"
-          subtitle="Review your past conversations with MantrAI and track your emotional journey"
+          subtitle="Review your past conversations with MindHaven and track your emotional journey"
           icon={<Sparkles className="h-10 w-10 text-primary" />}
         />
         <div
@@ -183,7 +183,6 @@ export default function HistoryPage() {
                 <AnimatedIcon 
                   icon={<Calendar className="h-6 w-6" />}
                   gradient="from-purple-500 to-pink-600"
-                  glowColor="rgba(168, 85, 247, 0.3)"
                 />
                 <h3 className="text-xl font-semibold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
                   Chat Sessions ({sessions.length})
@@ -297,8 +296,6 @@ export default function HistoryPage() {
                 <AnimatedIcon 
                   icon={<MessageCircle className="h-6 w-6" />}
                   gradient="from-blue-500 to-cyan-600"
-                  glowColor="rgba(59, 130, 246, 0.3)"
-                  delay={0.5}
                 />
                 <h3 className="text-xl font-semibold bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent">
                   {selectedSession ? 
@@ -339,7 +336,6 @@ export default function HistoryPage() {
                     <AnimatedIcon 
                       icon={<MessageCircle className="h-12 w-12" />}
                       gradient="from-blue-500 to-purple-600"
-                      glowColor="rgba(59, 130, 246, 0.3)"
                       size="lg"
                       className="mx-auto mb-6"
                     />

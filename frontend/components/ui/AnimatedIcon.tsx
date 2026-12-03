@@ -6,8 +6,6 @@ import { ReactNode } from 'react';
 interface AnimatedIconProps {
   icon: ReactNode;
   gradient?: string;
-  glowColor?: string;
-  delay?: number;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }
@@ -21,8 +19,6 @@ const sizeClasses = {
 export function AnimatedIcon({ 
   icon, 
   gradient = 'from-purple-400 to-pink-500',
-  glowColor = 'rgba(168, 85, 247, 0.3)',
-  delay = 0,
   size = 'md',
   className = ''
 }: AnimatedIconProps) {
@@ -31,19 +27,6 @@ export function AnimatedIcon({
   return (
     <motion.div 
       className={`rounded-2xl bg-gradient-to-br ${gradient} shadow-lg flex items-center justify-center ${className}`}
-      animate={{
-        boxShadow: [
-          `0 0 20px ${glowColor}`,
-          `0 0 40px ${glowColor.replace('0.3', '0.5')}`,
-        ],
-      }}
-      transition={{ 
-        duration: 2, 
-        repeat: Infinity, 
-        repeatType: "reverse",
-        ease: "easeInOut",
-        delay 
-      }}
       whileHover={{ scale: 1.1, rotate: 5 }}
     >
       <div className={sizeClass.split(' ').slice(1).join(' ') + ' text-white flex items-center justify-center'}>

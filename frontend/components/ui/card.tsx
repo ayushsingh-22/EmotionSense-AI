@@ -2,14 +2,21 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+const cardVariants = {
+  elevated: "bg-card text-card-foreground shadow-soft",
+  tonal: "bg-surface-container-low text-on-surface",
+  outlined: "border-outline-variant bg-surface text-on-surface",
+}
+
 const Card = React.forwardRef<
   HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
+  React.HTMLAttributes<HTMLDivElement> & { variant?: keyof typeof cardVariants }
+>(({ className, variant = "elevated", ...props }, ref) => (
   <div
     ref={ref}
     className={cn(
-      "rounded-lg border bg-card text-card-foreground shadow-sm",
+      "min-w-0 rounded-lg border",
+      cardVariants[variant],
       className
     )}
     {...props}
@@ -36,7 +43,7 @@ const CardTitle = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "text-2xl font-semibold leading-none tracking-tight",
+      "font-heading text-headline-md",
       className
     )}
     {...props}

@@ -85,7 +85,7 @@ export const TodayEmotionalFlow = React.memo(({ insight }: TodayEmotionalFlowPro
         <motion.div
           className="absolute inset-0 opacity-5"
           style={{
-            backgroundImage: 'linear-gradient(90deg, hsl(var(--primary)) 1px, transparent 1px), linear-gradient(0deg, hsl(var(--primary)) 1px, transparent 1px)',
+            backgroundImage: 'linear-gradient(90deg, rgb(var(--primary)) 1px, transparent 1px), linear-gradient(0deg, rgb(var(--primary)) 1px, transparent 1px)',
             backgroundSize: '30px 30px',
           }}
           animate={{

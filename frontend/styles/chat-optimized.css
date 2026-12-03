@@ -57,11 +57,6 @@
   background-color: rgba(255, 255, 255, 0.02);
 }
 
-/* Smooth scrolling for chat area */
-.chat-scroll-area {
-  scroll-behavior: smooth;
-}
-
 /* Loading dots animation */
 @keyframes bounce {
   0%, 80%, 100% {
@@ -79,23 +74,6 @@
 .loading-dot:nth-child(1) { animation-delay: -0.32s; }
 .loading-dot:nth-child(2) { animation-delay: -0.16s; }
 
-/* Typing indicator */
-.typing-indicator {
-  animation: pulse 1.5s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-
 /* Enhanced button hover effects */
 .chat-button {
   transition: all 0.2s ease-in-out;
@@ -103,7 +81,7 @@
 
 .chat-button:hover {
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-soft);
 }
 
 .chat-button:active {
@@ -133,11 +111,6 @@
     opacity: 1;
     transform: scale(1);
   }
-}
-
-/* Smooth transitions for theme switching */
-* {
-  transition: background-color 0.2s ease-in-out, color 0.2s ease-in-out, border-color 0.2s ease-in-out;
 }
 
 /* Enhanced focus states */

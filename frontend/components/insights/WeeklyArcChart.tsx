@@ -38,7 +38,7 @@ const CustomDot = ({ cx, cy, payload }: CustomDotProps) => {
         cx={cx}
         cy={cy}
         r={6}
-        fill="hsl(var(--primary))"
+        fill="rgb(var(--primary))"
         strokeWidth={2}
         stroke="#fff"
       />
@@ -156,20 +156,20 @@ export const WeeklyArcChart = React.memo(({ dailyArc }: WeeklyArcChartProps) => 
             <LineChart data={chartData} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
               <defs>
                 <linearGradient id="moodGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3}/>
-                  <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                  <stop offset="5%" stopColor="rgb(var(--primary))" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="rgb(var(--primary))" stopOpacity={0}/>
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.3} />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--border))" opacity={0.3} />
               <XAxis 
                 dataKey="dayName" 
-                stroke="hsl(var(--muted-foreground))"
+                stroke="rgb(var(--muted-foreground))"
                 fontSize={12}
                 tickLine={false}
                 axisLine={false}
               />
               <YAxis 
-                stroke="hsl(var(--muted-foreground))"
+                stroke="rgb(var(--muted-foreground))"
                 fontSize={12}
                 tickLine={false}
                 axisLine={false}
@@ -179,10 +179,10 @@ export const WeeklyArcChart = React.memo(({ dailyArc }: WeeklyArcChartProps) => 
               <Line 
                 type="monotone" 
                 dataKey="displayMoodScore" 
-                stroke="hsl(var(--primary))"
+                stroke="rgb(var(--primary))"
                 strokeWidth={3}
                 dot={<CustomDot />}
-                activeDot={{ r: 8, strokeWidth: 3, fill: "hsl(var(--primary))" }}
+                activeDot={{ r: 8, strokeWidth: 3, fill: "rgb(var(--primary))" }}
                 connectNulls={false}
               />
             </LineChart>
@@ -200,16 +200,16 @@ export const WeeklyArcChart = React.memo(({ dailyArc }: WeeklyArcChartProps) => 
         >
           <ResponsiveContainer width="100%" height={150}>
             <LineChart data={chartData} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.3} />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--border))" opacity={0.3} />
               <XAxis 
                 dataKey="dayName" 
-                stroke="hsl(var(--muted-foreground))"
+                stroke="rgb(var(--muted-foreground))"
                 fontSize={12}
                 tickLine={false}
                 axisLine={false}
               />
               <YAxis 
-                stroke="hsl(var(--muted-foreground))"
+                stroke="rgb(var(--muted-foreground))"
                 fontSize={12}
                 tickLine={false}
                 axisLine={false}
@@ -219,9 +219,9 @@ export const WeeklyArcChart = React.memo(({ dailyArc }: WeeklyArcChartProps) => 
               <Line
                 type="monotone"
                 dataKey="displayMoodScore" 
-                stroke="hsl(var(--primary))"
+                stroke="rgb(var(--primary))"
                 strokeWidth={2}
-                dot={{ r: 4, fill: 'hsl(var(--primary))', strokeWidth: 2, stroke: '#fff' }}
+                dot={{ r: 4, fill: 'rgb(var(--primary))', strokeWidth: 2, stroke: '#fff' }}
                 activeDot={{ r: 6, strokeWidth: 2 }}
                 connectNulls={false}
               />

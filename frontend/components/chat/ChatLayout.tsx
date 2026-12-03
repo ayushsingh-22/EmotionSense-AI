@@ -35,7 +35,7 @@ interface ChatLayoutProps {
   sidebarFooter?: ReactNode;
   defaultCollapsed?: boolean;
   onSidebarToggle?: (collapsed: boolean) => void;
-  contentRef?: RefObject<HTMLDivElement>;
+  contentRef?: RefObject<HTMLDivElement | null>;
   onContentScroll?: (event: UIEvent<HTMLDivElement>) => void;
 }
 
@@ -142,7 +142,7 @@ export function ChatLayout({
   return (
     <div
       className={cn(
-        'relative flex h-[calc(100vh-4rem)] w-full overflow-hidden bg-background transition-colors',
+        'relative flex h-[calc(100dvh-var(--shell-top)-var(--shell-bottom)-2*var(--gutter-lg))] min-h-[28rem] w-full overflow-hidden bg-background transition-colors',
         className
       )}
     >
@@ -168,7 +168,7 @@ export function ChatLayout({
             className={cn(
               'flex h-full flex-col border-r border-border/60 bg-muted/40 backdrop-blur-sm',
               isMobile
-                ? 'fixed left-0 top-16 z-40 shadow-2xl'
+                ? 'fixed left-0 top-[var(--shell-top)] z-40 max-h-[calc(100dvh-var(--shell-top)-var(--shell-bottom))] shadow-soft'
                 : 'relative'
             )}
             style={{ pointerEvents: sidebarWidth === 0 ? 'none' : 'auto' }}
@@ -187,7 +187,7 @@ export function ChatLayout({
                 variant="ghost"
                 size="icon"
                 onClick={toggleSidebar}
-                className="h-8 w-8 rounded-full hover:bg-accent"
+                className="h-8 w-8 rounded-full hover:bg-surface-variant"
                 title={effectiveCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               >
                 {effectiveCollapsed ? (
@@ -227,7 +227,7 @@ export function ChatLayout({
                 variant="ghost"
                 size="icon"
                 onClick={toggleSidebar}
-                className="h-9 w-9 rounded-full hover:bg-accent"
+                className="h-9 w-9 rounded-full hover:bg-surface-variant"
                 title={
                   mobileSidebarOpen || !effectiveCollapsed
                     ? 'Hide sidebar'

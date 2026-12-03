@@ -356,7 +356,7 @@ export function SpeechRecognition({
         className={cn(
           'gap-2 transition-all duration-300 relative overflow-hidden',
           isListening && 'bg-gradient-to-r from-red-500 to-pink-600 hover:from-red-600 hover:to-pink-700 shadow-lg animate-pulse',
-          !isListening && 'hover:bg-accent/50 hover:scale-105',
+          !isListening && 'hover:bg-surface-variant/50 hover:scale-105',
           className
         )}
         title={isListening ? 'Stop listening' : 'Start voice input'}
@@ -382,7 +382,7 @@ export function SpeechRecognition({
             <div className="w-2 h-2 bg-red-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
             <div className="w-2 h-2 bg-red-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
           </div>
-          <div className="text-sm text-muted-foreground bg-accent/50 px-3 py-2 rounded-lg max-w-xs truncate border border-accent shadow-sm">
+          <div className="text-sm text-muted-foreground bg-surface-variant/50 px-3 py-2 rounded-lg max-w-xs truncate border border-accent shadow-sm">
             {currentTranscript}
           </div>
         </div>

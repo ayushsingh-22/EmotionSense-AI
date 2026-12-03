@@ -324,17 +324,17 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
             </h4>
             <ResponsiveContainer width="100%" height={350}>
               <LineChart data={data.timelineData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.3} />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--border))" opacity={0.3} />
                 <XAxis
                   dataKey="date"
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="rgb(var(--muted-foreground))"
                   fontSize={12}
                   tickLine={false}
                   tickFormatter={(value) => format(new Date(value), 'MMM d')}
                 />
                 <YAxis
                   yAxisId="left"
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="rgb(var(--muted-foreground))"
                   fontSize={12}
                   tickLine={false}
                   label={{ value: 'Messages', angle: -90, position: 'insideLeft', style: { fontSize: 12 } }}
@@ -368,9 +368,9 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
                   yAxisId="left"
                   type="monotone"
                   dataKey="count"
-                  stroke="hsl(var(--primary))"
+                  stroke="rgb(var(--primary))"
                   strokeWidth={3}
-                  dot={{ r: 4, fill: 'hsl(var(--primary))', strokeWidth: 2, stroke: '#fff' }}
+                  dot={{ r: 4, fill: 'rgb(var(--primary))', strokeWidth: 2, stroke: '#fff' }}
                   activeDot={{ r: 6, strokeWidth: 3 }}
                 />
                 <Line

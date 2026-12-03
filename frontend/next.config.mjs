@@ -7,6 +7,10 @@ const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  devIndicators: false,
+  pageExtensions: process.env.NODE_ENV === 'development'
+    ? ['dev.tsx', 'tsx', 'ts', 'jsx', 'js']
+    : ['tsx', 'ts', 'jsx', 'js'],
   // next/image is not used anywhere in the app. No remote hosts are allowed, so the /_next/image optimizer can never be
   // used as an open proxy for arbitrary HTTPS hosts (the previous `hostname: '**'` allowed exactly that). Add specific
   // hosts here if remote images are ever introduced.

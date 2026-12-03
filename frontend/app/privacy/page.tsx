@@ -1,10 +1,10 @@
 ﻿import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Privacy policy | MindHaven", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Privacy policy", robots: { index: false, follow: false } };
 
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-6 py-12 text-gray-900 dark:text-gray-100 sm:py-16">
+    <div className="mx-auto w-full max-w-3xl px-6 py-12 text-gray-900 dark:text-gray-100 sm:py-16">
       <p className="text-sm font-semibold uppercase tracking-wide text-purple-700 dark:text-purple-300">Draft — review before publishing</p>
       <h1 className="mt-3 text-4xl font-bold tracking-tight">Privacy policy</h1>
       <p className="mt-4 leading-7">This draft explains how MindHaven handles information when you use its website and app. The operator, contact address, retention periods and deployed service providers must be confirmed before publication.</p>
@@ -21,6 +21,6 @@ export default function PrivacyPage() {
         <section><h2 className="text-xl font-semibold">Contact</h2><p className="mt-2">Privacy contact: <strong>akumar386000@gmail.com
 </strong>.</p></section>
       </div>
-    </main>
+    </div>
   );
 }

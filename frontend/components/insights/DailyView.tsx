@@ -44,8 +44,8 @@ const MoodWaveSparkline = React.memo(({ moodScore }: { moodScore: number }) => {
     <svg className="w-full h-12" viewBox="0 0 100 100" preserveAspectRatio="none">
       <defs>
         <linearGradient id="sparklineGradient" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity="0.3" />
-          <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity="0.05" />
+          <stop offset="0%" stopColor="rgb(var(--primary))" stopOpacity="0.3" />
+          <stop offset="100%" stopColor="rgb(var(--primary))" stopOpacity="0.05" />
         </linearGradient>
       </defs>
       <motion.path
@@ -57,7 +57,7 @@ const MoodWaveSparkline = React.memo(({ moodScore }: { moodScore: number }) => {
       />
       <motion.path
         d={pathData}
-        stroke="hsl(var(--primary))"
+        stroke="rgb(var(--primary))"
         strokeWidth="2"
         fill="none"
         initial={{ pathLength: 0 }}

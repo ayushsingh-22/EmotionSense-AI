@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { ActivityPlayer } from '@/components/ActivityPlayer';
 import { userMessage, wellbeing, type Content } from '@/lib/wellbeing';
 
-const field = 'rounded-md border bg-background p-2';
+const field = 'min-h-11 rounded border border-input bg-surface px-3 py-2 text-on-surface';
 
 export default function LibraryPage() {
   const [items, setItems] = useState<Content[]>([]), [selected, setSelected] = useState<Content | null>(null);
@@ -26,8 +26,8 @@ export default function LibraryPage() {
   };
   return (
     <AuthGuard requireAuth>
-      <main className="mx-auto max-w-5xl space-y-8 p-4 sm:p-6">
-        <header><p className="text-sm text-muted-foreground">Take a moment</p><h1 className="text-3xl font-semibold">Activity library</h1><p className="mt-2 text-muted-foreground">Find something that feels right for you today.</p></header>
+      <div className="mx-auto max-w-5xl space-y-8 p-4 sm:p-6">
+        <header><p className="text-sm text-muted-foreground">Take a moment</p><h1 className="text-headline-lg-mobile sm:text-headline-lg">Activity library</h1><p className="mt-2 text-muted-foreground">Find something that feels right for you today.</p></header>
         <div className="flex flex-wrap gap-3">
           <label className="text-sm">Type <select className={field} value={type} onChange={e => setType(e.target.value)}><option value="">All</option>{['audio', 'breathing', 'meditation', 'sleep'].map(x => <option key={x}>{x}</option>)}</select></label>
           <label className="text-sm">Need <select className={field} value={need} onChange={e => setNeed(e.target.value)}><option value="">All</option>{['relax', 'sleep', 'focus', 'anxiety', 'stress', 'mindfulness'].map(x => <option key={x}>{x}</option>)}</select></label>
@@ -38,7 +38,7 @@ export default function LibraryPage() {
           <section className="space-y-3" aria-label="Available activities">
             {items.length === 0
               ? <p className="rounded-xl border p-6 text-muted-foreground">There are no activities here yet. Please check back later or try another filter.</p>
-              : items.map(x => <button key={x.id} aria-busy={opening === x.id} className="block w-full rounded-xl border p-4 text-left hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" onClick={() => choose(x)}><span className="font-medium">{x.title}</span><span className="ml-2 text-sm text-muted-foreground">{x.durationSeconds != null ? `${Math.ceil(x.durationSeconds / 60)} min` : x.type}</span></button>)}
+              : items.map(x => <button key={x.id} aria-busy={opening === x.id} className="block w-full rounded-xl border bg-surface-container-low p-4 text-left hover:bg-surface-variant focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" onClick={() => choose(x)}><span className="font-medium">{x.title}</span><span className="ml-2 text-sm text-muted-foreground">{x.durationSeconds != null ? `${Math.ceil(x.durationSeconds / 60)} min` : x.type}</span></button>)}
             {next && <Button variant="outline" onClick={() => load(next)}>Load more</Button>}
           </section>
           <section aria-label="Activity details" className="space-y-4">
@@ -50,7 +50,7 @@ export default function LibraryPage() {
             </> : <p className="text-muted-foreground">Choose an activity to see its details.</p>}
           </section>
         </div>
-      </main>
+      </div>
     </AuthGuard>
   );
 }
