@@ -1,0 +1,39 @@
+.illustration {
+  --paper-start: #f3e8da;
+  --paper-end: #f9eee5;
+  --arch-start: #f9df9e;
+  --arch-end: #f6d9bc;
+  --moon: #fff4cf;
+  --floor: #e8c8ad;
+  --shirt: #ca745d;
+  --hair: #4f352c;
+  --skin-shadow: #b66e53;
+  --skin: #da9b73;
+  --face: #7c4537;
+  --seam: #e69178;
+  --stem: #57734f;
+  --leaves: #648459;
+  --veins: #9ba77b;
+  --pot: #8c9d7a;
+  --pot-trim: #aab592;
+}
+
+:global(.dark) .illustration {
+  --paper-start: #332820;
+  --paper-end: #3f3025;
+  --arch-start: #6b4b36;
+  --arch-end: #50362d;
+  --moon: #e0ac6f;
+  --floor: #281e19;
+  --shirt: #b76b59;
+  --hair: #291e20;
+  --skin-shadow: #a96751;
+  --skin: #d7936b;
+  --face: #6a3632;
+  --seam: #d9937a;
+  --stem: #81996a;
+  --leaves: #7e9c6c;
+  --veins: #acbc89;
+  --pot: #67785e;
+  --pot-trim: #a1ac87;
+}

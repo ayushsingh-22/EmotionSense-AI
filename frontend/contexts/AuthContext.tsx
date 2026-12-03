@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { useSession, signIn as nextAuthSignIn, signOut as nextAuthSignOut } from 'next-auth/react';
 import type { UserProfile } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { api, clearBackendToken, isRecoverableApiError } from '@/lib/api';
+import { api, backendLoginRequiredEvent, clearBackendToken, isRecoverableApiError, LoginRequiredError } from '@/lib/api';
 import { registerErrorMessage } from '@/lib/registerContract';
 
 interface AuthUser {
@@ -31,6 +31,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [loginRequired, setLoginRequired] = useState(false);
   const { toast } = useToast();
 
   const loading = status === 'loading';
@@ -42,16 +43,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const sessionUserEmail = session?.user?.email ?? null;
   const sessionUserName = session?.user?.name;
   const user: AuthUser | null = useMemo(() => {
-    if (!sessionUserId) return null;
+    if (!sessionUserId || loginRequired) return null;
     return { id: sessionUserId, email: sessionUserEmail, name: sessionUserName };
-  }, [sessionUserId, sessionUserEmail, sessionUserName]);
+  }, [sessionUserId, sessionUserEmail, sessionUserName, loginRequired]);
+
+  useEffect(() => {
+    const requireLogin = () => setLoginRequired(true);
+    window.addEventListener(backendLoginRequiredEvent, requireLogin);
+    return () => window.removeEventListener(backendLoginRequiredEvent, requireLogin);
+  }, []);
 
   const fetchProfile = useCallback(async () => {
     try {
       const { data } = await api.get('/api/profile');
       setProfile(data);
     } catch (error) {
-      if (!isRecoverableApiError(error)) console.error('Unable to load the profile.');
+      if (!(error instanceof LoginRequiredError) && !isRecoverableApiError(error)) console.error('Unable to load the profile.');
     }
   }, []);
 
@@ -63,7 +70,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user?.id, fetchProfile]);
 
-  // Sign in
+  // Log in
   const signIn = async (email: string, password: string) => {
     try {
       const result = await nextAuthSignIn('credentials', {
@@ -79,15 +86,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: message };
       }
 
+      clearBackendToken();
+      setLoginRequired(false);
       toast({
         title: 'Welcome back!',
-        description: 'You have successfully signed in.',
+        description: 'You have successfully logged in.',
       });
 
       return {};
     } catch (error) {
-      console.error('Sign in error:', error);
-      return { error: error instanceof Error ? error.message : 'Failed to sign in.' };
+      console.error('Log in error:', error);
+      return { error: error instanceof Error ? error.message : 'Failed to log in.' };
     }
   };
 

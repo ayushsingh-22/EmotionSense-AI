@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
-import { AuthGuard } from '@/components/auth/AuthGuard';
 import { SuggestionsView } from '@/components/recommendations/SuggestionsView';
 import { recommendations, readSuggestions, suggestionErrorMessage, type RecentRun, type SuggestionRun } from '@/lib/recommendations';
 
@@ -25,30 +24,26 @@ export default function SuggestionsPage() {
     return () => { live = false; };
   }, []);
   return (
-    <AuthGuard requireAuth>
-      <div className="mx-auto max-w-[52rem] space-y-gutter-xl">
-        <Link href="/#right-now" className="inline-flex min-h-11 items-center gap-2 rounded-full text-label-md text-on-surface-variant hover:text-primary">
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          Back to Home
+    <div className="mx-auto max-w-[52rem] space-y-gutter-xl">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h1 className={run?.support ? 'sr-only' : 'text-headline-lg-mobile sm:text-headline-lg'}>Your suggestions</h1>
+        <Link href="/#right-now" className="inline-flex min-h-11 items-center gap-2 rounded-full text-label-md text-on-surface-variant underline underline-offset-4 hover:text-primary">
+          {run?.support && <ArrowLeft className="size-4" aria-hidden="true" />}
+          {run?.support ? 'Back to Home' : 'Get new suggestions'}
         </Link>
-        <header className={run?.support ? 'sr-only' : undefined}>
-          <p className="text-label-md text-on-surface-variant">Right now</p>
-          <h1 className="text-headline-lg-mobile sm:text-headline-lg">Your suggestions</h1>
-        </header>
-        {state === 'loading' && <p role="status">{message || 'Loading…'}</p>}
-        {state === 'ready' && run && <SuggestionsView run={run} />}
-        {state === 'error' && <p role="alert" className="rounded-md border border-red-300 bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200">{message}</p>}
-        {(state === 'none' || state === 'error') && (
-          <div className="space-y-3 rounded-2xl border p-5">
-            {recent && recent.items.length > 0 && <>
-              <h2 className="font-semibold">Your last suggestions</h2>
-              <ul className="list-disc pl-5 text-sm">{recent.items.map(i => <li key={i.position}>{i.title ?? 'Activity'}</li>)}</ul>
-            </>}
-            <p>Tell us how you feel right now to get fresh suggestions.</p>
-            <Link href="/#right-now" className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-primary-foreground">Get suggestions</Link>
-          </div>
-        )}
-      </div>
-    </AuthGuard>
+      </header>
+      {state === 'loading' && <p role="status">{message || 'Loading…'}</p>}
+      {state === 'ready' && run && <SuggestionsView run={run} />}
+      {state === 'error' && <p role="alert" className="rounded-md border border-red-300 bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200">{message}</p>}
+      {(state === 'none' || state === 'error') && (
+        <div className="space-y-3 rounded-2xl border p-5">
+          {recent && recent.items.length > 0 && <>
+            <h2 className="font-semibold">Your last suggestions</h2>
+            <ul className="list-disc pl-5 text-sm">{recent.items.map(i => <li key={i.position}>{i.title ?? 'Activity'}</li>)}</ul>
+          </>}
+          <p>Tell us how you feel right now to get fresh suggestions.</p>
+        </div>
+      )}
+    </div>
   );
 }

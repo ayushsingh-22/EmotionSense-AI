@@ -19,11 +19,8 @@ export function SuggestionsView({ run }: { run: SuggestionRun }) {
   return (
     <div className="space-y-gutter-xl">
       {run.support && <SupportBlock support={run.support} />}
-      <section aria-labelledby="suggestions-heading" data-section="suggestions" className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="suggestions-heading" className="text-headline-md">{breathingPair ? 'Two short breathing resets' : calm ? 'Gentle things you could try' : 'Suggestions for right now'}</h2>
-          {!calm && <Link href="/#right-now" className="text-sm underline underline-offset-4">Get new suggestions</Link>}
-        </div>
+      <section aria-labelledby={calm ? "suggestions-heading" : undefined} aria-label={calm ? undefined : "Recommended activities"} data-section="suggestions" className="space-y-4">
+        {calm && <h2 id="suggestions-heading" className="text-headline-md">{breathingPair ? 'Two short breathing resets' : 'Gentle things you could try'}</h2>}
         {!calm && personalisation}
         {run.items.length === 0 ? (
           <div data-section="empty" className="space-y-3 rounded-2xl border p-5">

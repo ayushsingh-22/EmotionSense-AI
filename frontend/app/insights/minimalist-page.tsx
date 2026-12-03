@@ -60,7 +60,7 @@ export default function MinimalistInsightsPage() {
       <div className="container mx-auto px-4 py-8 max-w-5xl">
         <Card>
           <CardContent className="p-6">
-            <p className="text-sm text-muted-foreground">Please sign in to view your insights.</p>
+            <p className="text-sm text-muted-foreground">Please log in to view your insights.</p>
           </CardContent>
         </Card>
       </div>

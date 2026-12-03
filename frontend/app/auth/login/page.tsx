@@ -8,7 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -18,10 +18,15 @@ export default function LoginPage() {
   const { signIn, user } = useAuth();
   const router = useRouter();
 
-  // Redirect if already authenticated (FIXED: moved to useEffect)
   useEffect(() => {
     if (user) {
-      router.push('/');
+      const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+      const destination = URL.canParse(returnTo ?? '/', window.location.origin)
+        ? new URL(returnTo ?? '/', window.location.origin)
+        : new URL(window.location.origin);
+      const safe = destination.origin === window.location.origin &&
+        !destination.pathname.startsWith('//') && destination.pathname !== '/auth/login';
+      router.replace(safe ? destination.pathname + destination.search + destination.hash : '/');
     }
   }, [user, router]);
 
@@ -34,8 +39,6 @@ export default function LoginPage() {
     if (error === 'EmailNotVerified') {
       sessionStorage.setItem('mindhaven-verification-email', email);
       router.push('/auth/verify-email');
-    } else if (!error) {
-      router.push('/');
     }
     setIsLoading(false);
   };
@@ -53,9 +56,9 @@ export default function LoginPage() {
               MindHaven
             </span>
           </div>
-          <CardTitle className="text-3xl font-bold mb-2">Welcome back</CardTitle>
+          <h1 className="text-3xl font-bold mb-2">Log in</h1>
           <CardDescription className="text-lg">
-            Sign in to continue your emotional journey
+            Welcome back to MindHaven.
           </CardDescription>
         </CardHeader>
         <CardContent className="pb-8">
@@ -110,7 +113,7 @@ export default function LoginPage() {
               className="w-full h-12 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-medium rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105" 
               disabled={isLoading || !email || !password}
             >
-              {isLoading ? 'Signing in...' : 'Sign in'}
+              {isLoading ? 'Logging in…' : 'Log in'}
             </Button>
           </form>
 

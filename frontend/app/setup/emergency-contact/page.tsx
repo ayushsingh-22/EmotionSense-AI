@@ -38,8 +38,8 @@ export default function EmergencyContactSetup() {
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
           <p className="text-red-600 dark:text-red-400 mb-4">Please log in first</p>
-          <Button onClick={() => router.push('/auth/signin')}>
-            Go to Sign In
+          <Button onClick={() => router.push('/auth/login')}>
+            Log in
           </Button>
         </div>
       </div>

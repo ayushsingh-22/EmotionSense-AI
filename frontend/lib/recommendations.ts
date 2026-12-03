@@ -28,7 +28,7 @@ export function suggestionErrorMessage(error: unknown, action: SuggestionAction)
   if (status === 503) return 'The service is waking up. Please try again in a moment.';
   if (action === 'select' && status === 409) return 'This suggestion has expired. Get new suggestions to continue.';
   if (action === 'select' && status === 404) return 'This suggestion is no longer available. Get new suggestions to continue.';
-  if (status === 401) return 'Your session has ended. Please sign in again.';
+  if (status === 401) return 'Your session has ended. Please log in again.';
   if (status === 400) return "That request wasn't accepted. Please choose your answers again.";
   return 'Something went wrong. Please try again.';
 }

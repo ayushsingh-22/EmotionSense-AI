@@ -27,6 +27,17 @@ export function isRecoverableApiError(error: unknown) {
   return axios.isAxiosError(error) && (!error.response || [429, 502, 503, 504].includes(error.response.status));
 }
 
+export class LoginRequiredError extends Error {
+  readonly response = { status: 401 };
+
+  constructor() {
+    super('Please log in to continue.');
+    this.name = 'LoginRequiredError';
+  }
+}
+
+export const backendLoginRequiredEvent = 'mindhaven:login-required';
+
 // ---- Backend authentication -------------------------------------------------
 // The Express API accepts the short-lived token returned by /api/access-token.
 // The user id is
@@ -46,6 +57,11 @@ export const getBackendAuthToken = async (forceRefresh = false): Promise<string>
   if (!inflight) {
     const obtain = () => fetch('/api/access-token', { credentials: 'same-origin', cache: 'no-store' })
       .then(async (res) => {
+        if (res.status === 401) {
+          clearBackendToken();
+          window.dispatchEvent(new Event(backendLoginRequiredEvent));
+          throw new LoginRequiredError();
+        }
         if (!res.ok) throw new Error(`Not authenticated (${res.status})`);
         const data = (await res.json()) as { token: string };
         const payload=JSON.parse(atob(data.token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
@@ -96,6 +112,7 @@ api.interceptors.response.use(
     return response;
   },
   async (error) => {
+    if (error instanceof LoginRequiredError) return Promise.reject(error);
     const original = error.config as (typeof error.config & { _retried?: boolean; _voiceConsentRetried?: boolean }) | undefined;
     if (error.response?.status===403 && error.response?.data?.error?.code==='CONSENT_REQUIRED' && original && !original._voiceConsentRetried) {
       original._voiceConsentRetried=true;
@@ -609,7 +626,7 @@ export const hasEmergencyContact = async (userId: string): Promise<boolean> => {
   try {
     return await fetchEmergencyContactStatus(userId);
   } catch (error) {
-    if (!isRecoverableApiError(error)) console.error('Unable to check emergency contact status.');
+    if (!(error instanceof LoginRequiredError) && !isRecoverableApiError(error)) console.error('Unable to check emergency contact status.');
     return false;
   }
 };
