@@ -23,6 +23,10 @@ export const api = axios.create({
   timeout: 60000,
 });
 
+export function isRecoverableApiError(error: unknown) {
+  return axios.isAxiosError(error) && (!error.response || [429, 502, 503, 504].includes(error.response.status));
+}
+
 // ---- Backend authentication -------------------------------------------------
 // The Express API accepts the short-lived token returned by /api/access-token.
 // The user id is
@@ -79,7 +83,7 @@ api.interceptors.request.use(
     return config;
   },
   (error) => {
-    console.error('[API Request Error]', error);
+    console.error('[API Request Error]', error instanceof Error ? error.name : 'Unknown error');
     return Promise.reject(error);
   }
 );
@@ -109,7 +113,9 @@ api.interceptors.response.use(
     }
     const requestId = `${error.config?.method?.toUpperCase()}-${error.config?.url}`;
     PerformanceMonitor.end(requestId);
-    console.error('[API Response Error]', error.response?.status ?? 'network failure');
+    const status = error.response?.status ?? 'network failure';
+    if (isRecoverableApiError(error)) console.warn('[API temporarily unavailable]', status);
+    else console.error('[API Response Error]', status);
     return Promise.reject(error);
   }
 );
@@ -592,14 +598,18 @@ export const setEmergencyContactNotifications = async (notifyEnabled: boolean): 
 /**
  * Check if user has an emergency contact
  */
+export const fetchEmergencyContactStatus = async (userId: string): Promise<boolean> => {
+  const response = await api.get<{ success: boolean; hasEmergencyContact: boolean }>(
+    `/api/emergency/check/${userId}`,
+  );
+  return response.data.hasEmergencyContact;
+};
+
 export const hasEmergencyContact = async (userId: string): Promise<boolean> => {
   try {
-    const response = await api.get<{ success: boolean; hasEmergencyContact: boolean }>(
-      `/api/emergency/check/${userId}`
-    );
-    return response.data.hasEmergencyContact;
+    return await fetchEmergencyContactStatus(userId);
   } catch (error) {
-    console.error('Error checking emergency contact:', error);
+    if (!isRecoverableApiError(error)) console.error('Unable to check emergency contact status.');
     return false;
   }
 };

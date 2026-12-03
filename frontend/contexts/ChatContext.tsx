@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { usePathname } from 'next/navigation';
 import { ChatMessage } from '@/lib/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { sendChatMessageStream, regenerateResponse, textToSpeech, createChatSession, hasEmergencyContact } from '@/lib/api';
@@ -29,6 +30,7 @@ interface ChatContextType {
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
 
 export function ChatProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -445,14 +447,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user, messages.length, currentSessionId]);
 
-  // Initialize chat on mount and check for new users
+  // Keep chat's session setup inside Chat. The shared provider also wraps
+  // Home and must not create a conversation just because someone signs in.
   useEffect(() => {
-    if (user && !currentSessionId) {
+    if (pathname === '/chat' && user && !currentSessionId) {
       startNewSession();
       // Check if this is a new user (no previous chat history)
       checkIfNewUser();
     }
-  }, [user, currentSessionId, startNewSession, checkIfNewUser]);
+  }, [pathname, user, currentSessionId, startNewSession, checkIfNewUser]);
 
   const value = {
     messages,

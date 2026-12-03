@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { useSession, signIn as nextAuthSignIn, signOut as nextAuthSignOut } from 'next-auth/react';
 import type { UserProfile } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { api, clearBackendToken } from '@/lib/api';
+import { api, clearBackendToken, isRecoverableApiError } from '@/lib/api';
 import { registerErrorMessage } from '@/lib/registerContract';
 
 interface AuthUser {
@@ -51,7 +51,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data } = await api.get('/api/profile');
       setProfile(data);
     } catch (error) {
-      console.error('Error fetching profile:', error);
+      if (!isRecoverableApiError(error)) console.error('Unable to load the profile.');
     }
   }, []);
 

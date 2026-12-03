@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 import { AuthGuard } from '@/components/auth/AuthGuard';
 import { SuggestionsView } from '@/components/recommendations/SuggestionsView';
 import { recommendations, readSuggestions, suggestionErrorMessage, type RecentRun, type SuggestionRun } from '@/lib/recommendations';
@@ -25,8 +26,15 @@ export default function SuggestionsPage() {
   }, []);
   return (
     <AuthGuard requireAuth>
-      <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
-        <header><p className="text-sm text-muted-foreground">Right now</p><h1 className="text-headline-lg-mobile sm:text-headline-lg">Your suggestions</h1></header>
+      <div className="mx-auto max-w-[52rem] space-y-gutter-xl">
+        <Link href="/#right-now" className="inline-flex min-h-11 items-center gap-2 rounded-full text-label-md text-on-surface-variant hover:text-primary">
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Back to Home
+        </Link>
+        <header className={run?.support ? 'sr-only' : undefined}>
+          <p className="text-label-md text-on-surface-variant">Right now</p>
+          <h1 className="text-headline-lg-mobile sm:text-headline-lg">Your suggestions</h1>
+        </header>
         {state === 'loading' && <p role="status">{message || 'Loading…'}</p>}
         {state === 'ready' && run && <SuggestionsView run={run} />}
         {state === 'error' && <p role="alert" className="rounded-md border border-red-300 bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200">{message}</p>}
