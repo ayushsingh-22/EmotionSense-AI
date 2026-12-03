@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { useStore } from '@/store/useStore';
 
 import { Label } from '@/components/ui/label';
@@ -16,14 +17,17 @@ import { DataExportSettings } from '@/components/DataExportSettings';
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
+  const [themeReady, setThemeReady] = useState(false);
   const { preferences, updatePreferences } = useStore();
+
+  useEffect(() => setThemeReady(true), []);
 
   return (
     <div className="space-y-8 p-6">
       {/* Header */}
       <GradientHeader 
         title="Settings"
-        subtitle="Customize your MantrAI experience and preferences"
+        subtitle="Customize your MindHaven experience and preferences"
         icon={<SettingsIcon className="h-10 w-10 text-primary" />}
       />
       <WellbeingSettings />
@@ -37,15 +41,15 @@ export default function SettingsPage() {
         delay={0.2}
       >
         <div className="space-y-6">
-          <div className="flex items-center justify-between p-5 rounded-2xl bg-background/80 border-2 border-border/40 backdrop-blur-sm hover:border-primary/40 transition-all">
+          <div className="flex flex-col gap-3 p-5 rounded-2xl bg-background/80 border-2 border-border/40 backdrop-blur-sm hover:border-primary/40 transition-all sm:flex-row sm:items-center sm:justify-between">
             <div>
               <Label htmlFor="theme" className="text-base font-semibold">Theme Preference</Label>
               <p className="text-sm text-muted-foreground mt-1">
                 Choose your preferred color scheme for the best experience
               </p>
             </div>
-            <Select value={theme} onValueChange={setTheme}>
-              <SelectTrigger className="w-44 h-12 rounded-2xl border-2 focus:border-primary/60 focus:ring-4 focus:ring-primary/20 shadow-md">
+            <Select value={themeReady ? (theme ?? 'system') : 'system'} onValueChange={setTheme} disabled={!themeReady}>
+              <SelectTrigger id="theme" className="h-12 rounded-2xl border-2 focus:border-primary/60 focus:ring-4 focus:ring-primary/20 shadow-md sm:w-44 sm:shrink-0">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -66,7 +70,7 @@ export default function SettingsPage() {
         delay={0.3}
       >
         <div className="space-y-6">
-          <div className="flex items-center justify-between p-5 rounded-2xl bg-background/80 border-2 border-border/40 backdrop-blur-sm hover:border-primary/40 transition-all">
+          <div className="flex flex-col gap-3 p-5 rounded-2xl bg-background/80 border-2 border-border/40 backdrop-blur-sm hover:border-primary/40 transition-all sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <Label htmlFor="default-mode" className="text-base font-semibold">Default Analysis Mode</Label>
               <p className="text-sm text-muted-foreground">
@@ -79,7 +83,7 @@ export default function SettingsPage() {
                 updatePreferences({ defaultMode: value })
               }
             >
-              <SelectTrigger className="w-48 h-12 rounded-2xl border-2 focus:border-primary/60 focus:ring-4 focus:ring-primary/20 shadow-md">
+              <SelectTrigger id="default-mode" className="h-12 rounded-2xl border-2 focus:border-primary/60 focus:ring-4 focus:ring-primary/20 shadow-md sm:w-48 sm:shrink-0">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -115,7 +119,7 @@ export default function SettingsPage() {
             <div className="space-y-1">
               <Label htmlFor="tts-enabled" className="text-base font-semibold">Text-to-Speech</Label>
               <p className="text-sm text-muted-foreground">
-                Enable voice playback for MantrAI responses
+                Enable voice playback for MindHaven responses
               </p>
             </div>
             <Switch
@@ -132,7 +136,7 @@ export default function SettingsPage() {
 
       {/* About */}
       <GlassPanel 
-        title="About MantrAI"
+        title="About MindHaven"
         icon={<Info className="h-6 w-6 text-white" />}
         gradient="from-purple-500/10"
         delay={0.4}
@@ -142,7 +146,7 @@ export default function SettingsPage() {
             <div>
               <h4 className="font-semibold text-base mb-2 bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent">Platform</h4>
               <p className="text-sm text-muted-foreground">
-                <strong className="text-foreground">MantrAI</strong> - Advanced Multi-Modal Emotion Detection Platform
+                <strong className="text-foreground">MindHaven</strong> - Advanced Multi-Modal Emotion Detection Platform
               </p>
             </div>
             <div>

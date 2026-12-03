@@ -430,14 +430,14 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     const isNewUser = messages.length === 0;
     
     if (isNewUser) {
-      // Add a welcome message from MantrAI
+      // Add a welcome message from MindHaven
       const welcomeMessage: ChatMessage = {
         id: `welcome_${Date.now()}`,
         session_id: currentSessionId || 'welcome',
         user_id: 'system',
         role: 'assistant',
-        content: "Welcome to MantrAI! 👋 I'm here to listen, understand, and support you through our conversations. Feel free to share anything on your mind - whether you're celebrating, struggling, or just want to chat. What would you like to talk about today?",
-        message: "Welcome to MantrAI! 👋 I'm here to listen, understand, and support you through our conversations. Feel free to share anything on your mind - whether you're celebrating, struggling, or just want to chat. What would you like to talk about today?",
+        content: "Welcome to MindHaven! 👋 I'm here to listen, understand, and support you through our conversations. Feel free to share anything on your mind - whether you're celebrating, struggling, or just want to chat. What would you like to talk about today?",
+        message: "Welcome to MindHaven! 👋 I'm here to listen, understand, and support you through our conversations. Feel free to share anything on your mind - whether you're celebrating, struggling, or just want to chat. What would you like to talk about today?",
         created_at: new Date().toISOString(),
       };
       

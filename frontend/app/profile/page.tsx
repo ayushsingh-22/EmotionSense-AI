@@ -164,7 +164,6 @@ export default function ProfilePage() {
           <AnimatedIcon 
             icon={<User className="h-12 w-12" />}
             gradient="from-blue-500 via-purple-500 to-pink-600"
-            glowColor="rgba(168, 85, 247, 0.4)"
             size="lg"
             className="mx-auto mb-6"
           />

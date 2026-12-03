@@ -335,7 +335,7 @@ export default function VoicePage() {
                 <div className="space-y-3">
                   <div className="inline-flex items-center justify-center px-4 py-2 bg-gradient-to-r from-red-50 to-red-100 rounded-full border border-red-200">
                     <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse mr-2"></div>
-                    <p className="text-lg font-semibold text-red-700">
+                    <p className="text-lg font-semibold text-red-700 tabular-nums">
                       Recording... {formatTime(recordingTime)}
                     </p>
                   </div>
@@ -347,7 +347,7 @@ export default function VoicePage() {
                 <div className="space-y-4">
                   <div className="inline-flex items-center justify-center px-4 py-2 bg-gradient-to-r from-green-50 to-green-100 rounded-full border border-green-200">
                     <div className="w-3 h-3 bg-green-500 rounded-full mr-2"></div>
-                    <p className="text-lg font-semibold text-green-700">
+                    <p className="text-lg font-semibold text-green-700 tabular-nums">
                       Recording ready ({formatTime(recordingTime)})
                     </p>
                   </div>

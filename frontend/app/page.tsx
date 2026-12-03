@@ -62,7 +62,7 @@ function LandingPage() {
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.2, duration: 0.5 }}
           >
-            MantrAI
+            MindHaven
           </motion.h1>
           
           <motion.p 
@@ -91,7 +91,7 @@ function LandingPage() {
             </Link>
             <Link href="/auth/login">
               <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-                <Button variant="outline" size="lg" className="px-12 py-6 text-lg border-2 hover:bg-accent/50 transition-all duration-300 rounded-2xl backdrop-blur-sm">
+                <Button variant="outline" size="lg" className="px-12 py-6 text-lg border-2 hover:bg-surface-variant/50 transition-all duration-300 rounded-2xl backdrop-blur-sm">
                   Sign In
                 </Button>
               </motion.div>
@@ -108,7 +108,6 @@ function LandingPage() {
                   <AnimatedIcon 
                     icon={<MessageCircle className="h-10 w-10" />}
                     gradient="from-blue-500 to-blue-600"
-                    glowColor="rgba(59, 130, 246, 0.4)"
                     size="lg"
                     className="mx-auto mb-6"
                   />
@@ -116,7 +115,7 @@ function LandingPage() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground text-lg leading-relaxed">
-                    Chat with MantrAI, your empathetic AI companion that understands your emotions with precision
+                    Chat with MindHaven, your empathetic AI companion that understands your emotions with precision
                   </p>
                 </CardContent>
               </Card>
@@ -128,10 +127,8 @@ function LandingPage() {
                   <AnimatedIcon 
                     icon={<Brain className="h-10 w-10" />}
                     gradient="from-green-500 to-emerald-600"
-                    glowColor="rgba(34, 197, 94, 0.4)"
                     size="lg"
                     className="mx-auto mb-6"
-                    delay={0.3}
                   />
                   <CardTitle className="text-2xl mb-2 bg-gradient-to-r from-green-600 to-emerald-400 bg-clip-text text-transparent">Emotion Analysis</CardTitle>
                 </CardHeader>
@@ -149,10 +146,8 @@ function LandingPage() {
                   <AnimatedIcon 
                     icon={<Activity className="h-10 w-10" />}
                     gradient="from-purple-500 to-pink-600"
-                    glowColor="rgba(168, 85, 247, 0.4)"
                     size="lg"
                     className="mx-auto mb-6"
-                    delay={0.6}
                   />
                   <CardTitle className="text-2xl mb-2 bg-gradient-to-r from-purple-600 to-pink-400 bg-clip-text text-transparent">Personal History</CardTitle>
                 </CardHeader>
@@ -181,10 +176,10 @@ function LandingPage() {
             </p>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
               {[
-                { num: 1, title: "Express", desc: "Share your emotions through text or voice with natural conversation", gradient: "from-blue-500 to-purple-600", glow: "rgba(59, 130, 246, 0.3)" },
-                { num: 2, title: "Analyze", desc: "AI analyzes your emotional state with advanced machine learning precision", gradient: "from-green-500 to-emerald-600", glow: "rgba(34, 197, 94, 0.3)" },
-                { num: 3, title: "Understand", desc: "Get detailed insights and understanding about your emotional patterns", gradient: "from-orange-500 to-red-600", glow: "rgba(249, 115, 22, 0.3)" },
-                { num: 4, title: "Connect", desc: "Receive empathetic MantrAI responses and personalized emotional support", gradient: "from-purple-500 to-pink-600", glow: "rgba(168, 85, 247, 0.3)" }
+                { num: 1, title: "Express", desc: "Share your emotions through text or voice with natural conversation", gradient: "from-blue-500 to-purple-600" },
+                { num: 2, title: "Analyze", desc: "AI analyzes your emotional state with advanced machine learning precision", gradient: "from-green-500 to-emerald-600" },
+                { num: 3, title: "Understand", desc: "Get detailed insights and understanding about your emotional patterns", gradient: "from-orange-500 to-red-600" },
+                { num: 4, title: "Connect", desc: "Receive empathetic MindHaven responses and personalized emotional support", gradient: "from-purple-500 to-pink-600" }
               ].map((step, i) => (
                 <motion.div 
                   key={step.num}
@@ -198,16 +193,6 @@ function LandingPage() {
                       className={`w-20 h-20 rounded-full bg-gradient-to-br ${step.gradient} text-white flex items-center justify-center mx-auto text-3xl font-bold shadow-2xl`}
                       whileHover={{ scale: 1.15, rotate: 360 }}
                       transition={{ type: "spring", stiffness: 200 }}
-                      animate={{
-                        boxShadow: [
-                          `0 0 20px ${step.glow}`,
-                          `0 0 40px ${step.glow.replace('0.3', '0.5')}`,
-                        ],
-                      }}
-                      style={{ 
-                        transition: `box-shadow 2s ease-in-out infinite alternate`,
-                        animationDelay: `${i * 0.5}s` 
-                      }}
                     >
                       {step.num}
                     </motion.div>
@@ -263,7 +248,7 @@ function DashboardPage() {
       {/* Header */}
       <GradientHeader 
         title="Welcome Back!"
-        subtitle="Ready to continue your journey with MantrAI? Let's explore your emotional insights."
+        subtitle="Ready to continue your journey with MindHaven? Let's explore your emotional insights."
         icon={<Sparkles className="h-10 w-10 text-primary" />}
       />
 
@@ -281,13 +266,12 @@ function DashboardPage() {
                   <div>
                     <h3 className="font-semibold text-xl bg-gradient-to-r from-blue-600 to-blue-400 bg-clip-text text-transparent">Start Chatting</h3>
                     <p className="text-sm text-muted-foreground mt-2">
-                      Talk with MantrAI now
+                      Talk with MindHaven now
                     </p>
                   </div>
                   <AnimatedIcon 
                     icon={<MessageCircle className="h-6 w-6" />}
                     gradient="from-blue-500 to-blue-600"
-                    glowColor="rgba(59, 130, 246, 0.3)"
                   />
                 </div>
                 <div className="mt-6 flex items-center text-sm text-blue-600 dark:text-blue-400 font-medium">
@@ -315,8 +299,6 @@ function DashboardPage() {
                   <AnimatedIcon 
                     icon={<History className="h-6 w-6" />}
                     gradient="from-purple-500 to-purple-600"
-                    glowColor="rgba(168, 85, 247, 0.3)"
-                    delay={0.5}
                   />
                 </div>
                 <div className="mt-6 flex items-center text-sm text-purple-600 dark:text-purple-400 font-medium">
@@ -344,8 +326,6 @@ function DashboardPage() {
                   <AnimatedIcon 
                     icon={<Settings className="h-6 w-6" />}
                     gradient="from-green-500 to-green-600"
-                    glowColor="rgba(34, 197, 94, 0.3)"
-                    delay={1}
                   />
                 </div>
                 <div className="mt-6 flex items-center text-sm text-green-600 dark:text-green-400 font-medium">
@@ -373,8 +353,6 @@ function DashboardPage() {
                   <AnimatedIcon 
                     icon={<Mic className="h-6 w-6" />}
                     gradient="from-orange-500 to-orange-600"
-                    glowColor="rgba(249, 115, 22, 0.3)"
-                    delay={1.5}
                   />
                 </div>
                 <div className="mt-6 flex items-center text-sm text-orange-600 dark:text-orange-400 font-medium">
@@ -417,13 +395,12 @@ function DashboardPage() {
               <AnimatedIcon 
                 icon={<Activity className="h-12 w-12" />}
                 gradient="from-blue-500 to-purple-600"
-                glowColor="rgba(59, 130, 246, 0.4)"
                 size="lg"
                 className="mx-auto mb-8"
               />
               <h3 className="text-3xl font-semibold mb-4 bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent">No analysis yet</h3>
               <p className="text-muted-foreground mb-8 text-lg leading-relaxed">
-                Start by having a conversation with MantrAI, your intelligent emotional companion and begin your journey.
+                Start by having a conversation with MindHaven, your intelligent emotional companion and begin your journey.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Link href="/text">
@@ -435,14 +412,14 @@ function DashboardPage() {
                 </Link>
                 <Link href="/voice">
                   <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-                    <Button variant="outline" className="w-full sm:w-auto border-2 hover:bg-accent/50 rounded-xl">
+                    <Button variant="outline" className="w-full sm:w-auto border-2 hover:bg-surface-variant/50 rounded-xl">
                       Record Voice
                     </Button>
                   </motion.div>
                 </Link>
                 <Link href="/chat">
                   <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-                    <Button variant="outline" className="w-full sm:w-auto border-2 hover:bg-accent/50 rounded-xl">
+                    <Button variant="outline" className="w-full sm:w-auto border-2 hover:bg-surface-variant/50 rounded-xl">
                       Start Chat
                     </Button>
                   </motion.div>

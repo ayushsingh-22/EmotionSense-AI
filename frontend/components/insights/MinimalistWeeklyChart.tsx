@@ -39,8 +39,8 @@ const MinimalistDot = ({ cx, cy, payload }: CustomDotProps) => {
       cx={cx}
       cy={cy}
       r={4}
-      fill="hsl(var(--primary))"
-      stroke="hsl(var(--background))"
+      fill="rgb(var(--primary))"
+      stroke="rgb(var(--background))"
       strokeWidth={2}
       className="transition-all duration-200 hover:r-6"
     />
@@ -162,32 +162,32 @@ export const MinimalistWeeklyChart = React.memo(({ dailyArc, weekStart, weekEnd 
             >
               <defs>
                 <linearGradient id="minimalistGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.1}/>
-                  <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                  <stop offset="0%" stopColor="rgb(var(--primary))" stopOpacity={0.1}/>
+                  <stop offset="100%" stopColor="rgb(var(--primary))" stopOpacity={0}/>
                 </linearGradient>
               </defs>
               
               <CartesianGrid 
                 strokeDasharray="3 3" 
-                stroke="hsl(var(--border))" 
+                stroke="rgb(var(--border))"
                 opacity={0.5}
                 vertical={false}
               />
               
               <XAxis 
                 dataKey="dayName" 
-                stroke="hsl(var(--muted-foreground))"
+                stroke="rgb(var(--muted-foreground))"
                 fontSize={11}
                 tickLine={false}
-                axisLine={{ stroke: 'hsl(var(--border))' }}
+                axisLine={{ stroke: 'rgb(var(--border))' }}
                 dy={8}
               />
               
               <YAxis 
-                stroke="hsl(var(--muted-foreground))"
+                stroke="rgb(var(--muted-foreground))"
                 fontSize={11}
                 tickLine={false}
-                axisLine={{ stroke: 'hsl(var(--border))' }}
+                axisLine={{ stroke: 'rgb(var(--border))' }}
                 domain={[0, 100]}
                 ticks={[0, 25, 50, 75, 100]}
               />
@@ -196,27 +196,27 @@ export const MinimalistWeeklyChart = React.memo(({ dailyArc, weekStart, weekEnd 
               {validScores.length > 0 && (
                 <ReferenceLine 
                   y={avgMood} 
-                  stroke="hsl(var(--muted-foreground))" 
+                  stroke="rgb(var(--muted-foreground))"
                   strokeDasharray="5 5"
                   strokeOpacity={0.4}
                   label={{ 
                     value: `Avg: ${avgMood}`, 
                     position: 'right',
-                    fill: 'hsl(var(--muted-foreground))',
+                    fill: 'rgb(var(--muted-foreground))',
                     fontSize: 10,
                   }}
                 />
               )}
               
-              <Tooltip content={<MinimalistTooltip />} cursor={{ stroke: 'hsl(var(--border))' }} />
+              <Tooltip content={<MinimalistTooltip />} cursor={{ stroke: 'rgb(var(--border))' }} />
               
               <Line 
                 type="monotone" 
                 dataKey="displayMoodScore" 
-                stroke="hsl(var(--primary))"
+                stroke="rgb(var(--primary))"
                 strokeWidth={3}
                 dot={<MinimalistDot />}
-                activeDot={{ r: 6, strokeWidth: 2, fill: "hsl(var(--primary))" }}
+                activeDot={{ r: 6, strokeWidth: 2, fill: "rgb(var(--primary))" }}
                 connectNulls={true}
                 fill="url(#minimalistGradient)"
               />
@@ -234,7 +234,7 @@ export const MinimalistWeeklyChart = React.memo(({ dailyArc, weekStart, weekEnd 
             return (
               <div
                 key={idx}
-                className="group flex flex-col items-center gap-1 p-2 rounded-md hover:bg-accent/50 transition-colors cursor-default"
+                className="group flex flex-col items-center gap-1 p-2 rounded-md hover:bg-surface-variant/50 transition-colors cursor-default"
               >
                 <span className="text-[10px] font-medium text-muted-foreground uppercase">
                   {format(parseISO(day.date), 'EEE')}

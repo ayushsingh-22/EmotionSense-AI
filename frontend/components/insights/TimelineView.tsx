@@ -47,7 +47,7 @@ const MiniSparkline = React.memo(({ confidence }: { confidence: number }) => {
     <svg className="w-full h-8" viewBox="0 0 100 100" preserveAspectRatio="none">
       <motion.path
         d={pathData}
-        stroke="hsl(var(--primary))"
+        stroke="rgb(var(--primary))"
         strokeWidth="3"
         fill="none"
         initial={{ pathLength: 0 }}

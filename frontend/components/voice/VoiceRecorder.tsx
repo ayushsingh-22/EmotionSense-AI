@@ -49,7 +49,7 @@ export function VoiceRecorder({ onRecordingComplete }: VoiceRecorderProps) {
       <div className="space-y-6">
         {/* Timer */}
         <div className="text-center">
-          <div className="inline-flex items-center gap-2 text-4xl font-mono font-bold">
+          <div className="inline-flex items-center gap-2 font-sans text-mono-timer tabular-nums">
             {isRecording && !isPaused && (
               <div className="w-3 h-3 rounded-full bg-red-500 animate-pulse" />
             )}

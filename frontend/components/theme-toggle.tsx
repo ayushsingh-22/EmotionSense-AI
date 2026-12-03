@@ -1,33 +1,27 @@
-'use client';
+"use client";
 
-import { useTheme } from 'next-themes';
-import { Moon, Sun } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from "react";
+import { useTheme } from "next-themes";
+import { IconButton } from "@/components/ui/button";
+import { stitchIcons } from "@/components/shell/icons";
 
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  useEffect(() => setMounted(true), []);
 
-  if (!mounted) return null;
+  const dark = mounted && resolvedTheme === "dark";
+  const Icon = dark ? stitchIcons.wb_sunny : stitchIcons.dark_mode;
 
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-      className="w-10 h-10 rounded-full transition-colors hover:bg-accent"
-      aria-label="Toggle theme"
+    <IconButton
+      label={dark ? "Switch to light theme" : "Switch to dark theme"}
+      variant="text"
+      disabled={!mounted}
+      onClick={() => setTheme(dark ? "light" : "dark")}
     >
-      {theme === 'dark' ? (
-        <Sun className="h-5 w-5 text-yellow-500 transition-transform hover:rotate-12" />
-      ) : (
-        <Moon className="h-5 w-5 text-slate-700 transition-transform hover:-rotate-12" />
-      )}
-    </Button>
+      <Icon className="size-5" aria-hidden="true" />
+    </IconButton>
   );
 }

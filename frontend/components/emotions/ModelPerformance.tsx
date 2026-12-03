@@ -55,9 +55,9 @@ export function ModelPerformance({ history }: ModelPerformanceProps) {
               <Line 
                 type="monotone" 
                 dataKey="value" 
-                stroke="hsl(var(--primary))" 
+                stroke="rgb(var(--primary))"
                 strokeWidth={3}
-                dot={{ r: 6, fill: 'hsl(var(--primary))', strokeWidth: 2, stroke: '#fff' }}
+                dot={{ r: 6, fill: 'rgb(var(--primary))', strokeWidth: 2, stroke: '#fff' }}
                 activeDot={{ r: 8, strokeWidth: 3 }}
               />
             </LineChart>

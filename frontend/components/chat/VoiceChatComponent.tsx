@@ -856,7 +856,7 @@ const VoiceChatComponent = React.memo<VoiceChatProps>(({
             className={cn(
               'h-12 w-12 flex-shrink-0 rounded-2xl p-0 shadow-md transition-all duration-300',
               'flex items-center justify-center border-2',
-              'hover:bg-accent/50 hover:scale-110 active:scale-95'
+              'hover:bg-surface-variant/50 hover:scale-110 active:scale-95'
             )}
             title="Clear transcript"
           >

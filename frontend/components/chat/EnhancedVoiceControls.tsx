@@ -493,7 +493,7 @@ export function EnhancedVoiceControls({
         {/* Duration display for recording */}
         {showDuration && (
           <motion.p 
-            className="text-xs text-muted-foreground font-mono"
+            className="font-sans text-label-sm tabular-nums text-muted-foreground"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
           >

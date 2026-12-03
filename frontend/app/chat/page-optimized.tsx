@@ -345,7 +345,7 @@ export default function ChatPage() {
     <div className="flex items-center gap-4 min-w-0 flex-1">
       <div className="min-w-0 flex-1">
         <h1 className="text-xl lg:text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent truncate">
-          Chat with MantrAI
+          Chat with MindHaven
         </h1>
         <p className="text-sm text-muted-foreground hidden sm:block">
           Your intelligent emotional companion
@@ -423,7 +423,7 @@ export default function ChatPage() {
               </div>
               <h3 className="text-2xl font-semibold mb-4 text-primary">Start a conversation</h3>
               <p className="text-muted-foreground text-lg leading-relaxed max-w-md mx-auto">
-                Share your thoughts and feelings. MantrAI is here to listen and provide emotional support with empathy and understanding.
+                Share your thoughts and feelings. MindHaven is here to listen and provide emotional support with empathy and understanding.
               </p>
               {chatMode === 'voice' && (
                 <p className="text-blue-600 dark:text-blue-400 text-sm mt-4 font-medium">

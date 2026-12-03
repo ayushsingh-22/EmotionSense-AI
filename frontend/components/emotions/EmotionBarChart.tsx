@@ -39,8 +39,8 @@ export function EmotionBarChart({ emotionScores }: EmotionBarChartProps) {
           <LineChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
             <defs>
               <linearGradient id="emotionGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3}/>
-                <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                <stop offset="5%" stopColor="rgb(var(--primary))" stopOpacity={0.3}/>
+                <stop offset="95%" stopColor="rgb(var(--primary))" stopOpacity={0}/>
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
@@ -56,17 +56,17 @@ export function EmotionBarChart({ emotionScores }: EmotionBarChartProps) {
             <Tooltip
               formatter={(value: number) => `${value}%`}
               contentStyle={{
-                backgroundColor: 'hsl(var(--background))',
-                border: '1px solid hsl(var(--border))',
+                backgroundColor: 'rgb(var(--background))',
+                border: '1px solid rgb(var(--border))',
                 borderRadius: '8px',
               }}
             />
             <Line 
               type="monotone"
               dataKey="score" 
-              stroke="hsl(var(--primary))"
+              stroke="rgb(var(--primary))"
               strokeWidth={3}
-              dot={{ r: 5, fill: 'hsl(var(--primary))', strokeWidth: 2, stroke: '#fff' }}
+              dot={{ r: 5, fill: 'rgb(var(--primary))', strokeWidth: 2, stroke: '#fff' }}
               activeDot={{ r: 7, strokeWidth: 3 }}
             />
           </LineChart>

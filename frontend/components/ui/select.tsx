@@ -5,6 +5,7 @@ import * as SelectPrimitive from "@radix-ui/react-select"
 import { Check, ChevronDown, ChevronUp } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { Field, type FieldLabelProps } from "./field"
 
 const Select = SelectPrimitive.Root
 
@@ -19,7 +20,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background data-[placeholder]:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
+      "flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded border border-input bg-surface px-3 py-2 text-label-lg text-on-surface data-[placeholder]:text-on-surface-variant aria-[invalid=true]:border-error focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
       className
     )}
     {...props}
@@ -118,7 +119,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-surface-variant focus:text-on-surface-variant data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     {...props}
@@ -146,8 +147,29 @@ const SelectSeparator = React.forwardRef<
 ))
 SelectSeparator.displayName = SelectPrimitive.Separator.displayName
 
+type SelectFieldProps = React.ComponentPropsWithoutRef<typeof Select> & Required<Pick<FieldLabelProps, "label">> & Pick<FieldLabelProps, "error"> & {
+  id?: string
+  placeholder?: string
+}
+
+function SelectField({ id, label, error, placeholder, children, ...props }: SelectFieldProps) {
+  const generatedId = React.useId()
+  const triggerId = id ?? generatedId
+  return (
+    <Field id={triggerId} label={label} error={error}>
+      <Select {...props}>
+        <SelectTrigger id={triggerId} aria-invalid={!!error} aria-describedby={error ? triggerId + "-error" : undefined}>
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>{children}</SelectContent>
+      </Select>
+    </Field>
+  )
+}
+
 export {
   Select,
+  SelectField,
   SelectGroup,
   SelectValue,
   SelectTrigger,

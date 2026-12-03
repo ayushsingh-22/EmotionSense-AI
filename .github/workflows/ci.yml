@@ -45,5 +45,12 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      - name: Verify the component showcase is absent from the production build
+        run: node -e "const routes = require('./.next/app-path-routes-manifest.json'); if (Object.values(routes).includes('/dev/components')) process.exit(1)"
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm run test:e2e
+        working-directory: frontend
       - run: npm audit --audit-level=high
         working-directory: frontend

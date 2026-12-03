@@ -13,7 +13,7 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
       disableTransitionOnChange
       {...props}
     >
-      <div className="min-h-screen bg-background transition-colors duration-300">
+      <div className="min-h-dvh bg-background">
         {children}
       </div>
     </NextThemesProvider>

@@ -101,7 +101,7 @@ export function ChatBubble({
                 <div className="w-2 h-2 bg-current rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
                 <div className="w-2 h-2 bg-current rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
               </div>
-              <span className="text-sm opacity-70">MantrAI is thinking...</span>
+              <span className="text-sm opacity-70">MindHaven is thinking...</span>
             </div>
           ) : (
             <p className={cn(
