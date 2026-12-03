@@ -28,3 +28,11 @@ test('git attributes pin migration files to LF',()=>{
 test('case-insensitive user email uniqueness retains its guarded migration',()=>{
   const sql=fs.readFileSync(path.join(migrations,'20261014120000_add_auth_identities','migration.sql'),'utf8');assert.match(sql,/CREATE UNIQUE INDEX "users_email_lower_key" ON "users"\(lower\("email"\)\)/);assert.ok(sql.indexOf('RAISE EXCEPTION')<sql.indexOf('CREATE UNIQUE INDEX "users_email_lower_key"'));
 });
+test('recommendation session-link migration: nullable FK with SET NULL and a partial unique index, in one guarded transaction', () => {
+  const sql = fs.readFileSync(path.join(migrations, '20261129120000_recommendation_item_session', 'migration.sql'), 'utf8');
+  assert.match(sql, /ALTER TABLE "recommendation_items" ADD COLUMN "activity_session_id" TEXT;/);
+  assert.match(sql, /REFERENCES "activity_sessions"\("id"\)\s+ON DELETE SET NULL ON UPDATE CASCADE/);
+  assert.match(sql, /CREATE UNIQUE INDEX "recommendation_items_activity_session_id_key"\s+ON "recommendation_items"\("activity_session_id"\) WHERE "activity_session_id" IS NOT NULL;/);
+  assert.ok(sql.indexOf("lock_timeout') <> '5s'") < sql.indexOf('ALTER TABLE'), 'transaction guard runs first');
+  assert.doesNotMatch(sql, /\bDROP\b|DELETE FROM|TRUNCATE|TEXT NOT NULL|SET NOT NULL/, "no destructive statements or NOT NULL columns");
+});

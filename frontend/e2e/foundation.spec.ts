@@ -92,11 +92,15 @@ test("showcase uses visible labels, keyboard dialogs and accessible page geometr
   await checkAccessibility(page);
 });
 
-test("saved accessibility preferences apply across routes and update when saved", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+async function mockSignedInSession(page: Page) {
   await page.route("**/api/auth/session", route => route.fulfill({ json: { user: { id: "fixture-user", name: "Test visitor" } } }));
   const token = "fixture." + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url") + ".fixture";
   await page.route("**/api/access-token", route => route.fulfill({ json: { token } }));
+}
+
+test("saved accessibility preferences apply across routes and update when saved", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await mockSignedInSession(page);
   let accessibility = { reduceMotion: true, largeText: true };
   await page.route("http://localhost:8788/api/**", async route => {
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, PUT, OPTIONS" };
@@ -125,4 +129,52 @@ test("saved accessibility preferences apply across routes and update when saved"
   await expect(root).toHaveAttribute("data-reduce-motion", "false");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(root).toHaveAttribute("data-reduce-motion", "true");
+});
+
+test("distress suggestions keep support first and focused inside the foundation shell", async ({ page }) => {
+  await mockSignedInSession(page);
+  const recommendationRequests: unknown[] = [];
+  await page.route("http://localhost:8788/api/**", route => {
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, POST, OPTIONS" };
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (path === "/api/me/recommendations" && request.method() === "POST") {
+      recommendationRequests.push(request.postDataJSON());
+      return route.fulfill({ headers, json: { data: {
+        runId: "fixture-run",
+        rulesVersion: "fixture",
+        personalized: false,
+        support: { title: "Support is available", body: ["Reach out if you need support."], contacts: [{ label: "Fixture support", tel: "+10000000000" }] },
+        items: [],
+        emptyReason: "NO_MATCHING_ACTIVITY",
+      } } });
+    }
+    if (path.includes("/emergency/check/")) return route.fulfill({ headers, json: { hasEmergencyContact: true } });
+    return route.fulfill({ headers, json: { data: [], sessions: [], success: true } });
+  });
+
+  await page.goto("/");
+  const distress = page.getByRole("button", { name: /finding it hard to cope/i });
+  const submit = page.getByRole("button", { name: "Show suggestions" });
+  await expect(submit).toBeDisabled();
+  await distress.click();
+  await submit.click();
+  await expect(page).toHaveURL(/\/suggestions$/);
+  await expect(page).toHaveTitle("Your suggestions | MindHaven");
+  expect(recommendationRequests).toEqual([expect.objectContaining({ distress: true })]);
+
+  const main = page.getByRole("main");
+  await expect(main).toHaveCount(1);
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Your suggestions");
+  const nav = page.getByRole("navigation", { name: /^Primary( tabs)?$/ });
+  await expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "location");
+  await expect(main.locator("section[data-section]").first()).toHaveAttribute("data-section", "support");
+  const support = main.getByRole("region", { name: "Support is available" });
+  await expect(support.getByRole("heading")).toBeFocused();
+  await expect(support.locator('[aria-live="assertive"]')).toBeVisible();
+  await expect(support.getByRole("link", { name: /fixture support/i })).toHaveAttribute("href", "tel:+10000000000");
+  await expect(support.locator('a[href="/chat"]')).toHaveCount(0);
+  await expect(main.locator('[data-section="empty"]').getByRole("link", { name: /chat/i })).toHaveAttribute("href", "/chat");
+  await checkAccessibility(page);
 });

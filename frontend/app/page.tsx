@@ -1,6 +1,7 @@
 'use client';
 
 import { useAuth } from '@/contexts/AuthContext';
+import { RightNowCard } from '@/components/recommendations/RightNowCard';
 import { useStore } from '@/store/useStore';
 import { SessionStats } from '@/components/emotions/SessionStats';
 import { RecentChats } from '@/components/home/RecentChats';
@@ -251,6 +252,9 @@ function DashboardPage() {
         subtitle="Ready to continue your journey with MindHaven? Let's explore your emotional insights."
         icon={<Sparkles className="h-10 w-10 text-primary" />}
       />
+
+      {/* Phase 3: "What do I need right now?" */}
+      <RightNowCard />
 
       {/* Quick Actions */}
       <SectionWrapper delay={0.2}>
