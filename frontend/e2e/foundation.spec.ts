@@ -298,10 +298,11 @@ test.describe("Home hub redesign", () => {
     await captureHomeState(page, "home_redesigned", "signed-in", testInfo.project.name);
 
     await save.click();
-    const confirmation = page.getByRole("status").filter({ hasText: /Saved\. See it in Reflect/ });
-    await expect(confirmation).toBeVisible();
+    const confirmation = page.getByRole("status").filter({ hasText: /^Check-in saved$/ });
+    await expect(confirmation).toHaveClass("sr-only");
     await expect(confirmation).toHaveAttribute("aria-live", "polite");
-    const moodLink = confirmation.getByRole("link", { name: "See it in Reflect → Mood" });
+    const moodLink = page.getByRole("link", { name: "See it in Reflect → Mood", exact: true });
+    await expect(moodLink).toBeVisible();
     await expect(moodLink).toHaveAttribute("href", "/mood");
     expect(writes).toEqual([{ path: "/api/me/mood-checkins", body: { moodLabel: "calm", energyScore: 6 } }]);
     const saved = page.getByRole("button", { name: "Saved ✓", exact: true });
@@ -344,6 +345,7 @@ test.describe("Home hub redesign", () => {
       }
       await page.getByRole("button", { name: selection, exact: true }).click();
       await expect(confirmation).toHaveCount(0);
+      await expect(moodLink).toHaveCount(0);
       await expect(save).toBeEnabled();
     }
     await save.click();

@@ -155,15 +155,13 @@ export function RightNowCard() {
             >
               {saved ? "Saved ✓" : pending === "save" ? "Saving…" : "Just save my check-in"}
             </Button>
-            <p role="status" aria-live="polite" aria-atomic="true" className={saved ? "text-body-sm text-secondary" : "sr-only"}>
-              {saved && (
-                <>
-                  <span aria-hidden="true">✓ </span>Saved.{" "}
-                  <Link href="/mood" className="inline-flex min-h-11 items-center underline underline-offset-4">
-                    See it in Reflect → Mood
-                  </Link>
-                </>
-              )}
+            {saved && (
+              <Link href="/mood" className="inline-flex min-h-11 items-center text-body-sm text-secondary underline underline-offset-4">
+                See it in Reflect → Mood
+              </Link>
+            )}
+            <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+              {saved && "Check-in saved"}
             </p>
           </div>
         </div>
