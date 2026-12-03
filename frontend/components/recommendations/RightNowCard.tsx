@@ -1,63 +1,162 @@
-'use client';
-// Home "Right now" card. Chips are toggle buttons (aria-pressed) in labelled groups.
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Button } from '@/components/ui/button';
-import { recommendations, storeSuggestions, suggestionErrorMessage } from '@/lib/recommendations';
-import { FEELINGS, ENERGY_OPTIONS, TIME_OPTIONS, HARD_TO_COPE_LABEL, initialRightNow, toggle, canSubmit, buildRequest, browserTimezone, type RightNowState } from '@/lib/rightNow';
+"use client";
 
-const chip = (on: boolean) =>
-  `min-h-11 rounded-full border px-4 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-outline bg-surface text-on-surface hover:bg-surface-variant'}`;
+import { useState } from "react";
+import { Check, Heart } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { ToggleChip } from "@/components/ui/toggle-chip";
+import { cn } from "@/lib/utils";
+import { recommendations, storeSuggestions, suggestionErrorMessage } from "@/lib/recommendations";
+import { userMessage, wellbeing } from "@/lib/wellbeing";
+import {
+  FEELINGS, ENERGY_OPTIONS, TIME_OPTIONS, HARD_TO_COPE_LABEL, initialRightNow,
+  toggle, canSubmit, buildRequest, browserTimezone, type RightNowState,
+} from "@/lib/rightNow";
+
+const moodEnergyScores = { low: 3, medium: 6, high: 9 };
+
+function CheckInChip({ children, pressed, className, ...props }: React.ComponentProps<typeof ToggleChip>) {
+  return (
+    <ToggleChip
+      {...props}
+      pressed={pressed}
+      className={cn(
+        "inline-flex items-center justify-center gap-1.5 border-transparent text-label-md",
+        pressed ? "bg-surface-variant text-on-surface-variant" : "bg-surface-container text-on-surface",
+        className,
+      )}
+    >
+      {pressed && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
+      {children}
+    </ToggleChip>
+  );
+}
 
 export function RightNowCard() {
   const [state, setState] = useState<RightNowState>(initialRightNow);
-  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [pending, setPending] = useState<"suggestions" | "save" | null>(null);
+  const [savedCheckIn, setSavedCheckIn] = useState<{ feeling: string; energy: RightNowState["energy"] } | null>(null);
+  const [error, setError] = useState("");
   const router = useRouter();
-  const submit = async () => {
-    if (!canSubmit(state) || busy) return;
-    setBusy(true); setError('');
+  const saved = savedCheckIn?.feeling === state.feeling && savedCheckIn?.energy === state.energy;
+
+  async function showSuggestions() {
+    if (!canSubmit(state) || pending) return;
+    setPending("suggestions");
+    setError("");
     try {
-      const run = (await recommendations.create(buildRequest(state, browserTimezone()))).data;
-      storeSuggestions(run);
-      router.push('/suggestions');
-    } catch (e) { setError(suggestionErrorMessage(e, 'create')); setBusy(false); }
-  };
+      const { data } = await recommendations.create(buildRequest(state, browserTimezone()));
+      storeSuggestions(data);
+      router.push("/suggestions");
+    } catch (error) {
+      setError(suggestionErrorMessage(error, "create"));
+      setPending(null);
+    }
+  }
+
+  async function saveCheckIn() {
+    const { feeling, energy } = state;
+    if (!feeling || pending || saved) return;
+    setPending("save");
+    setError("");
+    try {
+      await wellbeing.addMood({ moodLabel: feeling, ...(energy ? { energyScore: moodEnergyScores[energy] } : {}) });
+      setSavedCheckIn({ feeling, energy });
+    } catch (error) {
+      setError(userMessage(error));
+    } finally {
+      setPending(null);
+    }
+  }
+
   return (
-    <section id="right-now" aria-labelledby="right-now-heading" className="space-y-5 rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
-      <div>
-        <h2 id="right-now-heading" className="text-2xl font-semibold">Right now</h2>
-        <p className="text-muted-foreground">Get a few activities that fit this moment.</p>
-      </div>
-      <fieldset className="space-y-3">
-        <legend id="feeling-legend" className="font-medium">How are you feeling right now?</legend>
-        <div role="group" aria-labelledby="feeling-legend" className="flex flex-wrap gap-2">
-          {FEELINGS.map(f => (
-            <button key={f.value} type="button" aria-pressed={state.feeling === f.value} data-chip="feeling" className={chip(state.feeling === f.value)}
-              onClick={() => setState(s => ({ ...s, feeling: toggle(s.feeling, f.value) }))}>{f.label}</button>
+    <section
+      id="right-now"
+      aria-labelledby="feeling-legend"
+      className="tonal-card scroll-mt-[calc(var(--shell-top)+var(--gutter-md))] rounded-xl bg-surface-container-lowest p-gutter-lg sm:p-gutter-xl"
+    >
+      <fieldset>
+        <legend id="feeling-legend" className="font-heading text-headline-md">How are you feeling right now?</legend>
+        <div role="group" aria-labelledby="feeling-legend" className="mt-gutter-lg flex flex-wrap gap-2">
+          {FEELINGS.map(feeling => (
+            <CheckInChip
+              key={feeling.value}
+              data-chip="feeling"
+              pressed={state.feeling === feeling.value}
+              onClick={() => setState(s => ({ ...s, feeling: toggle(s.feeling, feeling.value) }))}
+            >
+              {feeling.label}
+            </CheckInChip>
           ))}
         </div>
-        <button type="button" aria-pressed={state.distress} data-chip="distress" className={`${chip(state.distress)} w-full sm:w-auto`}
-          onClick={() => setState(s => ({ ...s, distress: !s.distress }))}>{HARD_TO_COPE_LABEL}</button>
+        <div className="mt-gutter-lg border-t pt-gutter-sm">
+          <CheckInChip
+            data-chip="distress"
+            pressed={state.distress}
+            className="max-w-full whitespace-normal bg-tertiary-container text-on-tertiary-container hover:bg-tertiary-container"
+            onClick={() => setState(s => ({ ...s, distress: !s.distress }))}
+          >
+            {!state.distress && <Heart className="size-4 shrink-0" aria-hidden="true" />}
+            {HARD_TO_COPE_LABEL}
+          </CheckInChip>
+        </div>
       </fieldset>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="mt-gutter-lg grid gap-gutter-md">
         <fieldset>
-          <legend id="energy-legend" className="mb-2 text-sm font-medium">Energy <span className="font-normal text-muted-foreground">(optional)</span></legend>
+          <legend id="energy-legend" className="mb-2 text-label-md sm:float-left sm:mb-0 sm:min-w-20 sm:py-3">Energy</legend>
           <div role="group" aria-labelledby="energy-legend" className="flex flex-wrap gap-2">
-            {ENERGY_OPTIONS.map(o => <button key={o.value} type="button" aria-pressed={state.energy === o.value} data-chip="energy" className={chip(state.energy === o.value)} onClick={() => setState(s => ({ ...s, energy: toggle(s.energy, o.value) }))}>{o.label}</button>)}
+            {ENERGY_OPTIONS.map(option => (
+              <CheckInChip
+                key={option.value}
+                data-chip="energy"
+                pressed={state.energy === option.value}
+                onClick={() => setState(s => ({ ...s, energy: toggle(s.energy, option.value) }))}
+              >
+                {option.label}
+              </CheckInChip>
+            ))}
           </div>
         </fieldset>
         <fieldset>
-          <legend id="time-legend" className="mb-2 text-sm font-medium">Time <span className="font-normal text-muted-foreground">(optional)</span></legend>
+          <legend id="time-legend" className="mb-2 text-label-md sm:float-left sm:mb-0 sm:min-w-20 sm:py-3">Time</legend>
           <div role="group" aria-labelledby="time-legend" className="flex flex-wrap gap-2">
-            {TIME_OPTIONS.map(o => <button key={o.value} type="button" aria-pressed={state.minutes === o.value} data-chip="time" className={chip(state.minutes === o.value)} onClick={() => setState(s => ({ ...s, minutes: toggle(s.minutes, o.value) }))}>{o.label}</button>)}
+            {TIME_OPTIONS.map(option => (
+              <CheckInChip
+                key={option.value}
+                data-chip="time"
+                pressed={state.minutes === option.value}
+                onClick={() => setState(s => ({ ...s, minutes: toggle(s.minutes, option.value) }))}
+              >
+                {option.label}
+              </CheckInChip>
+            ))}
           </div>
         </fieldset>
       </div>
-      <div className="space-y-2">
-        <Button className="min-h-11 w-full sm:w-auto" disabled={!canSubmit(state) || busy} aria-busy={busy} onClick={submit}>{busy ? 'Finding suggestions…' : 'Show suggestions'}</Button>
-        {!canSubmit(state) && <p className="text-sm text-muted-foreground">Choose how you feel, or “{HARD_TO_COPE_LABEL}”.</p>}
-        {error && <p role="alert" className="rounded-md border border-red-300 bg-red-50 p-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{error}</p>}
+      <div className="mt-gutter-lg flex flex-col gap-gutter-md lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+        <p className="text-body-sm text-on-surface-variant">Only you can see your check-ins.</p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <Button
+            type="button"
+            disabled={!canSubmit(state) || pending !== null}
+            aria-busy={pending === "suggestions"}
+            onClick={showSuggestions}
+          >
+            {pending === "suggestions" ? "Finding suggestions…" : "Show suggestions"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!state.feeling || pending !== null || saved}
+            aria-busy={pending === "save"}
+            onClick={saveCheckIn}
+          >
+            {pending === "save" ? "Saving…" : "Just save my check-in"}
+          </Button>
+        </div>
       </div>
+      <p role="status" className={saved ? "mt-3 text-body-sm text-secondary" : "sr-only"}>{saved && "Saved"}</p>
+      {error && <p role="alert" className="mt-3 rounded bg-error-container p-3 text-body-sm text-on-error-container">{error}</p>}
     </section>
   );
 }

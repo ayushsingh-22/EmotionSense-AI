@@ -1,8 +1,8 @@
 // "Right now" card state: pure, no imports, so the rules are unit-tested directly.
 export const FEELINGS = [
-  { value: 'calm', label: 'Calm' }, { value: 'happy', label: 'Happy' }, { value: 'hopeful', label: 'Hopeful' }, { value: 'neutral', label: 'Okay' },
-  { value: 'tired', label: 'Tired' }, { value: 'sad', label: 'Sad' }, { value: 'anxious', label: 'Anxious' }, { value: 'stressed', label: 'Stressed' },
-  { value: 'angry', label: 'Angry' }, { value: 'overwhelmed', label: 'Overwhelmed' }
+  { value: 'calm', label: 'Calm' }, { value: 'happy', label: 'Happy' }, { value: 'sad', label: 'Sad' }, { value: 'anxious', label: 'Anxious' },
+  { value: 'angry', label: 'Angry' }, { value: 'tired', label: 'Tired' }, { value: 'stressed', label: 'Stressed' },
+  { value: 'neutral', label: 'Neutral' }, { value: 'hopeful', label: 'Hopeful' }, { value: 'overwhelmed', label: 'Overwhelmed' }
 ] as const;
 export const ENERGY_OPTIONS = [{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }] as const;
 export const TIME_OPTIONS = [{ value: 5, label: '5 min' }, { value: 10, label: '10 min' }, { value: 20, label: '20 min' }] as const;

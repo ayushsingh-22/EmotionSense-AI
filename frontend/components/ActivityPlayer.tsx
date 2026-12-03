@@ -17,11 +17,12 @@ type Props = {
   /** Optional mapper for session-start failures (e.g. an expired suggestion). */
   sessionError?: (error: unknown) => string;
   startLabel?: string;
+  compact?: boolean;
   onFinished?: (status: 'completed' | 'abandoned') => void;
 };
 const field = 'rounded-md border bg-background p-2';
 
-export function ActivityPlayer({ content, startSession, sessionError, startLabel = 'Start activity', onFinished }: Props) {
+export function ActivityPlayer({ content, startSession, sessionError, startLabel = 'Start activity', compact = false, onFinished }: Props) {
   const [phase, setPhase] = useState<'idle' | 'starting' | 'playing' | 'feedback' | 'done'>('idle');
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
@@ -81,7 +82,7 @@ export function ActivityPlayer({ content, startSession, sessionError, startLabel
   return (
     <div className="space-y-3" data-player={content.id}>
       {!content.hasAudio && <p className="text-sm text-muted-foreground">{UNAVAILABLE_MESSAGE}</p>}
-      {content.hasAudio && (phase === 'idle' || phase === 'starting' || phase === 'playing') && (
+      {content.hasAudio && (phase === 'playing' || (!compact && (phase === 'idle' || phase === 'starting'))) && (
         <div className="rounded-xl border p-3">
           <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={loop} onChange={e => { setLoop(e.target.checked); if (audio.current) audio.current.loop = e.target.checked; }} />Loop</label>
           <p className="mt-1 text-sm text-muted-foreground">{loop ? 'Repeats until you stop. Counts as one activity, completed once it has played through at least once.' : 'Plays once and completes at the end.'}</p>
@@ -98,7 +99,7 @@ export function ActivityPlayer({ content, startSession, sessionError, startLabel
           <Button variant="outline" onClick={() => finish(outcome())}>Stop activity</Button>
         </>
       ) : (phase === 'idle' || phase === 'starting') && content.hasAudio && (
-        <Button onClick={begin} disabled={phase === 'starting'} aria-busy={phase === 'starting'}>{phase === 'starting' ? 'Starting…' : startLabel}</Button>
+        <Button onClick={begin} disabled={phase === 'starting'} aria-busy={phase === 'starting'} className={compact ? "w-full bg-secondary text-on-secondary" : undefined}>{phase === 'starting' ? 'Starting…' : startLabel}</Button>
       )}
       {notice && <p role="status" className="text-sm">{notice}</p>}
       {error && <p role="alert" className="rounded-md border border-red-300 bg-red-50 p-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{error}</p>}

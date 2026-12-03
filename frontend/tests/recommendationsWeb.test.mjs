@@ -39,9 +39,10 @@ test('right-now card renders 10 feeling chips + hard-to-cope as toggle buttons i
   const { RightNowCard } = loader(frameworkMocks())('components/recommendations/RightNowCard.tsx');
   const out = html(RightNowCard);
   assert.equal((out.match(/data-chip="feeling"/g) || []).length, 10);
-  assert.match(out, /aria-pressed="false" data-chip="distress"[^>]*>I(&#x27;|')m finding it hard to cope</);
+  assert.match(out, /<button(?=[^>]*aria-pressed="false")(?=[^>]*data-chip="distress")[^>]*>[\s\S]*?I(&#x27;|')m finding it hard to cope</);
   for (const legend of ['feeling-legend', 'energy-legend', 'time-legend']) assert.match(out, new RegExp(`role="group" aria-labelledby="${legend}"`));
-  assert.equal((out.match(/type="button"/g) || []).length, 17, '10 feelings + distress + 3 energy + 3 time chips are real buttons');
+  assert.equal((out.match(/<button(?=[^>]*type="button")[^>]*data-chip="/g) || []).length, 17, '10 feelings + distress + 3 energy + 3 time chips are real buttons');
+  assert.match(out, /disabled=""[^>]*>Just save my check-in</);
   assert.match(out, /disabled=""[^>]*>Show suggestions</);
   assert.match(out, /How are you feeling right now\?/); assert.match(out, /min-h-11/, 'touch targets ≥ 44px');
 });
@@ -78,7 +79,7 @@ test('client: suggestions hand-off uses sessionStorage (never the URL) and expir
   assert.equal(m.readSuggestions(storage, Date.now() + 25 * 3600000), null);
   assert.equal(m.readSuggestions({ getItem: () => '{bad json' }), null);
   const card = fs.readFileSync(new URL('../components/recommendations/RightNowCard.tsx', import.meta.url), 'utf8');
-  assert.match(card, /router\.push\('\/suggestions'\)/); assert.doesNotMatch(card, /\/suggestions\?/);
+  assert.match(card, /router\.push\((['"])\/suggestions\1\)/); assert.doesNotMatch(card, /\/suggestions\?/);
 });
 
 // ---------- Start flow ----------
@@ -143,15 +144,16 @@ test('support block comes FIRST, takes focus, is announced, has tel links, and n
 test('distress without feeling: support + grounding cards render; no support block when not returned', () => {
   const out = html(view(), { run: runOf({ support: SUPPORT, items: [item(1, { reason: 'A short, steady breathing guide' })] }) });
   assert.match(out, /Gentle things you could try/); assert.match(out, /A short, steady breathing guide/);
+  assert.doesNotMatch(out, /<img/, 'distress cards leave the support view free of artwork');
   const calm = html(view(), { run: runOf() });
   assert.doesNotMatch(calm, /data-section="support"/); assert.match(calm, /Suggestions for right now/);
 });
 
-test('cards: up to 3 with artwork, title, duration, reason and Start; personalisation note links to Settings only when not personalised', () => {
+test('cards: up to 3 with artwork, title, duration, reason and Start; personalisation note links to You only when not personalised', () => {
   const out = html(view(), { run: runOf({ items: [item(1), item(2), item(3), item(4)] }) });
   assert.equal((out.match(/data-section="suggestion"/g) || []).length, 3);
   for (const part of ['src="https://site.invalid/media/images/a1.webp"', 'Activity 1', '5 min', 'Because you said you feel anxious', '>Start<']) assert.ok(out.includes(part), part);
-  assert.match(out, /data-section="personalisation-note"[\s\S]*href="\/settings"/);
+  assert.match(out, /data-section="personalisation-note"[\s\S]*href="\/you"/);
   assert.doesNotMatch(html(view(), { run: runOf({ personalized: true }) }), /personalisation-note/);
 });
 

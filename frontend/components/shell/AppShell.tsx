@@ -43,7 +43,9 @@ function DestinationLinks({ mobile = false }: { mobile?: boolean }) {
               className={cn(
                 "flex min-h-11 min-w-0 items-center justify-center rounded-full transition-colors duration-state ease-state",
                 mobile ? "flex-col gap-1 px-0.5 py-1.5 text-label-sm" : "justify-start gap-3 px-4 py-2 text-label-lg",
-                active ? "bg-primary-container text-on-primary-container" : "text-on-surface-variant hover:bg-surface-variant hover:text-on-surface-variant",
+                active
+                  ? mobile ? "bg-surface-variant text-primary" : "bg-primary text-on-primary"
+                  : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface",
               )}
             >
               <Icon className="size-5 shrink-0" aria-hidden="true" />
@@ -57,6 +59,7 @@ function DestinationLinks({ mobile = false }: { mobile?: boolean }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const { user, loading } = useAuth();
   const signIn = !loading && !user && (
     <Button asChild variant="text">
@@ -77,19 +80,19 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--shell-rail)] flex-col gap-gutter-xl overflow-y-auto border-r bg-surface-container-low p-gutter-lg lg:flex">
-        <Brand />
+        <div className="px-2"><Brand /></div>
         <nav aria-label="Primary">
           <DestinationLinks />
         </nav>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
-          <ThemeToggle />
+          <ThemeToggle showLabel />
           {signIn}
         </div>
       </aside>
       <main id="main-content" tabIndex={-1} className="app-main min-w-0 focus:outline-none">
-        <div className="mx-auto min-w-0 max-w-content">{children}</div>
+        <div key={pathname} className="app-route mx-auto min-w-0 max-w-content">{children}</div>
       </main>
-      <nav aria-label="Primary tabs" className="app-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t bg-surface-container-low lg:hidden">
+      <nav aria-label="Primary tabs" className="app-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t bg-surface-container-lowest lg:hidden">
         <DestinationLinks mobile />
       </nav>
     </div>

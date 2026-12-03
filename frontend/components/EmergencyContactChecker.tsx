@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useChat } from '@/contexts/ChatContext';
 import { EmergencyContactModal } from '@/components/auth/EmergencyContactModal';
-import { hasEmergencyContact } from '@/lib/api';
+import { fetchEmergencyContactStatus, isRecoverableApiError } from '@/lib/api';
 
 /**
  * Component that checks if user needs to add an emergency contact.
@@ -35,7 +35,7 @@ export function EmergencyContactChecker() {
       }
 
       try {
-        const hasContact = await hasEmergencyContact(user.id);
+        const hasContact = await fetchEmergencyContactStatus(user.id);
 
         if (!hasContact) {
           // Wait a bit before showing the proactive nudge for better UX
@@ -44,7 +44,7 @@ export function EmergencyContactChecker() {
           }, 1000);
         }
       } catch (error) {
-        console.error('Error checking emergency contact:', error);
+        if (!isRecoverableApiError(error)) console.error('Unable to check emergency contact status.');
         // Don't show the nudge if there's an error
       } finally {
         setChecked(true);

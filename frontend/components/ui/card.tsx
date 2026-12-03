@@ -3,9 +3,9 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 const cardVariants = {
-  elevated: "bg-card text-card-foreground shadow-soft",
+  elevated: "bg-surface-container-lowest text-on-surface",
   tonal: "bg-surface-container-low text-on-surface",
-  outlined: "border-outline-variant bg-surface text-on-surface",
+  outlined: "border border-outline-variant bg-surface text-on-surface",
 }
 
 const Card = React.forwardRef<
@@ -15,7 +15,7 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "min-w-0 rounded-lg border",
+      "tonal-card min-w-0 rounded-xl",
       cardVariants[variant],
       className
     )}

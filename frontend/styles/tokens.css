@@ -129,7 +129,7 @@
   --radius-lg: 1.5rem;
   --radius-xl: 2rem;
   --radius-full: 9999px;
-  --shadow-soft: 0 6px 24px rgb(var(--shadow) / 0.08);
+  --shadow-soft: 0 6px 24px rgb(var(--shadow) / var(--surface-shadow-opacity, 0.08));
 
   --duration-state: 180ms;
   --duration-enter: 320ms;
