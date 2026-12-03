@@ -3,9 +3,6 @@ import { requestVoiceConsent } from './voiceConsent';
 import { safeVoiceDiagnostic } from './voiceDiagnostics';
 import { withCache, PerformanceMonitor } from './performance';
 import type {
-  TextAnalysisResult,
-  VoiceAnalysisResult,
-  MultiModalResult,
   ChatMessageResult,
   VoiceMessageResult,
 } from '@/types';
@@ -121,89 +118,6 @@ api.interceptors.response.use(
 );
 
 // API Functions
-
-/**
- * Analyze text for emotions with caching
- */
-export const analyzeText = async (text: string): Promise<TextAnalysisResult> => {
-  const cacheKey = `text-analysis-${text.slice(0, 50)}`;
-  
-  return withCache(cacheKey, async () => {
-    const response = await api.post<{ 
-      success: boolean; 
-      data: { 
-        emotion: string; 
-        confidence: number; 
-        scores: Record<string, number>; 
-        recordId?: string;
-      } 
-    }>('/api/analyze/text', { text });
-    
-    // Backend returns { success: true, data: { emotion, confidence, scores, recordId } }
-    // But we expect the full analysis result structure
-    const backendData = response.data.data;
-    
-    // Transform the simplified backend response to match our expected structure
-    return {
-      originalText: text,
-      processedText: text.toLowerCase().trim(),
-      emotion: backendData.emotion,
-      confidence: backendData.confidence,
-      scores: backendData.scores,
-      models_used: ['BiLSTM', 'HuggingFace'],
-      combination_strategy: 'Weighted Average',
-      individual_results: undefined // Not provided by current backend
-    };
-  });
-};
-
-/**
- * Analyze voice/audio file for emotions
- */
-export const analyzeVoice = async (audioFile: File): Promise<VoiceAnalysisResult> => {
-  const formData = new FormData();
-  formData.append('audio', audioFile);
-
-  const response = await api.post<VoiceAnalysisResult>('/api/analyze/voice', formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
-  });
-  return response.data;
-};
-
-/**
- * Analyze both text and voice for multi-modal emotion detection
- */
-export const analyzeMultiModal = async (
-  text: string,
-  audioFile: File
-): Promise<MultiModalResult> => {
-  const formData = new FormData();
-  formData.append('text', text);
-  formData.append('audio', audioFile);
-
-  const response = await api.post<MultiModalResult>('/api/analyze/multimodal', formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
-  });
-  return response.data;
-};
-
-/**
- * Regenerate AI response for a given emotion
- */
-export const regenerateResponse = async (
-  emotion: string,
-  context?: string
-): Promise<{ response: string }> => {
-  const response = await api.post<{ response: string }>('/api/response/regenerate', {
-    emotion,
-    context,
-  });
-  return response.data;
-};
 
 /**
  * Convert text to speech
@@ -482,7 +396,7 @@ export const getChatSessions = async () => {
  * Get messages for a specific chat session
  */
 export const getChatMessages = async (sessionId: string, userId: string) => {
-  const response = await api.get(`/api/chat/sessions/${sessionId}/messages`, {
+  const response = await api.get(`/api/chat/sessions/${encodeURIComponent(sessionId)}/messages`, {
     params: { userId }
   });
   return response.data.data;
@@ -626,58 +540,6 @@ export const getEmergencyContact = async (userId: string): Promise<EmergencyCont
   } catch (error) {
     console.error('Error fetching emergency contact:', error);
     return null;
-  }
-};
-
-/**
- * Save emergency contact
- */
-export const saveEmergencyContact = async (
-  userId: string,
-  contactName: string,
-  contactEmail: string,
-  contactPhone?: string
-): Promise<EmergencyContact | null> => {
-  try {
-    const response = await api.post<{ success: boolean; data: EmergencyContact }>(
-      '/api/emergency/save',
-      {
-        userId,
-        contactName,
-        contactEmail,
-        contactPhone
-      }
-    );
-    return response.data.data;
-  } catch (error) {
-    console.error('Error saving emergency contact:', error);
-    throw error;
-  }
-};
-
-/**
- * Update emergency contact
- */
-export const updateEmergencyContact = async (
-  userId: string,
-  contactName: string,
-  contactEmail: string,
-  contactPhone?: string
-): Promise<EmergencyContact | null> => {
-  try {
-    const response = await api.put<{ success: boolean; data: EmergencyContact }>(
-      '/api/emergency/update',
-      {
-        userId,
-        contactName,
-        contactEmail,
-        contactPhone
-      }
-    );
-    return response.data.data;
-  } catch (error) {
-    console.error('Error updating emergency contact:', error);
-    throw error;
   }
 };
 

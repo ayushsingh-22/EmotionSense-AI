@@ -21,7 +21,15 @@ export default function LoginPage() {
   // Redirect if already authenticated (FIXED: moved to useEffect)
   useEffect(() => {
     if (user) {
-      router.push('/');
+      const target = new URLSearchParams(window.location.search).get('returnTo');
+      let returnTo = '/';
+      if (target?.startsWith('/') && URL.canParse(target, window.location.origin)) {
+        const destination = new URL(target, window.location.origin);
+        if (destination.origin === window.location.origin && !destination.pathname.startsWith('//') && destination.pathname !== '/auth/login') {
+          returnTo = destination.pathname + destination.search;
+        }
+      }
+      router.replace(returnTo);
     }
   }, [user, router]);
 
@@ -34,8 +42,6 @@ export default function LoginPage() {
     if (error === 'EmailNotVerified') {
       sessionStorage.setItem('mindhaven-verification-email', email);
       router.push('/auth/verify-email');
-    } else if (!error) {
-      router.push('/');
     }
     setIsLoading(false);
   };

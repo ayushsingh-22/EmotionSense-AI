@@ -14,7 +14,6 @@ import { analyzeTextEmotion } from '../text-service/index.js';
 import { generateResponse, generateResponseStream } from '../llm-service/index.js';
 import { generateSpeech } from '../tts-service/index.js';
 import { 
-  saveAnalysisResult, 
   createChatSession, 
   saveChatMessage, 
   getRecentChatMessages, 

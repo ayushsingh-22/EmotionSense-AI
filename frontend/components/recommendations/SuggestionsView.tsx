@@ -31,7 +31,7 @@ export function SuggestionsView({ run }: { run: SuggestionRun }) {
             {/* The Chat link appears only here, never inside the support block. */}
             <div className="flex flex-wrap gap-3">
               <Link href="/library" className="inline-flex min-h-11 items-center rounded-lg border px-4">Browse the library</Link>
-              <Link href="/chat" className="inline-flex min-h-11 items-center rounded-lg border px-4">Talk it through in chat</Link>
+              <Link href="/talk" className="inline-flex min-h-11 items-center rounded-lg border px-4">Talk it through in chat</Link>
             </div>
           </div>
         ) : (

@@ -14,46 +14,6 @@ export interface ModelResult {
   scores?: Record<EmotionType, number>;
 }
 
-export interface TextAnalysisResult {
-  originalText: string;
-  processedText: string;
-  emotion: string;
-  confidence: number;
-  scores: Record<string, number>;
-  models_used: string[];
-  combination_strategy: string;
-  individual_results?: {
-    bilstm?: {
-      emotion: string;
-      confidence: number;
-      scores: Record<string, number>;
-    };
-    huggingface?: {
-      emotion: string;
-      confidence: number;
-      scores: Record<string, number>;
-    };
-  };
-}
-
-export interface VoiceAnalysisResult {
-  transcript: string;
-  voice_emotion: EmotionResult;
-  text_emotion: EmotionResult;
-  combined_emotion: EmotionResult;
-  ai_response: string;
-  audio_url?: string;
-  timestamp: string;
-}
-
-export interface MultiModalResult {
-  text_emotion: EmotionResult;
-  voice_emotion: EmotionResult;
-  weighted_emotion: EmotionResult;
-  ai_response: string;
-  timestamp: string;
-}
-
 export interface ChatMessageResult {
   sessionId: string;
   userMessage: {
@@ -108,13 +68,6 @@ export interface VoiceMessageResult {
   } | null;
   contextLength: number;
   transcription?: Record<string, unknown>;
-}
-
-export interface AnalysisHistory {
-  id: string;
-  type: 'text' | 'voice' | 'multimodal';
-  result: TextAnalysisResult | VoiceAnalysisResult | MultiModalResult;
-  timestamp: string;
 }
 
 export interface UserPreferences {

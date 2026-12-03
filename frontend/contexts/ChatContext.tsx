@@ -1,10 +1,9 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { usePathname } from 'next/navigation';
+import React, { createContext, useContext, useState, useCallback } from 'react';
 import { ChatMessage } from '@/lib/types';
 import { useAuth } from '@/contexts/AuthContext';
-import { sendChatMessageStream, regenerateResponse, textToSpeech, createChatSession, hasEmergencyContact } from '@/lib/api';
+import { sendChatMessageStream, textToSpeech, createChatSession, hasEmergencyContact } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
 
 interface ChatContextType {
@@ -13,10 +12,9 @@ interface ChatContextType {
   isLoading: boolean;
   isTyping: boolean;
   sendMessage: (content: string) => Promise<boolean>;
-  regenerateLastResponse: () => Promise<void>;
   startNewSession: () => void;
-  loadChatHistory: (sessionId?: string) => Promise<void>;
-  loadExistingSession: (sessionId: string) => Promise<void>;
+  loadChatHistory: (sessionId?: string) => Promise<boolean>;
+  loadExistingSession: (sessionId: string) => Promise<boolean>;
   playAudio: (text: string) => Promise<void>;
   isPlayingAudio: boolean;
   setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
@@ -30,7 +28,11 @@ interface ChatContextType {
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
 
 export function ChatProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+  const { user } = useAuth();
+  return <ChatStateProvider key={user?.id ?? 'signed-out'}>{children}</ChatStateProvider>;
+}
+
+function ChatStateProvider({ children }: { children: React.ReactNode }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -108,12 +110,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user?.id, currentSessionId, toast]);
 
-  // Called after the user successfully adds an emergency contact from the
-  // blocking prompt, so chat can actually start.
+  // Keep the draft and let the user choose when to retry.
   const onEmergencyContactAdded = useCallback(() => {
     setNeedsEmergencyContact(false);
-    startNewSession();
-  }, [startNewSession]);
+  }, []);
 
   // Hides the blocking prompt without creating a session — the next attempt
   // to chat (New Chat, sending a message, or revisiting the app) re-checks
@@ -124,50 +124,25 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   // Load chat history for a specific session
   const loadChatHistory = useCallback(async (sessionId?: string) => {
-    if (!user?.id || !sessionId) {
-      console.log('📝 No sessionId provided or user not authenticated');
-      return;
-    }
-
+    if (!user?.id || !sessionId) return false;
+    setIsLoading(true);
     try {
-      console.log('📝 Loading chat history for session:', sessionId);
-      setIsLoading(true);
-      
-      // Import getChatMessages here to avoid circular dependency
       const { getChatMessages } = await import('@/lib/api');
       const data = await getChatMessages(sessionId, user.id);
-      
       setCurrentSessionId(sessionId);
       setMessages(data.messages || []);
-      
-      console.log('✅ Chat history loaded successfully:', data.messages?.length, 'messages');
-    } catch (error) {
-      console.error('❌ Error loading chat history:', error);
-      toast({
-        title: 'Error',
-        description: 'Failed to load chat history.',
-        variant: 'destructive',
-      });
+      return true;
+    } catch {
+      toast({ title: 'Could not load the conversation', variant: 'destructive' });
+      return false;
     } finally {
       setIsLoading(false);
     }
   }, [user?.id, toast]);
 
-  // Load an existing chat session
   const loadExistingSession = useCallback(async (sessionId: string) => {
-    if (!user?.id) {
-      console.log('❌ User not authenticated, cannot load session');
-      return;
-    }
-
-    if (sessionId === currentSessionId) {
-      console.log('📝 Session already loaded:', sessionId);
-      return;
-    }
-
-    console.log('📝 Loading existing session:', sessionId);
-    setCurrentSessionId(sessionId);
-    await loadChatHistory(sessionId);
+    if (!user?.id) return false;
+    return sessionId === currentSessionId || loadChatHistory(sessionId);
   }, [user?.id, currentSessionId, loadChatHistory]);
 
   // Send message (SIMPLIFIED - backend handles all data persistence)
@@ -264,8 +239,6 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       return true;
 
     } catch (error) {
-      console.error('❌ Error sending message:', error);
-
       // Remove the temporary user + assistant messages on error
       setMessages(prev => prev.filter(msg => msg.id !== userMessage.id && msg.id !== assistantMessageId));
 
@@ -276,49 +249,6 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       setIsTyping(false);
     }
   }, [user, currentSessionId, toast, ensureSessionReady]);
-
-  // Regenerate last AI response (SIMPLIFIED - no database update)
-  const regenerateLastResponse = useCallback(async () => {
-    const lastUserMessage = [...messages].reverse().find(msg => msg.role === 'user');
-    const lastAssistantMessage = [...messages].reverse().find(msg => msg.role === 'assistant');
-    
-    if (!lastUserMessage || !lastAssistantMessage || !user) return;
-
-    setIsLoading(true);
-    setIsTyping(true);
-
-    try {
-      console.log('🔄 Regenerating AI response...');
-      const lastUserContent = lastUserMessage.content || lastUserMessage.message;
-      const { response } = await regenerateResponse(
-        lastAssistantMessage.emotion_detected || lastAssistantMessage.emotion || 'neutral',
-        lastUserContent || ''
-      );
-
-      // Update the last assistant message in frontend state only
-      setMessages(prev =>
-        prev.map(msg =>
-          msg.id === lastAssistantMessage.id
-            ? { ...msg, content: response, message: response }
-            : msg
-        )
-      );
-
-      console.log('✅ Response regenerated successfully');
-
-    } catch (error) {
-      console.error('❌ Error regenerating response:', error);
-      toast({
-        title: 'Error',
-        description: 'Failed to regenerate response. Please try again.',
-        variant: 'destructive',
-      });
-    } finally {
-      console.log('🏁 Resetting loading states...');
-      setIsLoading(false);
-      setIsTyping(false);
-    }
-  }, [messages, user, toast]);
 
   // Play audio using TTS (with browser fallback)
   const playAudio = useCallback(async (text: string) => {
@@ -423,47 +353,12 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     }
   }, [isPlayingAudio, toast]);
 
-  // Check if user is new and show welcome message
-  const checkIfNewUser = useCallback(async () => {
-    if (!user) return;
-    
-    // For now, we'll consider any user with no messages as new
-    // You could enhance this by checking profile creation date or a dedicated flag
-    const isNewUser = messages.length === 0;
-    
-    if (isNewUser) {
-      // Add a welcome message from MindHaven
-      const welcomeMessage: ChatMessage = {
-        id: `welcome_${Date.now()}`,
-        session_id: currentSessionId || 'welcome',
-        user_id: 'system',
-        role: 'assistant',
-        content: "Welcome to MindHaven! 👋 I'm here to listen, understand, and support you through our conversations. Feel free to share anything on your mind - whether you're celebrating, struggling, or just want to chat. What would you like to talk about today?",
-        message: "Welcome to MindHaven! 👋 I'm here to listen, understand, and support you through our conversations. Feel free to share anything on your mind - whether you're celebrating, struggling, or just want to chat. What would you like to talk about today?",
-        created_at: new Date().toISOString(),
-      };
-      
-      setMessages([welcomeMessage]);
-    }
-  }, [user, messages.length, currentSessionId]);
-
-  // Keep chat's session setup inside Chat. The shared provider also wraps
-  // Home and must not create a conversation just because someone signs in.
-  useEffect(() => {
-    if (pathname === '/chat' && user && !currentSessionId) {
-      startNewSession();
-      // Check if this is a new user (no previous chat history)
-      checkIfNewUser();
-    }
-  }, [pathname, user, currentSessionId, startNewSession, checkIfNewUser]);
-
   const value = {
     messages,
     currentSessionId,
     isLoading,
     isTyping,
     sendMessage,
-    regenerateLastResponse,
     startNewSession,
     loadChatHistory,
     loadExistingSession,

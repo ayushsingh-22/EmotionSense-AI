@@ -206,16 +206,12 @@ backend/
 │   │   └── index.js                 # Supabase and environment config
 │   ├── routes/
 │   │   ├── chatRoutes.js            # Chat system endpoints (NEW)
-│   │   ├── textRoutes.js            # Text analysis endpoints
-│   │   ├── voiceRoutes.js           # Voice analysis endpoints
-│   │   ├── multiModalRoutes.js      # Multi-modal analysis
 │   │   ├── responseRoutes.js        # AI response generation
 │   │   ├── ttsRoutes.js             # Text-to-speech endpoints
 │   │   └── healthRoutes.js          # Health check
 │   ├── services/
 │   │   ├── text-service/            # BiLSTM emotion detection
-│   │   ├── voice-service/           # Audio emotion analysis
-│   │   ├── multi-modal-layer/       # Emotion fusion algorithms
+│   │   ├── voice-service/           # Speech transcription
 │   │   ├── llm-service/             # Gemini/LLaMA integration (UPDATED)
 │   │   ├── storage-service/         # Supabase operations (UPDATED)
 │   │   ├── tts-service/             # Piper TTS integration
@@ -275,19 +271,6 @@ curl -X POST http://localhost:8080/api/chat/message \
 # Test session retrieval
 curl -X GET http://localhost:8080/api/chat/sessions \
   -H "Authorization: Bearer YOUR_SUPABASE_JWT"
-```
-
-### Test Emotion Analysis
-```bash
-# Test text emotion analysis
-curl -X POST http://localhost:8080/api/analyze/text \
-  -H "Content-Type: application/json" \
-  -d '{"text": "I am really excited about this project!", "userId": "test-user"}'
-
-# Test voice emotion analysis
-curl -X POST http://localhost:8080/api/analyze/voice \
-  -F "audio=@test-audio.wav" \
-  -F "userId=test-user"
 ```
 
 ### Test Text-to-Speech
