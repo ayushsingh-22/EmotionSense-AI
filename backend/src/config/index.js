@@ -102,7 +102,6 @@ const config = {
   huggingface: {
     apiKey: process.env.HUGGINGFACE_API_KEY,
     textEmotionModel: process.env.TEXT_EMOTION_MODEL || 'michellejieli/emotion_text_classifier',
-    voiceEmotionModel: process.env.VOICE_EMOTION_MODEL || 'superb/wav2vec2-base-superb-er',
     apiUrl: 'https://router.huggingface.co/hf-inference/models' // Updated to new endpoint
   },
 

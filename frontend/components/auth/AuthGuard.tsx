@@ -37,7 +37,8 @@ export function AuthGuard({
     if (!loading && requireAuth && !user && !isPublicRoute) {
       // Store the intended destination
       sessionStorage.setItem('auth_redirect', pathname);
-      router.push(redirectTo);
+      const target = pathname + window.location.search;
+      router.push(redirectTo === '/auth/login' ? redirectTo + '?returnTo=' + encodeURIComponent(target) : redirectTo);
     }
   }, [user, loading, requireAuth, isPublicRoute, pathname, redirectTo, router]);
 

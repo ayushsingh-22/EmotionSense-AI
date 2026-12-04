@@ -148,9 +148,6 @@ describe('every protected endpoint rejects unauthenticated callers (401)', () =>
     ['post', '/api/chat/voice'],
     ['post', '/api/chat/voice/stream'],
     ['post', '/api/chat/transcribe'],
-    ['post', '/api/analyze/text'],
-    ['post', '/api/analyze/voice'],
-    ['post', '/api/analyze/multimodal'],
     ['post', '/api/response/generate'],
     ['post', '/api/response/chat'],
     ['post', '/api/tts'],
@@ -210,7 +207,7 @@ describe('ownership / IDOR (user A attacking user B)', { skip: !hasDb && 'DATABA
   });
 
   test('all authenticated voice upload paths require consent before parsing audio', async () => {
-    for (const path of ['/api/analyze/voice','/api/analyze/multimodal','/api/chat/voice','/api/chat/voice/stream','/api/chat/transcribe']) {
+    for (const path of ['/api/chat/voice','/api/chat/voice/stream','/api/chat/transcribe']) {
       const token=await mintToken(randomUUID());
       const response=await request(app).post(path).set(bearer(token)).attach('audio',Buffer.from('test'),'voice.webm');
       assert.equal(response.status,403);assert.equal(response.body.error.code,'CONSENT_REQUIRED');
@@ -275,16 +272,16 @@ describe('ownership / IDOR (user A attacking user B)', { skip: !hasDb && 'DATABA
     await request(app).get(`/api/emergency/check/${B.id}`).set(bearer(tokA)).expect(403);
     await request(app).delete(`/api/emergency/${B.id}`).set(bearer(tokA)).expect(403);
     await request(app).post('/api/emergency/save').set(bearer(tokA))
-      .send({ userId: B.id, contactName: 'Evil', contactEmail: 'evil@example.invalid' }).expect(403);
+      .send({ userId: B.id, notifyEnabled: false, contactName: 'Evil', contactEmail: 'evil@example.invalid' }).expect(403);
     await request(app).put('/api/emergency/update').set(bearer(tokA))
-      .send({ userId: B.id, contactName: 'Evil', contactEmail: 'evil@example.invalid' }).expect(403);
+      .send({ userId: B.id, notifyEnabled: false, contactName: 'Evil', contactEmail: 'evil@example.invalid' }).expect(403);
     const c = await prisma.emergencyContact.findUnique({ where: { userId: B.id } });
     assert.equal(c.contactName, 'B Contact');
   });
 
   test('emergency: A saving without userId writes to A (identity from token) and never touches B', async () => {
     await request(app).post('/api/emergency/save').set(bearer(tokA))
-      .send({ contactName: 'A Contact', contactEmail: 'a-contact@example.invalid' }).expect(200);
+      .send({ notifyEnabled: false, contactName: 'A Contact', contactEmail: 'a-contact@example.invalid' }).expect(200);
     assert.equal((await prisma.emergencyContact.findUnique({ where: { userId: A.id } })).contactName, 'A Contact');
     assert.equal((await prisma.emergencyContact.findUnique({ where: { userId: B.id } })).contactName, 'B Contact');
     await request(app).get(`/api/emergency/${A.id}`).set(bearer(tokA)).expect(200);
@@ -292,7 +289,7 @@ describe('ownership / IDOR (user A attacking user B)', { skip: !hasDb && 'DATABA
 
   test('emergency: invalid email rejected before DB', async () => {
     await request(app).post('/api/emergency/save').set(bearer(tokA))
-      .send({ contactName: 'x', contactEmail: 'not-an-email' }).expect(400);
+      .send({ notifyEnabled: false, contactName: 'x', contactEmail: 'not-an-email' }).expect(400);
   });
 
   test('journal / insights: other userId query is forbidden', async () => {

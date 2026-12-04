@@ -37,10 +37,6 @@ export const voiceFormBody = z.object({
   transcript: z.string().max(MAX_TEXT).optional()
 }).passthrough();
 
-export const textBody = z.object({
-  text: z.string().trim().min(1).max(MAX_TEXT)
-}).passthrough();
-
 export const ttsBody = z.object({
   text: z.string().trim().min(1).max(MAX_TEXT),
   language: z.string().max(20).optional(),
@@ -65,7 +61,8 @@ export const responseChatBody = z.object({
 export const emergencyContactBody = z.object({
   contactName: z.string().trim().min(1).max(100),
   contactEmail: z.string().trim().email().max(254),
-  contactPhone: z.string().trim().max(32).nullish()
+  contactPhone: z.string().trim().max(32).nullish(),
+  notifyEnabled: z.boolean()
 }).passthrough();
 
 export const journalGenerateBody = z.object({

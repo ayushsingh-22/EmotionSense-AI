@@ -11,7 +11,7 @@ import { stitchIcons } from "./icons";
 
 const destinations = [
   { label: "Home", href: "/", icon: stitchIcons.home, aliases: ["/suggestions"] },
-  { label: "Talk", href: "/talk", icon: stitchIcons.chat_bubble, aliases: ["/chat", "/history", "/voice", "/text", "/multimodal"] },
+  { label: "Talk", href: "/talk", icon: stitchIcons.chat_bubble, aliases: [] },
   { label: "Library", href: "/library", icon: stitchIcons.local_library, aliases: [] },
   { label: "Reflect", href: "/reflect", icon: stitchIcons.edit_note, aliases: ["/journal", "/mood", "/insights"] },
   { label: "You", href: "/you", icon: stitchIcons.person, aliases: ["/profile", "/settings", "/auth", "/setup", "/privacy"] },

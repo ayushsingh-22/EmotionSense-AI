@@ -8,6 +8,11 @@ const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   devIndicators: false,
+  async redirects() {
+    return ["/chat", "/history", "/text", "/voice", "/multimodal"].map(source => ({
+      source, destination: "/talk", permanent: false,
+    }));
+  },
   pageExtensions: process.env.NODE_ENV === 'development'
     ? ['dev.tsx', 'tsx', 'ts', 'jsx', 'js']
     : ['tsx', 'ts', 'jsx', 'js'],

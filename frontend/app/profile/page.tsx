@@ -344,7 +344,7 @@ export default function ProfilePage() {
                       No Emergency Contact Set
                     </h4>
                     <p className="text-sm text-yellow-800 dark:text-yellow-200 mb-4">
-                      Add a trusted contact to help us keep you safe. They&apos;ll be notified only in cases of severe emotional distress.
+                      Add someone you trust. With your consent, MindHaven can email them if it notices you may be struggling.
                     </p>
                   </div>
                   
