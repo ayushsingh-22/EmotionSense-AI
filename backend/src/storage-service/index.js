@@ -1,4 +1,4 @@
-import { lockConsent, appendConsentLocked } from '../wellbeing/consents.js';
+import { lockConsent, appendConsentLocked, currentConsent } from '../wellbeing/consents.js';
 import safeLog from '../utils/logger.js';
 /**
  * Storage Service Module
@@ -87,42 +87,6 @@ const normalizeSafetyAlertRow = (row) => {
     alert_sent_at: row.alertSentAt,
     created_at: row.createdAt
   };
-};
-
-/**
- * Main function: Save analysis result
- * This is the primary export used by routes
- */
-export const saveAnalysisResult = async (data) => {
-  safeLog.log(`💾 Saving analysis result...`);
-
-  try {
-    const recordId = data.id || uuidv4();
-
-    const created = await prisma.emotionAnalysis.create({
-      data: {
-        id: recordId,
-        userId: data.userId,
-        type: data.type,
-        inputText: data.input
-          ? (typeof data.input === 'string' ? data.input : JSON.stringify(data.input))
-          : null,
-        transcript: data.transcript || null,
-        emotion: data.emotion,
-        confidence: data.confidence,
-        scores: data.scores || null,
-        audioFeatures: data.audioFeatures || null,
-        timestamp: data.timestamp ? new Date(data.timestamp) : new Date()
-      }
-    });
-
-    safeLog.log(`✅ Saved analysis result: ${created.id}`);
-    return created.id;
-  } catch (error) {
-    safeLog.error('❌ Failed to save analysis result:', error.message);
-    // Don't throw - storage failure shouldn't break the API response
-    return null;
-  }
 };
 
 /**
@@ -511,28 +475,22 @@ export const hasEmergencyContact = async (userId) => {
 /**
  * Create or update emergency contact
  */
-export const createOrUpdateEmergencyContact = async (userId, contactName, contactEmail, contactPhone = null) => {
+export const createOrUpdateEmergencyContact = async (userId, contactName, contactEmail, contactPhone, notifyEnabled) => {
+  if (typeof notifyEnabled !== 'boolean') throw new TypeError('Notification choice is required');
   try {
     const saved = await prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`emergency-contact:${userId}`}, 0))::text`;
-      const existing = await tx.emergencyContact.findUnique({where:{userId}});
-      const replaced = !existing || existing.contactEmail.toLowerCase() !== contactEmail.toLowerCase();
+      await lockConsent(tx, userId, 'emergency_alert_sharing');
+      const prior = await currentConsent(tx, userId, 'emergency_alert_sharing');
+      const contact = { contactName, contactEmail, contactPhone, notifyEnabled };
       const saved = await tx.emergencyContact.upsert({
-      where: { userId },
-      update: {
-        contactName,
-        contactEmail,
-        contactPhone,
-        ...(replaced ? {notifyEnabled:true} : {})
-      },
-      create: {
-        userId,
-        contactName,
-        contactEmail,
-        contactPhone
-      }
+        where: { userId },
+        update: contact,
+        create: { userId, ...contact },
       });
-      if(replaced) { await lockConsent(tx,userId,'emergency_alert_sharing'); await appendConsentLocked(tx,userId,'emergency_alert_sharing',true); }
+      if (notifyEnabled || prior?.granted) {
+        await appendConsentLocked(tx, userId, 'emergency_alert_sharing', notifyEnabled);
+      }
       return saved;
     });
 

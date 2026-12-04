@@ -13,13 +13,21 @@ test('contact defaults, replacement and opt-in record consent; opt-out and delet
   const tx={emergencyContact:contact,userConsent:{findFirst:async()=>consents.at(-1)||null},$queryRaw:async(strings,...values)=>{if(!strings[0].includes('INSERT'))return [];const row={purpose:values[1],noticeVersion:values[2],granted:values[3],recordedAt:new Date()};consents.push(row);return [row]}};
   prisma.$transaction=async fn=>fn(tx);Object.defineProperty(prisma,'emergencyContact',{configurable:true,value:contact});
   try {
-    let result=await createOrUpdateEmergencyContact('unit-user','Test','one.invalid',null);assert.equal(result.notify_enabled,true);assert.equal(consents.length,1);assert.equal(consents[0].purpose,'emergency_alert_sharing');assert.equal(consents[0].noticeVersion,'emergency-alert-v1');
-    result=await setEmergencyContactNotifications('unit-user',false);assert.equal(result.notify_enabled,false);
-    result=await getEmergencyContact('unit-user');assert.equal(result.notify_enabled,false);
-    result=await setEmergencyContactNotifications('unit-user',true);assert.equal(result.notify_enabled,true);assert.equal(consents.length,3);
-    await setEmergencyContactNotifications('unit-user',false);
-    result=await createOrUpdateEmergencyContact('unit-user','Test','two.invalid',null);assert.equal(result.notify_enabled,true);assert.equal(consents.length,5);
-    await deleteEmergencyContact('unit-user');assert.equal(await getEmergencyContact('unit-user'),null);assert.equal(consents.at(-1).granted,false);
+    let result = await createOrUpdateEmergencyContact('unit-user', 'Test', 'one.invalid', null, false);
+    assert.equal(result.notify_enabled, false);
+    assert.equal(consents.length, 0);
+    result = await createOrUpdateEmergencyContact('unit-user', 'Test', 'one.invalid', null, true);
+    assert.equal(result.notify_enabled, true);
+    assert.equal(consents[0].purpose, 'emergency_alert_sharing');
+    assert.equal(consents[0].noticeVersion, 'emergency-alert-v1');
+    result = await createOrUpdateEmergencyContact('unit-user', 'Test', 'two.invalid', null, false);
+    assert.equal(result.notify_enabled, false);
+    assert.deepEqual(consents.map(event => event.granted), [true, false]);
+    assert.equal((await getEmergencyContact('unit-user')).notify_enabled, false);
+    await setEmergencyContactNotifications('unit-user', true);
+    await deleteEmergencyContact('unit-user');
+    assert.equal(await getEmergencyContact('unit-user'), null);
+    assert.deepEqual(consents.map(event => event.granted), [true, false, true, false]);
   } finally {prisma.$transaction=originalTransaction;Object.defineProperty(prisma,'emergencyContact',{configurable:true,value:originalContact});}
 });
 

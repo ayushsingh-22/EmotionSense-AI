@@ -13,7 +13,7 @@ import { stitchIcons } from "./icons";
 
 const destinations = [
   { label: "Home", href: "/", icon: stitchIcons.home, aliases: ["/suggestions"] },
-  { label: "Talk", href: "/talk", icon: stitchIcons.chat_bubble, aliases: ["/chat", "/history", "/voice", "/text", "/multimodal"] },
+  { label: "Talk", href: "/talk", icon: stitchIcons.chat_bubble, aliases: [] },
   { label: "Library", href: "/library", icon: stitchIcons.local_library, aliases: [] },
   { label: "Reflect", href: "/reflect", icon: stitchIcons.edit_note, aliases: ["/journal", "/mood", "/insights"] },
   { label: "You", href: "/you", icon: stitchIcons.person, aliases: ["/profile", "/settings", "/auth", "/setup", "/privacy"] },
@@ -21,11 +21,6 @@ const destinations = [
 
 const protectedHeadings: Record<string, string> = {
   "/talk": "Log in to talk with MindHaven",
-  "/chat": "Log in to talk with MindHaven",
-  "/history": "Log in to view your past conversations",
-  "/text": "Log in to use text analysis",
-  "/voice": "Log in to use voice analysis",
-  "/multimodal": "Log in to use text and voice analysis",
   "/library": "Log in to use your library",
   "/reflect": "Log in to use your reflection tools",
   "/journal": "Log in to view your journal",

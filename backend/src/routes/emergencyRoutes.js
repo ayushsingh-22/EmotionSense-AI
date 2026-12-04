@@ -44,7 +44,7 @@ router.put('/notifications', sensitiveWriteLimiter(), asyncHandler(async (req,re
  * }
  */
 router.post('/save', ...contactWrite, asyncHandler(async (req, res) => {
-  const { userId, contactName, contactEmail, contactPhone } = req.body;
+  const { userId, contactName, contactEmail, contactPhone, notifyEnabled } = req.body;
 
   // Validate required fields
   if (!userId) {
@@ -84,7 +84,8 @@ router.post('/save', ...contactWrite, asyncHandler(async (req, res) => {
       userId,
       contactName.trim(),
       contactEmail.trim(),
-      contactPhone ? contactPhone.trim() : null
+      contactPhone ? contactPhone.trim() : null,
+      notifyEnabled
     );
 
     return res.status(200).json({
@@ -166,7 +167,7 @@ router.get('/:userId', asyncHandler(async (req, res) => {
  * }
  */
 const updateHandler = asyncHandler(async (req, res) => {
-  const { userId, contactName, contactEmail, contactPhone } = req.body;
+  const { userId, contactName, contactEmail, contactPhone, notifyEnabled } = req.body;
 
   // Validate required fields
   if (!userId) {
@@ -206,7 +207,8 @@ const updateHandler = asyncHandler(async (req, res) => {
       userId,
       contactName.trim(),
       contactEmail.trim(),
-      contactPhone ? contactPhone.trim() : null
+      contactPhone ? contactPhone.trim() : null,
+      notifyEnabled
     );
 
     return res.status(200).json({
