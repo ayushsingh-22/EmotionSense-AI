@@ -15,6 +15,8 @@ export interface DialogContentProps {
   description: string;
   children: ReactNode;
   className?: string;
+  onCloseAutoFocus?: React.ComponentProps<typeof Radix.Content>["onCloseAutoFocus"];
+  onOpenAutoFocus?: React.ComponentProps<typeof Radix.Content>["onOpenAutoFocus"];
 }
 
 const position = {
@@ -22,11 +24,11 @@ const position = {
   sheet: "inset-x-0 bottom-0 w-full rounded-t-xl pb-[calc(var(--gutter-lg)+env(safe-area-inset-bottom))] sm:left-auto sm:top-0 sm:h-dvh sm:max-h-dvh sm:w-full sm:max-w-md sm:rounded-l-xl sm:rounded-tr-none",
 };
 
-export function DialogContent({ title, description, children, className, presentation = "dialog" }: DialogContentProps & { presentation?: keyof typeof position }) {
+export function DialogContent({ title, description, children, className, onCloseAutoFocus, onOpenAutoFocus, presentation = "dialog" }: DialogContentProps & { presentation?: keyof typeof position }) {
   return (
     <Radix.Portal>
       <Radix.Overlay className="fixed inset-0 z-50 bg-scrim/55 data-[state=open]:animate-in data-[state=open]:fade-in-0 duration-enter" />
-      <Radix.Content className={cn("fixed z-50 max-h-[calc(100dvh-2rem)] overflow-y-auto border bg-surface text-on-surface shadow-soft data-[state=open]:animate-in data-[state=open]:fade-in-0 duration-enter", position[presentation], className)}>
+      <Radix.Content onCloseAutoFocus={onCloseAutoFocus} onOpenAutoFocus={onOpenAutoFocus} className={cn("fixed z-50 max-h-[calc(100dvh-2rem)] overflow-y-auto border bg-surface text-on-surface shadow-soft data-[state=open]:animate-in data-[state=open]:fade-in-0 duration-enter", position[presentation], className)}>
         <div className="p-gutter-lg">
           <div className="flex items-start justify-between gap-3">
             <Radix.Title className="text-headline-md">{title}</Radix.Title>

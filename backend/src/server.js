@@ -39,9 +39,6 @@ import profileRoutes from './routes/profileRoutes.js';
 import { createCatalogRouter } from './routes/catalogRoutes.js';
 import { createWellbeingRouter, requireVoiceConsent } from './routes/wellbeingRoutes.js';
 import { createExportRouter } from './routes/exportRoutes.js';
-import textRoutes from './routes/textRoutes.js';
-import voiceRoutes from './routes/voiceRoutes.js';
-import multiModalRoutes from './routes/multiModalRoutes.js';
 import responseRoutes from './routes/responseRoutes.js';
 import chatRoutes from './routes/chatRoutes.js';
 import ttsRoutes from './routes/ttsRoutes.js';
@@ -168,7 +165,6 @@ const configureRoutes = (authServices) => {
   app.use('/api/me/export', authFailureLimiter(), backendAuth.auth, noStore, createExportRouter({ db: prisma, passwords: authServices.passwords }));
   app.use('/api/me', authFailureLimiter(), backendAuth.auth, noStore, createWellbeingRouter(prisma));
   app.use('/api/content', authFailureLimiter(), backendAuth.auth, noStore, createCatalogRouter(prisma));
-  app.use('/api/analyze', ...authed, ...paidAi);
   app.use('/api/response', ...authed, ...paidAi);
   app.use('/api/tts', ...authed, ...paidAi);
   app.use('/api/chat', ...authed);
@@ -178,10 +174,7 @@ const configureRoutes = (authServices) => {
   app.use('/api/activity', ...authed);
   app.use('/api/journal', ...authed);
 
-  app.use(['/api/analyze/voice', '/api/analyze/multimodal', '/api/chat/voice', '/api/chat/transcribe'], requireVoiceConsent(prisma));
-  app.use('/api/analyze/text', textRoutes);
-  app.use('/api/analyze/voice', voiceRoutes);
-  app.use('/api/analyze/multimodal', multiModalRoutes);
+  app.use(['/api/chat/voice', '/api/chat/transcribe'], requireVoiceConsent(prisma));
   app.use('/api/response', responseRoutes);
   app.use('/api/chat', chatRoutes);
   app.use('/api/tts', ttsRoutes);

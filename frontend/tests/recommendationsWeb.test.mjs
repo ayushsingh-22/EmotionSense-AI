@@ -131,7 +131,7 @@ test('support block comes FIRST, takes focus, is announced, has tel links, and n
   assert.match(out, /aria-live="assertive"/);
   for (const href of ['tel:14416', 'tel:18008914416', 'tel:112']) assert.ok(out.includes(`href="${href}"`), href);
   const support = out.slice(s, c);
-  assert.doesNotMatch(support, /\/chat|chat/i, 'no chat link or mention inside the support block');
+  assert.doesNotMatch(support, /\/talk|chat/i, 'no chat link or mention inside the support block');
   assert.doesNotMatch(support, /aria-expanded|<details|collapse/i, 'never collapsible');
   // The internal review marker must never reach users (text, attributes or data-*).
   for (const rendered of [out, html(view(), { run: runOf({ support: SUPPORT, items: [] }) })]) {
@@ -159,9 +159,9 @@ test('cards: up to 3 with artwork, title, duration, reason and Start; personalis
 
 test('empty state: links to Library and Chat (the only place Chat appears)', () => {
   const out = html(view(), { run: runOf({ items: [], emptyReason: 'NO_MATCHING_ACTIVITY' }) });
-  assert.match(out, /data-section="empty"/); assert.match(out, /href="\/library"/); assert.match(out, /href="\/chat"/);
+  assert.match(out, /data-section="empty"/); assert.match(out, /href="\/library"/); assert.match(out, /href="\/talk"/);
   const withSupport = html(view(), { run: runOf({ items: [], emptyReason: 'NO_MATCHING_ACTIVITY', support: SUPPORT }) });
-  assert.ok(withSupport.indexOf('href="/chat"') > withSupport.indexOf('data-section="suggestions"'), 'chat link only in the empty state, below support');
+  assert.ok(withSupport.indexOf('href="/talk"') > withSupport.indexOf('data-section="suggestions"'), 'chat link only in the empty state, below support');
 });
 
 // ---------- Settings ----------

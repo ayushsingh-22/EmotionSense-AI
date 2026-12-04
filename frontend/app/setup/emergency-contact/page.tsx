@@ -76,8 +76,8 @@ export default function EmergencyContactSetup() {
             💙 Let&apos;s Keep You Safe
           </h1>
           <p className="text-lg text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">
-            We care about your wellbeing. Please add an emergency contact who will be notified if we
-            detect signs of emotional distress in your messages.
+            Add someone you trust. With your consent, MindHaven can email them if it notices you may be struggling.
+            You can turn email alerts off anytime.
           </p>
         </div>
 

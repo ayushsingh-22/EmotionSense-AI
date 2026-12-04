@@ -373,7 +373,7 @@ test.describe("Home hub redesign", () => {
         await expect(support.getByRole("heading")).toBeFocused();
         await expect(support.locator('[aria-live="assertive"]')).toBeVisible();
         await expect(support.locator('a[href^="tel:"]')).toHaveCount(3);
-        await expect(support.locator('a[href="/chat"]')).toHaveCount(0);
+        await expect(support.locator('a[href="/talk"]')).toHaveCount(0);
       } else {
         await expect(support).toHaveCount(0);
         expect(writes).toEqual([{ path: "/api/me/recommendations", body: { feeling: "calm", minutes: 10, timezone } }]);
@@ -491,7 +491,7 @@ test("distress suggestions keep support first and focused inside the foundation 
   await expect(support.getByRole("heading")).toBeFocused();
   await expect(support.locator('[aria-live="assertive"]')).toBeVisible();
   await expect(support.getByRole("link", { name: /fixture support/i })).toHaveAttribute("href", "tel:+10000000000");
-  await expect(support.locator('a[href="/chat"]')).toHaveCount(0);
-  await expect(main.locator('[data-section="empty"]').getByRole("link", { name: /chat/i })).toHaveAttribute("href", "/chat");
+  await expect(support.locator('a[href="/talk"]')).toHaveCount(0);
+  await expect(main.locator('[data-section="empty"]').getByRole("link", { name: /chat/i })).toHaveAttribute("href", "/talk");
   await checkAccessibility(page);
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useStore } from '@/store/useStore';
+import { useTalkPreferences } from '@/store/talkPreferences';
 
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -19,7 +19,7 @@ import { ClearSuggestionHistory } from '@/components/recommendations/ClearSugges
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const [themeReady, setThemeReady] = useState(false);
-  const { preferences, updatePreferences } = useStore();
+  const { preferences, updatePreferences } = useTalkPreferences();
 
   useEffect(() => setThemeReady(true), []);
 
@@ -66,7 +66,7 @@ export default function SettingsPage() {
 
       {/* Analysis Settings */}
       <GlassPanel 
-        title="Analysis Preferences"
+        title="Talk preferences"
         icon={<Brain className="h-6 w-6 text-white" />}
         gradient="from-blue-500/10"
         delay={0.3}
@@ -74,14 +74,14 @@ export default function SettingsPage() {
         <div className="space-y-6">
           <div className="flex flex-col gap-3 p-5 rounded-2xl bg-background/80 border-2 border-border/40 backdrop-blur-sm hover:border-primary/40 transition-all sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
-              <Label htmlFor="default-mode" className="text-base font-semibold">Default Analysis Mode</Label>
+              <Label htmlFor="default-mode" className="text-base font-semibold">Default conversation mode</Label>
               <p className="text-sm text-muted-foreground">
-                Choose which mode to use by default for emotion analysis
+                Choose how to start a conversation in Talk.
               </p>
             </div>
             <Select
               value={preferences.defaultMode}
-              onValueChange={(value: 'text' | 'voice' | 'multimodal') =>
+              onValueChange={(value: 'text' | 'voice') =>
                 updatePreferences({ defaultMode: value })
               }
             >
@@ -89,9 +89,8 @@ export default function SettingsPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="text">📝 Text Analysis</SelectItem>
-                <SelectItem value="voice">🎤 Voice Analysis</SelectItem>
-                <SelectItem value="multimodal">🎭 Multi-Modal</SelectItem>
+                <SelectItem value="text">Text</SelectItem>
+                <SelectItem value="voice">Voice</SelectItem>
               </SelectContent>
             </Select>
           </div>

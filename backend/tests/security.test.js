@@ -115,7 +115,9 @@ describe('Validation', () => {
     await request(app).post('/emerg').send({ contactName: 'A', contactEmail: 'nope' }).expect(400);
     await request(app).post('/emerg')
       .send({ contactName: 'A', contactEmail: 'a@b.co', contactPhone: '1'.repeat(40) }).expect(400);
-    await request(app).post('/emerg').send({ contactName: 'A', contactEmail: 'a@b.co' }).expect(200);
+    await request(app).post('/emerg').send({ contactName: 'A', contactEmail: 'a@b.co' }).expect(400);
+    await request(app).post('/emerg').send({ contactName: 'A', contactEmail: 'a@b.co', notifyEnabled: 'false' }).expect(400);
+    await request(app).post('/emerg').send({ contactName: 'A', contactEmail: 'a@b.co', notifyEnabled: false }).expect(200);
   });
   test('date and limit params', async () => {
     await request(app).get('/d/2024-13-99x').expect(400);

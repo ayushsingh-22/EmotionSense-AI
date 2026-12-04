@@ -1,10 +1,9 @@
 'use client';
 
 import { memo, useCallback, useMemo } from 'react';
-import { motion } from 'framer-motion';
 import { Sparkles, Copy, Edit3, RefreshCw, Check } from 'lucide-react';
 import { useState } from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkBreaks from 'remark-breaks';
 import { cn } from '@/lib/utils';
@@ -28,9 +27,10 @@ interface ChatMessageProps {
   onEdit?: (messageId: string, newMessage: string) => void;
 }
 
-const messageVariants = {
-  initial: { opacity: 0, y: 6 },
-  animate: { opacity: 1, y: 0 },
+const messageHeading: Components["h1"] = ({ children }) => <p className="font-semibold">{children}</p>;
+const messageHeadings = {
+  h1: messageHeading, h2: messageHeading, h3: messageHeading,
+  h4: messageHeading, h5: messageHeading, h6: messageHeading,
 };
 
 // One calm dot colour per emotion instead of a gradient badge — informative
@@ -84,18 +84,14 @@ export const ChatMessage = memo(function ChatMessage({
   const emotionDot = (emotionKey && EMOTION_DOT[emotionKey]) || 'bg-muted-foreground/50';
 
   return (
-    <motion.div
-      variants={messageVariants}
-      initial="initial"
-      animate="animate"
-      layout="position"
+    <div
       className={cn(
         'group relative flex w-full items-start gap-3',
         isUser ? 'justify-end' : 'justify-start'
       )}
     >
       {!isUser && (
-        <div className="mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <div className="mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-sunshine-container text-on-sunshine-container">
           <Sparkles className="h-3.5 w-3.5" />
         </div>
       )}
@@ -108,10 +104,10 @@ export const ChatMessage = memo(function ChatMessage({
       >
         <div
           className={cn(
-            'min-w-0 text-[15px] leading-7 transition-shadow',
+            'min-w-0 rounded-xl px-4 py-3 text-body-md text-on-surface',
             isUser
-              ? 'rounded-3xl rounded-tr-lg bg-muted px-4 py-2.5 text-foreground'
-              : 'px-0 py-0 text-foreground',
+              ? 'rounded-tr-lg bg-surface-container-low'
+              : 'bg-surface-container-lowest shadow-soft',
             isHighlighted && 'ring-2 ring-primary/40 rounded-2xl'
           )}
         >
@@ -122,8 +118,8 @@ export const ChatMessage = memo(function ChatMessage({
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-muted-foreground/60 [animation-delay:300ms]" />
             </div>
           ) : (
-            <div className="prose prose-sm dark:prose-invert max-w-none break-words [&>p]:mb-2 [&>p:last-child]:mb-0 [&>ul]:my-2 [&>ol]:my-2 [&>ul]:list-disc [&>ol]:list-decimal [&>ul]:pl-5 [&>ol]:pl-5 [&>li]:mb-1 [&_strong]:font-semibold [&_strong]:text-foreground [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-sm">
-              <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
+            <div className="break-words [overflow-wrap:anywhere] [&>p]:mb-2 [&>p:last-child]:mb-0 [&>ul]:my-2 [&>ol]:my-2 [&>ul]:list-disc [&>ol]:list-decimal [&>ul]:pl-5 [&>ol]:pl-5 [&>li]:mb-1 [&_strong]:font-semibold [&_code]:rounded [&_code]:bg-surface-variant [&_code]:px-1 [&_code]:text-on-surface-variant [&_pre]:whitespace-pre-wrap [&_table]:w-full [&_table]:table-fixed [&_a]:underline">
+              <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} components={messageHeadings}>
                 {message}
               </ReactMarkdown>
             </div>
@@ -134,13 +130,13 @@ export const ChatMessage = memo(function ChatMessage({
         {!isLoading && (
           <div
             className={cn(
-              'flex items-center gap-2 px-1 text-xs text-muted-foreground',
+              'flex items-center gap-2 px-1 text-body-sm text-on-surface-variant',
               isUser && 'flex-row-reverse'
             )}
           >
             {formattedTime && <span>{formattedTime}</span>}
 
-            {isEdited && <span className="text-primary/80">Edited</span>}
+            {isEdited && <span className="text-primary">Edited</span>}
 
             {isUser && emotion && (
               <span className="inline-flex items-center gap-1.5" title={confidence ? `${Math.round(confidence * 100)}% confidence` : undefined}>
@@ -151,13 +147,13 @@ export const ChatMessage = memo(function ChatMessage({
 
             <div
               className={cn(
-                'flex items-center gap-0.5 opacity-70 transition-opacity sm:opacity-0 sm:group-hover:opacity-100',
+                'flex items-center gap-0.5 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100',
               )}
             >
               <Button
                 variant="ghost"
                 size="icon"
-                title="Copy message"
+                aria-label="Copy message"
                 onClick={handleCopy}
                 className="h-7 w-7 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-full"
               >
@@ -168,7 +164,7 @@ export const ChatMessage = memo(function ChatMessage({
                 <Button
                   variant="ghost"
                   size="icon"
-                  title="Edit message"
+                  aria-label="Edit message"
                   onClick={() => onEditRequest(id)}
                   className="h-7 w-7 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-full"
                 >
@@ -180,7 +176,7 @@ export const ChatMessage = memo(function ChatMessage({
                 <Button
                   variant="ghost"
                   size="icon"
-                  title="Regenerate response"
+                  aria-label="Regenerate response"
                   onClick={onRegenerate}
                   className="h-7 w-7 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-full"
                 >
@@ -191,7 +187,7 @@ export const ChatMessage = memo(function ChatMessage({
           </div>
         )}
       </div>
-    </motion.div>
+    </div>
   );
 });
 
