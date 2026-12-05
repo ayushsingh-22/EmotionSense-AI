@@ -1,330 +1,222 @@
-# 🧠 EmotionSense AI (MantrAI)
+<div align="center">
 
-EmotionSense AI (MantrAI) is a full-stack **emotion-intelligence platform** engineered for deep emotional understanding, mental well-being support, and advanced multi-modal AI interaction. With multi-layered ML processing, real-time insights, dual-model emotion inference, journaling automation, crisis-detection, conversational awareness, and a clean next-gen UI — this system aims to transform emotional wellness into a measurable and interactive experience.
+# 🌿 MindHaven
 
+*A calm, private space to talk, reflect and take a moment for yourself.*<br/>
+*(Formerly EmotionSense AI / MantrAI)*
 
-[![Node.js](https://img.shields.io/badge/Node.js-18+-green?logo=node.js)](https://nodejs.org/)
-[![Python](https://img.shields.io/badge/Python-3.8+-blue?logo=python)](https://python.org/)
-[![Next.js](https://img.shields.io/badge/Next.js-14-black?logo=next.js)](https://nextjs.org/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-336791?logo=postgresql)](https://supabase.com/)
-[![License](https://img.shields.io/badge/License-MIT-yellow)]()
+<p>
+<a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-16-black?logo=next.js" alt="Next.js"/></a>
+<a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React"/></a>
+<a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-22-green?logo=node.js" alt="Node.js"/></a>
+<a href="https://neon.tech/"><img src="https://img.shields.io/badge/PostgreSQL-Neon-336791?logo=postgresql" alt="PostgreSQL"/></a>
+<img src="https://img.shields.io/badge/License-MIT-yellow" alt="License"/>
+</p>
+
+</div>
+
+---
+
+## Introduction
+
+**People get support that fits how they feel right now, in under a minute.** After a quick check-in, MindHaven suggests up to three short activities, each with a plain-language reason. Users can talk to a caring AI companion by text or voice and look back on their emotional journey. Crisis help is always one tap away.
+
+**How it works:** A gentle mood check-in drives personalised suggestions. These come from a curated library of breathing guides, meditations and calming sounds. Every conversation is quietly tagged with emotions, and these tags feed private journals, nightly AI reflections and insight charts. When someone says they are struggling, MindHaven puts helplines and grounding exercises first.
+
+**Why it exists:** Many people want a low-pressure way to look after their mental wellbeing between, or instead of, formal care. MindHaven is built for that everyday need, with privacy, consent and safety at the centre. It is an AI companion, not a therapist.
 
 ---
 
-## 📊 Project Showcase
+## 📸 Showcase
 
-### 📌 Core Features in Action
-
-A complete visual walkthrough of the EmotionSense AI platform — from landing → journaling → insights → safety → real-time emotional chat processing.
-
----
+### 🏠 Home & Suggestions
 
 <table>
   <tr>
-    <td align="center"><img src="https://github.com/user-attachments/assets/d6466e7c-2e34-4953-a010-28b620c89775" width="300" height="190"/></td>
-    <td align="center"><img src="https://github.com/user-attachments/assets/a12defdc-2744-417c-bada-74c62d18a1d3" width="300" height="190"/></td>
-    <td align="center"><img src="https://github.com/user-attachments/assets/ba48c291-b983-42b9-80e3-7cf4e65bbf12" width="300" height="190"/></td>
+    <td align="center" width="33%"><img src="screenshot/welcome-dark.png" width="280" height="197" alt="Welcome screen in warm dark mode"/></td>
+    <td align="center" width="33%"><img src="screenshot/home-check-in.png" width="280" height="197" alt="Home with mood check-in"/></td>
+    <td align="center" width="33%"><img src="screenshot/suggestions.png" width="280" height="197" alt="Personalised suggestions"/></td>
   </tr>
   <tr>
-    <td align="center">🏠 Landing Page</td>
-    <td align="center">👋 Welcome Screen</td>
-    <td align="center">📅 Journal Calendar</td>
+    <td align="center">🌙 <b>Welcome</b> · Warm dark mode</td>
+    <td align="center">🏠 <b>Home</b> · Mood check-in</td>
+    <td align="center">✨ <b>Suggestions</b> · Activities with a reason</td>
   </tr>
+</table>
 
-  <tr>
-    <td align="center"><img src="https://github.com/user-attachments/assets/9fa9c1b3-d0ec-4338-ba4b-c34782c49246" width="300" height="190"/></td>
-    <td align="center"><img src="https://github.com/user-attachments/assets/d61eafb6-eb5e-4cb6-a802-4a4801228973" width="300" height="190"/></td>
-    <td align="center"><img src="https://github.com/user-attachments/assets/a4395260-a81d-4602-a134-aa609b6d3a52" width="300" height="190"/></td>
-  </tr>
-  <tr>
-    <td align="center">📊 Insights & Analytics</td>
-    <td align="center">📔 AI Journaling System</td>
-    <td align="center">🚨 Crisis Response Alert</td>
-  </tr>
+### 💬 Talk & Support
 
+<table>
   <tr>
-    <td align="center"><img src="https://github.com/user-attachments/assets/6877c62b-f246-4889-b434-1faf53b28778" width="300" height="190"/></td>
-    <td align="center"><img src="https://github.com/user-attachments/assets/43400e20-c4a4-426e-ac70-194ba79d8ef3" width="300" height="190"/></td>
-    <td align="center"><img src="https://github.com/user-attachments/assets/82642911-7718-48b1-9247-898f1e6d3ca6" width="300" height="190"/></td>
+    <td align="center" width="33%"><img src="screenshot/talk.png" width="280" height="197" alt="Talk with MindHaven"/></td>
+    <td align="center" width="33%"><img src="screenshot/talk-voice.png" width="280" height="197" alt="Voice consent prompt"/></td>
+    <td align="center" width="33%"><img src="screenshot/support.png" width="280" height="197" alt="Support when struggling"/></td>
   </tr>
   <tr>
-    <td align="center">💬 Chat History</td>
-    <td align="center">💭 Text Input Chat</td>
-    <td align="center">🎙 Voice Input Chat</td>
+    <td align="center">💬 <b>Talk</b> · Text and voice chat</td>
+    <td align="center">🎙️ <b>Voice</b> · Consent before recording</td>
+    <td align="center">🤝 <b>Support</b> · Helplines and breathing resets</td>
+  </tr>
+</table>
+
+### 🪞 Reflect
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="screenshot/reflect-journal.png" width="280" height="197" alt="Journal"/></td>
+    <td align="center" width="33%"><img src="screenshot/reflect-calendar.png" width="280" height="197" alt="Journal calendar"/></td>
+    <td align="center" width="33%"><img src="screenshot/reflect-insights.png" width="280" height="197" alt="Insights"/></td>
+  </tr>
+  <tr>
+    <td align="center">📔 <b>Journal</b> · Your own reflections</td>
+    <td align="center">📅 <b>Calendar</b> · Find any day</td>
+    <td align="center">📊 <b>Insights</b> · Emotional patterns</td>
   </tr>
 </table>
 
 ---
 
-## ✨ Key Features
+## ✨ Features
 
-### 🎭 Multi-Modal Emotion Detection
-- **Dual-Model Text Analysis**: BiLSTM ONNX + HuggingFace DistilRoBERTa ensemble
-- **Advanced Voice Analysis**: Groq Whisper STT + Wav2Vec2 emotion recognition
-- **Intelligent Fusion**: Weighted combination with confidence scoring
-- **5-Minute Smart Caching**: Optimized performance and reduced API calls
+The app is organised into five simple areas: **Home, Talk, Library, Reflect and You**.
 
-### 💬 AI-Powered Conversational Support
-- **Gemini 2.0 Flash** as primary LLM with **LLaMA 3.3 fallback**
-- **Context-Aware Responses**: Leverages chat history for coherent conversations
-- **Empathetic AI**: Emotion-specific response customization
-- **50+ Languages**: Automatic language detection and multilingual support
+### 🏠 Home — check in with yourself
 
-### 📔 AI-Powered Daily Journaling
-- **Automated Generation**: Nightly journals created at 23:30 IST via cron scheduler
-- **LLM-Powered Insights**: Context-aware emotional summaries and patterns
-- **Temporal Analysis**: Morning/afternoon/evening emotional progression tracking
-- **Manual Creation**: Generate journals for any date on-demand
+- Choose how you feel from ten moods, plus your energy level and how much time you have
+- An "I'm finding it hard to cope" option that leads straight to support
+- Save a private check-in, or get suggestions right away
 
-### 📊 Comprehensive Analytics Dashboard
-- **Unified Data Architecture**: Single source of truth via master activity table
-- **Daily Summaries**: Mood scores, emotion patterns, and key moments
-- **Weekly Trends**: Emotional arc analysis with improvement tracking
-- **Timeline Visualization**: Hour-by-hour emotional journey tracking
-- **User Statistics**: Streaks, activity metrics, and personal insights
+### ✨ Suggestions — what do I need right now?
 
-### 🎤 Professional Voice Processing
-- **Multi-Format Support**: WAV, MP3, OPUS, OGG with auto-conversion
-- **Auto Language Detection**: 90+ languages via Groq Whisper v3
-- **Audio Feature Analysis**: Prosody, pitch, energy, and rhythm extraction
-- **Multi-Provider TTS**: Google Cloud → Sarvam AI → Murf AI fallback chain
+- Up to **three activities** matched to your mood, energy, time of day and available minutes
+- A short reason for each, such as *"Because you said you feel calm and it's morning"*
+- Learns gently from your feedback. You can opt in to personalised suggestions that use your history, and clear that history at any time
 
-### 🔐 Enterprise Security & Safety
-- **Supabase Row-Level Security**: Complete data isolation per user
-- **Crisis Detection System**: Advanced keyword and context analysis
-- **Emergency Contact Management**: User-configured trusted contact system
-- **Automated Alerts**: Multi-provider email notifications with audit logging
-- **Safety Audit Trail**: Comprehensive logging of all safety events
+### 💬 Talk — an empathetic AI companion
 
-### 🌐 Modern Frontend Experience
-- **Responsive Design**: Mobile-first with Tailwind CSS and Radix UI
-- **Dark Mode**: Automatic theme detection with manual toggle
-- **Real-time Visualization**: Waveform display and audio controls
-- **Performance Optimized**: Skeleton states and progressive loading
-- **Accessible UI**: WCAG compliant with semantic markup
+- **Text and voice** in a single conversation view, with replies that stream in as they are written
+- Optional spoken replies, with voice processing used only after you give consent
+- Responds in your language, with multilingual support
+- Search, revisit or delete **past conversations**
+
+### 📚 Library — take a moment
+
+- Breathing guides (Box, 4‑7‑8), meditations and calming sounds (rain, pink noise and more)
+- Filter by type and length, then play in the built-in player
+- Rate how you felt before and after, and whether it helped
+
+### 🪞 Reflect — look back
+
+- **Mood check-in history** over any date range
+- **Written journal** for your own private notes
+- **Daily AI reflections**, generated each night from the day's conversations
+- **Journal calendar** to find any day, and **Insights** to see emotional patterns over time
+
+### 🛡️ Safety, privacy & you
+
+- **Crisis support** with Tele-MANAS (14416 / 1‑800‑891‑4416) and Emergency (112), always visible
+- **Emergency contact**, with optional email alerts that require explicit consent
+- Secure accounts with email verification, password reset and password change
+- **Download my data** and **delete account** at any time
+- Accessibility preferences, plus light and **warm dark** themes, on responsive layouts from mobile to desktop
 
 ---
 
-## 🛠 Tech Stack
+## 🛠 Built With
 
-### Backend
-| Component | Technology | Purpose |
-|-----------|-----------|---------|
-| **Runtime** | Node.js 18+ | JavaScript execution environment |
-| **Framework** | Express.js | HTTP server & RESTful routing |
-| **ML Models** | ONNX Runtime | BiLSTM inference for text emotion |
-| **Audio Processing** | FFmpeg, WAV | Format conversion & feature extraction |
-| **LLM** | Google Gemini + Groq LLaMA | Intelligent response generation |
-| **STT** | Groq Whisper v3 | Speech-to-text with auto language detection |
-| **TTS** | Google Cloud, Sarvam AI | Text-to-speech synthesis |
-| **Emotion Models** | HuggingFace | DistilRoBERTa, Wav2Vec2 |
-| **Database** | Supabase (PostgreSQL) | User data & chat persistence |
-| **Cache** | In-Memory | 5-minute emotion analysis cache |
-
-### Frontend
-| Component | Technology | Purpose |
-|-----------|-----------|---------|
-| **Framework** | Next.js 14 | React SSR/SSG with TypeScript |
-| **Styling** | Tailwind CSS + Radix UI | Modern component library |
-| **State** | Zustand + Context | Global state management |
-| **API Client** | Axios | HTTP requests with caching |
-| **Database** | Supabase SDK | Real-time DB synchronization |
-| **Voice** | Web Audio API | Browser-native recording |
-| **Visualization** | WaveSurfer.js | Audio waveform display |
+| Area | Technology |
+| --- | --- |
+| **Web app** | Next.js 16, React 19, TypeScript, Tailwind CSS, Radix UI |
+| **API** | Node.js, Express |
+| **Database** | PostgreSQL on Neon, with Prisma |
+| **Conversation & reflections** | Google Gemini, with Groq LLaMA as a fallback |
+| **Emotion tagging** | Custom BiLSTM model + HuggingFace DistilRoBERTa |
+| **Voice** | Groq Whisper (speech-to-text); Google, Sarvam AI and Murf AI (text-to-speech) |
+| **Hosting** | Vercel (web) · Render (API) |
 
 ---
 
-## 🚀 Quick Start
+## 🚀 Getting Started
 
-### Prerequisites
-
-```bash
-✓ Node.js 18+ (npm 9+)
-✓ Python 3.8+
-✓ Git & GitHub account
-✓ API Keys:
-  - Google Gemini API
-  - Groq API (LLaMA & Whisper)
-  - HuggingFace API Token
-  - Supabase Project
-```
-
-### Backend Setup
+**Prerequisites:** Node.js 22, a PostgreSQL database (Neon recommended), and API keys for Gemini and Groq.
 
 ```bash
-# Navigate to backend
+# 1. Backend
 cd backend
-
-# Install dependencies
-npm install
-pip install -r requirements.txt
-
-# Configure environment
-cp .env.example .env
-# Edit .env with your API keys
-
-# Apply database migrations
-psql $SUPABASE_DATABASE_URL -f migrations/create_emergency_contacts.sql
-
-# Start development server
+npm ci
+cp .env.example .env          # add your database URL and API keys
 npm run dev
-# Backend runs on: http://localhost:8080
-```
 
-### Frontend Setup
-
-```bash
-# Navigate to frontend
+# 2. Frontend (in a second terminal)
 cd frontend
-
-# Install dependencies
-npm install
-
-# Configure environment
-cp .env.local.example .env.local
-# Edit .env.local with API endpoints
-
-# Start development server
+npm ci
+cp .env.local.example .env.local   # point NEXT_PUBLIC_API_URL at your backend
 npm run dev
-# Frontend runs on: http://localhost:3000
 ```
 
-### Full Stack Launch
+Open <http://localhost:3000> to start.
 
-```bash
-# Terminal 1: Backend
-cd backend && npm run dev
-
-# Terminal 2: Frontend
-cd frontend && npm run dev
-
-# Application ready at: http://localhost:3000
-```
-
----
-
-## 🗄 Database Architecture
-
-**Unified Data Model** with `master_user_activity` as single source of truth:
-
-- `users` - User profiles and preferences
-- `master_user_activity` - All emotional data, chat messages, and analysis
-- `chat_sessions` - Chat session metadata
-- `messages` - Individual message history
-- `emotions` - Emotion analysis logs
-- `emergency_contacts` - Crisis support contacts
-- `safety_alerts` - Risk event audit trail
-
-Row-Level Security ensures complete user data isolation.
+For database setup, testing and deployment, see the guides below.
 
 ---
 
 ## 📁 Project Structure
 
 ```
-emotion-sense-ai/
-├── backend/
-│   ├── src/
-│   │   ├── server.js
-│   │   ├── routes/
-│   │   ├── services/
-│   │   │   ├── text-service/
-│   │   │   ├── voice-service/
-│   │   │   ├── llm-service/
-│   │   │   ├── journal-service/
-│   │   │   └── storage-service/
-│   │   └── utils/
-│   ├── migrations/
-│   ├── models/
-│   └── package.json
-│
-├── frontend/
-│   ├── app/
-│   │   ├── chat/
-│   │   ├── voice/
-│   │   ├── insights/
-│   │   ├── journal/
-│   │   └── settings/
-│   ├── components/
-│   ├── lib/
-│   ├── store/
-│   └── package.json
-│
-└── README.md
+EmotionSense-AI/
+├── frontend/   # Next.js web app (Home, Talk, Library, Reflect, You)
+├── backend/    # Express API: chat, voice, journals, suggestions, safety
+├── prisma/     # Database schema and migrations
+├── content/    # Activity library catalogue
+└── docs/       # Development, deployment and operations guides
 ```
 
 ---
 
 ## 📚 Documentation
 
-- **Backend**: `backend/README_DETAILED.md`
-- **Frontend Architecture**: `frontend/ARCHITECTURE.md`
-- **Journal System**: `backend/JOURNAL_DEVELOPER_GUIDE.md`
-- **Unified Data Architecture**: `UNIFIED_DATA_ARCHITECTURE.md`
-- **API Endpoints**: Full documentation in backend services
-
----
-
-## 🔐 Security Features
-
-✅ **Supabase Row-Level Security** - User data isolation  
-✅ **JWT Authentication** - Secure session management  
-✅ **Input Validation** - Server-side validation  
-✅ **CORS Protection** - Controlled cross-origin requests  
-✅ **Crisis Detection** - Real-time risk monitoring  
-✅ **Audit Logging** - Complete activity tracking  
-
----
-
-## 🤝 Contributing
-
-### Code Standards
-- Follow ESLint rules
-- Use TypeScript for type safety
-- Write clear commit messages
-- Test before pushing
-
-### Development Process
-1. Create feature branch: `git checkout -b feature/your-feature`
-2. Make changes following code standards
-3. Test thoroughly
-4. Commit with clear messages
-5. Create pull request
-
----
-
-## 📊 Performance Metrics
-
-- **Text Analysis**: ~50-100ms (with caching)
-- **Voice Analysis**: ~1-2s (including transcription)
-- **LLM Response**: ~2-5s (depending on provider)
-- **Frontend Load**: <2s (optimized build)
-- **API Response Cache**: 5 minutes
+| Guide | What it covers |
+| --- | --- |
+| [Development](docs/DEVELOPMENT.md) | Local setup and the test database |
+| [Deployment](docs/DEPLOYMENT_ENV.md) | Environment settings for hosting |
+| [Operations](docs/OPERATIONS.md) | Email health and nightly jobs |
+| [Content](docs/CONTENT.md) | Adding and managing library activities |
+| [Frontend architecture](frontend/ARCHITECTURE.md) | How the web app is organised |
+| [Backend](backend/README.md) | API overview |
 
 ---
 
 ## 🎯 Roadmap
 
-### Planned Features
-- 📱 React Native mobile app with offline support
-- 🔄 Real-time collaboration and support groups
-- ⌚ Wearables integration (smartwatch tracking)
-- 🧠 Custom transformer models and federated learning
-- 🌍 Expanded language and cultural emotion models
-- 📊 Advanced predictive analytics
+- 📱 Android companion app
+- 🌍 Wider language and cultural coverage
+- 📊 Richer, more visual insights
+- 🧘 A growing activity library
+
+---
+
+## 🤝 Contributing
+
+1. Create a branch: `git checkout -b feature/your-feature`
+2. Make your changes and run the tests in `backend` and `frontend`
+3. Open a pull request with a clear description
+
+---
+
+## ⚠️ Disclaimer
+
+MindHaven is an AI companion, **not a therapist** or a medical service. If you or someone else is in immediate danger, call **112**. In India, you can reach Tele-MANAS on **14416** for free, confidential support.
 
 ---
 
 ## 📄 License
 
-MIT License - Feel free to use this project for educational purposes.
+MIT License. Free to use for educational purposes.
 
 ---
 
 ## 👨‍💻 Author
 
-**Created by**: Ayush Singh
+Created by **Ayush Singh**.
 
-For questions, feature requests, or bug reports, please open an issue on GitHub.
-
----
+For questions, ideas or bug reports, please open an issue on GitHub.
