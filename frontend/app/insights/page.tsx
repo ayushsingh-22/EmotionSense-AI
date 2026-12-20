@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent } from '@/components/ui/card';
+import Link from 'next/link';
 import { Activity, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
@@ -53,9 +54,9 @@ export default function InsightsPage() {
 
   if (!user) {
     return (
-      <div className="container mx-auto px-4 py-8 max-w-5xl">
+      <div className="mx-auto max-w-5xl">
         <Card>
-          <CardContent className="p-6">
+          <CardContent className="p-3 sm:p-6">
             <p className="text-sm text-muted-foreground">Please log in to view your insights.</p>
           </CardContent>
         </Card>
@@ -64,7 +65,7 @@ export default function InsightsPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-5xl space-y-8">
+    <div className="mx-auto max-w-5xl space-y-8">
       {/* Clean Header */}
       <div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Insights</h1>
@@ -86,11 +87,15 @@ export default function InsightsPage() {
       {/* Empty State */}
       {!isLoading && dailyInsights.length === 0 && weeklyInsights.length === 0 && (
         <Card className="border border-border">
-          <CardContent className="p-12 text-center">
-            <Activity className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
-            <p className="text-sm text-muted-foreground">
-              No insights yet. Start chatting to track your emotions!
+          <CardContent className="p-5 text-center sm:p-12">
+            <Activity aria-hidden="true" className="mx-auto mb-4 size-14 rounded-full bg-primary-container p-3 text-primary" />
+            <h2 className="text-headline-md">No insights yet</h2>
+            <p className="mx-auto mt-2 max-w-sm text-on-surface-variant">
+              As you talk with MindHaven, patterns in how you feel can appear here.
             </p>
+            <Link href="/talk" className="mt-5 inline-flex min-h-11 items-center rounded-full bg-primary px-6 text-on-primary">
+              Start a conversation
+            </Link>
           </CardContent>
         </Card>
       )}
@@ -121,10 +126,10 @@ function CollapsibleWeekCard({ week, index }: { week: WeeklyInsight; index: numb
   return (
     <Card className="border border-border overflow-hidden">
       <div 
-        className="bg-gradient-to-r from-primary/10 via-primary/5 to-background p-6 cursor-pointer hover:from-primary/15 hover:via-primary/8 transition-colors"
+        className="bg-primary-container/60 p-5 cursor-pointer hover:bg-primary-container transition-colors"
         onClick={() => setIsOpen(!isOpen)}
       >
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex-1">
             <h3 className="text-lg font-semibold">
               {index === 0 ? 'This Week' : `${index === 1 ? 'Last Week' : format(parseISO(week.week_start), 'MMM d')} - ${format(parseISO(week.week_end), 'MMM d')}`}

@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, Activity } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
+import { DemoButton } from "@/components/auth/DemoButton";
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -44,25 +45,17 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 dark:from-gray-950 dark:via-blue-950 dark:to-purple-950 px-4">
-      <Card className="w-full max-w-md border-0 shadow-2xl bg-white/80 dark:bg-gray-900/80 backdrop-blur-md">
-        <CardHeader className="text-center pb-8">
-          <div className="flex items-center justify-center mb-6">
-            <div className="relative">
-              <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full blur-lg opacity-30"></div>
-              <Activity className="relative h-10 w-10 text-transparent bg-gradient-to-r from-blue-500 to-purple-600 bg-clip-text mr-3" />
-            </div>
-            <span className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              MindHaven
-            </span>
-          </div>
-          <h1 className="text-3xl font-bold mb-2">Log in</h1>
-          <CardDescription className="text-lg">
+    <div className="auth-layout">
+      <Card className="w-full max-w-md overflow-hidden border">
+        <div className="auth-landscape" aria-hidden="true" />
+        <CardHeader className="pb-5 text-center">
+          <h1 className="text-3xl font-semibold">Log in</h1>
+          <CardDescription className="text-body-md">
             Welcome back to MindHaven.
           </CardDescription>
         </CardHeader>
         <CardContent className="pb-8">
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-3">
               <Label htmlFor="email" className="text-sm font-medium">Email</Label>
               <Input
@@ -73,7 +66,7 @@ export default function LoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 disabled={isLoading}
-                className="h-12 rounded-xl border-2 focus:border-blue-500 transition-all duration-300"
+                className="h-12 rounded-2xl focus:border-primary"
               />
             </div>
             
@@ -88,7 +81,7 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   disabled={isLoading}
-                  className="h-12 rounded-xl border-2 focus:border-blue-500 transition-all duration-300 pr-12"
+                  className="h-12 rounded-2xl focus:border-primary pr-12"
                 />
                 <Button
                   type="button"
@@ -110,18 +103,19 @@ export default function LoginPage() {
 
             <Button 
               type="submit" 
-              className="w-full h-12 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-medium rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105" 
+              className="w-full min-h-12 text-base"
               disabled={isLoading || !email || !password}
             >
               {isLoading ? 'Logging in…' : 'Log in'}
             </Button>
           </form>
+          <div className="mt-3"><DemoButton /></div>
 
           <div className="mt-8 text-center">
-            <Link href="/auth/forgot-password" className="text-blue-600 hover:underline">Forgot password?</Link>
+            <Link href="/auth/forgot-password" className="text-primary hover:underline">Forgot password?</Link>
             <p className="text-sm text-muted-foreground">
               Don&apos;t have an account?{' '}
-              <Link href="/auth/signup" className="text-blue-600 hover:text-blue-700 font-medium hover:underline transition-colors">
+              <Link href="/auth/signup" className="text-primary font-medium hover:underline transition-colors">
                 Sign up
               </Link>
             </p>

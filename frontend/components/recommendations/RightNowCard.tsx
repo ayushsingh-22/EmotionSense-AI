@@ -77,7 +77,7 @@ export function RightNowCard() {
       className="tonal-card scroll-mt-[calc(var(--shell-top)+var(--gutter-md))] rounded-xl bg-surface-container-lowest p-gutter-lg sm:p-gutter-xl"
     >
       <fieldset>
-        <legend id="feeling-legend" className="font-heading text-headline-md">How are you feeling right now?</legend>
+        <legend id="feeling-legend" className="display-face text-2xl font-semibold">How are you feeling right now?</legend>
         <div role="group" aria-labelledby="feeling-legend" className="mt-gutter-lg flex flex-wrap gap-2">
           {FEELINGS.map(feeling => (
             <CheckInChip

@@ -1,56 +1,23 @@
-'use client';
-
-import { motion } from 'framer-motion';
-import { ReactNode } from 'react';
-import { Card, CardContent, CardHeader } from './card';
+import type { ReactNode } from "react";
+import { Card, CardContent, CardHeader } from "./card";
 
 interface GlassPanelProps {
   children: ReactNode;
   title?: string;
   icon?: ReactNode;
-  gradient?: string;
   className?: string;
-  delay?: number;
-  hoverable?: boolean;
 }
 
-export function GlassPanel({ 
-  children, 
-  title, 
-  icon, 
-  gradient = 'from-purple-500/10',
-  className = '',
-  delay = 0,
-  hoverable = true
-}: GlassPanelProps) {
+export function GlassPanel({ children, title, icon, className = "" }: GlassPanelProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay }}
-      whileHover={hoverable ? { scale: 1.02, y: -4 } : undefined}
-    >
-      <Card className={`overflow-hidden border-2 border-border/50 shadow-lg hover:shadow-xl transition-all duration-300 bg-gradient-to-br ${gradient} via-background to-background backdrop-blur-sm ${className}`}>
-        {title && (
-          <CardHeader className="pb-3">
-            <div className="flex items-center gap-3">
-              {icon && (
-                <div
-                  className="p-3 rounded-xl bg-gradient-to-br from-primary to-primary/60 shadow-md"
-                >
-                  {icon}
-                </div>
-              )}
-              <h3 className="text-xl font-semibold bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
-                {title}
-              </h3>
-            </div>
-          </CardHeader>
-        )}
-        <CardContent className={title ? '' : 'pt-6'}>
-          {children}
-        </CardContent>
-      </Card>
-    </motion.div>
+    <Card className={"border " + className}>
+      {title && (
+        <CardHeader className="flex-row items-center gap-3 space-y-0 p-4 sm:p-6">
+          {icon && <span aria-hidden="true" className="rounded-2xl bg-primary-container p-3 text-primary">{icon}</span>}
+          <h2 className="text-xl font-bold">{title}</h2>
+        </CardHeader>
+      )}
+      <CardContent className={title ? "px-4 sm:px-6" : "pt-6"}>{children}</CardContent>
+    </Card>
   );
 }

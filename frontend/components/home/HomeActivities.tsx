@@ -42,7 +42,7 @@ export function HomeActivities() {
 
   return (
     <section aria-labelledby="home-activities-heading" className="grid gap-gutter-md">
-      <h2 id="home-activities-heading" className="text-headline-md">Small ways to care for yourself</h2>
+      <h2 id="home-activities-heading" className="display-face text-2xl font-semibold">Small ways to care for yourself</h2>
       {catalogue === null && <p role="status" className="text-body-md text-on-surface-variant">Loading activities…</p>}
       {catalogue?.size === 0 && (
         <p role="status" className="text-body-md text-on-surface-variant">

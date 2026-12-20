@@ -24,6 +24,12 @@
     @apply font-heading;
   }
 
+  h1, .display-face {
+    font-family: var(--font-lora), Georgia, serif;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
   :focus-visible {
     outline: 2px solid rgb(var(--ring));
     outline-offset: 3px;
@@ -129,7 +135,7 @@ html[data-reduce-motion="true"] *::after {
 .app-shell {
   --shell-top: calc(4rem + env(safe-area-inset-top));
   --shell-bottom: calc(4.5rem + env(safe-area-inset-bottom));
-  --shell-rail: 16rem;
+  --shell-rail: 15rem;
 }
 
 .app-mobile-header {
@@ -166,14 +172,14 @@ html[data-reduce-motion="true"] *::after {
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  html:not([data-reduce-motion="true"]) .tonal-card:hover {
+  html:not([data-reduce-motion="true"]) :is(a,button).tonal-card:hover {
     --surface-shadow-opacity: 0.13;
     transform: translateY(-2px);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-reduce-motion="true"]) .tonal-card:active {
+  html:not([data-reduce-motion="true"]) :is(a,button).tonal-card:active {
     --surface-shadow-opacity: 0.06;
     transform: none;
   }
@@ -187,7 +193,7 @@ html[data-reduce-motion="true"] *::after {
 
   .app-main {
     margin-inline-start: var(--shell-rail);
-    padding-inline: var(--gutter-xl);
+    padding: clamp(1.75rem, 3vw, 3.5rem);
   }
 }
 
@@ -210,10 +216,19 @@ html[data-reduce-motion="true"] *::after {
 }
 
 /* Improved form element dark mode support */
-input,
-textarea,
-select {
-  @apply bg-background border-input;
+@layer base {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), textarea, select {
+    @apply min-h-11 rounded-md border-input bg-card px-3 py-2 text-base;
+  }
+  input:focus, select:focus, textarea:focus { border-color: rgb(var(--primary)); }
+  button:enabled:active { opacity: .84; }
+}
+html { scroll-padding-block: 5rem; }
+@media (min-width: 1024px) { html { scroll-padding-block: 1rem; } }
+@media (max-width: 380px) {
+  .app-mobile-header { padding-inline: .625rem; }
+  .app-mobile-header .display-face { font-size: 1.05rem; }
+  .app-bottom-nav svg + span svg { display: none; }
 }
 
 @layer components {
@@ -267,4 +282,24 @@ select {
       transform: translateY(0px);
     }
   }
+}
+
+.auth-layout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100dvh - var(--shell-top) - var(--shell-bottom) - 6rem);
+}
+.auth-landscape {
+  height: clamp(6rem, 16vh, 10rem);
+  background: url("/media/images/haven.webp") 82% center / cover;
+}
+.dark .auth-landscape { opacity: .72; }
+.auth-panel {
+  margin: 5vh auto;
+  max-width: 28rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  background: rgb(var(--card));
+  box-shadow: var(--shadow-soft);
+  border-radius: var(--radius-lg);
 }

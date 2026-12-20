@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { useSession, signIn as nextAuthSignIn, signOut as nextAuthSignOut } from 'next-auth/react';
+import { demoUser, exitDemo, inDemo } from '@/lib/demoSession';
 import type { UserProfile } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { api, backendLoginRequiredEvent, clearBackendToken, isRecoverableApiError, LoginRequiredError } from '@/lib/api';
@@ -14,6 +15,7 @@ interface AuthUser {
 }
 
 interface AuthContextType {
+  demo: boolean;
   user: AuthUser | null;
   session: ReturnType<typeof useSession>['data'];
   profile: UserProfile | null;
@@ -26,6 +28,7 @@ interface AuthContextType {
   deleteAllData: (password: string) => Promise<{ error?: string }>;
 }
 
+const subscribeDemo = () => () => {};
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -34,7 +37,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loginRequired, setLoginRequired] = useState(false);
   const { toast } = useToast();
 
-  const loading = status === 'loading';
+  const demo = React.useSyncExternalStore(subscribeDemo, inDemo, () => false);
+  const loading = !demo && status === 'loading';
   // Stable reference: only recompute when the underlying id/email/name
   // actually change, not on every re-render — otherwise anything depending on
   // `user` by reference (e.g. ChatContext's session-init effect) re-fires on
@@ -43,9 +47,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const sessionUserEmail = session?.user?.email ?? null;
   const sessionUserName = session?.user?.name;
   const user: AuthUser | null = useMemo(() => {
+    if (demo) return demoUser;
     if (!sessionUserId || loginRequired) return null;
     return { id: sessionUserId, email: sessionUserEmail, name: sessionUserName };
-  }, [sessionUserId, sessionUserEmail, sessionUserName, loginRequired]);
+  }, [demo, sessionUserId, sessionUserEmail, sessionUserName, loginRequired]);
 
   useEffect(() => {
     const requireLogin = () => setLoginRequired(true);
@@ -112,6 +117,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Sign out
   const signOut = async () => {
+    if (demo) return exitDemo();
     try {
       if (!navigator.locks) throw new Error('Unable to coordinate sign out.');
       await navigator.locks.request('mindhaven-access-token', async () => {
@@ -159,6 +165,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // deleteAccount and deleteAllData both collapse into the same API call.
   const deleteAccount = async (password: string): Promise<{ error?: string }> => {
     if (!user) return { error: 'No user logged in' };
+    if (demo) { exitDemo(); return {}; }
 
     try {
       await api.delete('/api/auth/account', { data: { password } });
@@ -186,7 +193,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const value: AuthContextType = {
     user,
-    session,
+    demo,
+    session: demo ? null : session,
     profile,
     loading,
     signIn,

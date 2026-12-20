@@ -202,10 +202,10 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
       className="space-y-6"
     >
       {/* Filter Controls */}
-      <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950/30 dark:to-purple-950/30 p-4 rounded-2xl border-2 border-blue-200 dark:border-blue-800">
+      <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between bg-primary-container/50 p-4 rounded-2xl border-2 border-border">
         <div className="flex items-center gap-2">
-          <Filter className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-          <span className="font-semibold text-blue-800 dark:text-blue-200">Filter Analytics</span>
+          <Filter className="h-5 w-5 text-primary" />
+          <span className="font-semibold text-primary">Filter Analytics</span>
         </div>
         <div className="flex flex-wrap gap-3">
           <Select value={filterType} onValueChange={(value) => setFilterType(value as FilterType)}>
@@ -243,18 +243,18 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
       {isLoading ? (
         <div className="text-center py-12">
           <motion.div
-            className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-r from-blue-600 to-purple-600 mb-4"
+            className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary mb-4"
             animate={{ rotate: 360 }}
             transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
           >
-            <BarChart3 className="h-8 w-8 text-white" />
+            <BarChart3 className="h-8 w-8 text-on-primary" />
           </motion.div>
           <p className="text-muted-foreground">Loading analytics...</p>
         </div>
       ) : !data || data.totalSessions === 0 ? (
         <div className="text-center py-12">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-800 mb-4">
-            <BarChart3 className="h-8 w-8 text-gray-500 dark:text-gray-400" />
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-surface-container-low mb-4">
+            <BarChart3 className="h-8 w-8 text-muted-foreground" />
           </div>
           <p className="text-lg font-medium text-muted-foreground mb-2">No emotion data yet</p>
           <p className="text-sm text-muted-foreground">
@@ -270,31 +270,31 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
             transition={{ duration: 0.5, delay: 0.1 }}
             className="grid grid-cols-1 md:grid-cols-3 gap-4"
           >
-            <div className="text-center p-6 rounded-2xl bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-950/30 dark:to-blue-900/30 border-2 border-blue-200 dark:border-blue-800 shadow-lg">
+            <div className="text-center p-6 rounded-2xl bg-surface-container-low">
               <motion.div
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
                 transition={{ type: 'spring', stiffness: 200, delay: 0.2 }}
-                className="text-4xl font-bold text-blue-600 dark:text-blue-400 mb-2"
+                className="text-4xl font-bold text-primary mb-2"
               >
                 {data.totalSessions}
               </motion.div>
-              <div className="text-sm text-blue-700 dark:text-blue-300 font-medium">Total Analyses</div>
+              <div className="text-sm text-primary font-medium">Total Analyses</div>
             </div>
 
-            <div className="text-center p-6 rounded-2xl bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-950/30 dark:to-purple-900/30 border-2 border-purple-200 dark:border-purple-800 shadow-lg">
+            <div className="text-center p-6 rounded-2xl bg-surface-container-low">
               <motion.div
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
                 transition={{ type: 'spring', stiffness: 200, delay: 0.3 }}
-                className="text-4xl font-bold text-purple-600 dark:text-purple-400 mb-2"
+                className="text-4xl font-bold text-primary mb-2"
               >
                 {Math.round(data.averageConfidence * 100)}%
               </motion.div>
-              <div className="text-sm text-purple-700 dark:text-purple-300 font-medium">Avg Confidence</div>
+              <div className="text-sm text-primary font-medium">Avg Confidence</div>
             </div>
 
-            <div className="text-center p-6 rounded-2xl bg-gradient-to-br from-green-50 to-green-100 dark:from-green-950/30 dark:to-green-900/30 border-2 border-green-200 dark:border-green-800 shadow-lg">
+            <div className="text-center p-6 rounded-2xl bg-surface-container-low">
               <motion.div
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
@@ -314,11 +314,11 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.3 }}
-            className="bg-gradient-to-br from-background/50 to-background/30 backdrop-blur-sm rounded-2xl p-6 border-2 border-gray-200 dark:border-gray-700 shadow-lg"
+            className="bg-gradient-to-br from-background/50 to-background/30 backdrop-blur-sm rounded-2xl p-6 border-2 border-border shadow-lg"
           >
             <h4 className="text-lg font-semibold mb-6 flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-              <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+              <TrendingUp className="h-5 w-5 text-primary" />
+              <span className="text-primary">
                 Emotion Analysis Timeline
               </span>
             </h4>
@@ -391,9 +391,9 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.5 }}
-            className="bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 rounded-2xl p-6 border-2 border-gray-200 dark:border-gray-700 shadow-lg"
+            className="bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 rounded-2xl p-6 border-2 border-border shadow-lg"
           >
-            <h4 className="text-lg font-semibold mb-4 text-gray-800 dark:text-white">Emotion Breakdown</h4>
+            <h4 className="text-lg font-semibold mb-4 text-on-surface">Emotion Breakdown</h4>
             <div className="space-y-3">
               {data.emotionBreakdown.map((emotion, index) => (
                 <motion.div
@@ -401,20 +401,20 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.6 + index * 0.1 }}
-                  className="flex items-center justify-between p-4 bg-white dark:bg-gray-900 rounded-xl shadow-sm border-2 border-gray-100 dark:border-gray-700 hover:shadow-md hover:scale-[1.02] transition-all duration-200"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card p-4"
                 >
                   <div className="flex items-center space-x-3">
                     <span className="text-3xl">{getEmotionEmoji(emotion.emotion)}</span>
-                    <span className="capitalize font-medium text-gray-800 dark:text-gray-200">
+                    <span className="capitalize font-medium text-on-surface">
                       {emotion.emotion}
                     </span>
                   </div>
                   <div className="flex items-center space-x-3">
-                    <div className="text-sm text-gray-600 dark:text-gray-400 font-medium">
+                    <div className="text-sm text-muted-foreground font-medium">
                       {emotion.count} sessions
                     </div>
                     <Badge
-                      className="px-3 py-1 font-semibold text-gray-900 dark:text-white"
+                      className="px-3 py-1 font-semibold text-on-surface"
                       style={{
                         backgroundColor: getEmotionColor(emotion.emotion) + '20',
                         border: `1px solid ${getEmotionColor(emotion.emotion)}40`,

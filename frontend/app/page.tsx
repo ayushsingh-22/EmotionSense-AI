@@ -2,67 +2,71 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { BookOpen, Heart, MessageCircle } from "lucide-react";
+import { ArrowRight, HeartHandshake, Phone } from "lucide-react";
+import { DemoButton } from "@/components/auth/DemoButton";
 import { useAuth } from "@/contexts/AuthContext";
 import { HomeActivities } from "@/components/home/HomeActivities";
-import { QuietMomentIllustration } from "@/components/home/QuietMomentIllustration";
+import styles from "./home.module.css";
 import { RightNowCard } from "@/components/recommendations/RightNowCard";
 import { Button } from "@/components/ui/button";
 
-function HomeHero({ title, children }: { title: string; children: ReactNode }) {
+function HomeHero({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <header className="grid items-center gap-gutter-lg md:grid-cols-[minmax(0,1fr)_40%]">
-      <div className="min-w-0">
-        <h1 className="break-words font-heading text-display-lg-mobile sm:text-display-lg">{title}</h1>
+    <header className={styles.hero} data-personal={!!title}>
+      <div data-home-illustration aria-hidden="true" className={styles.scene} />
+      <div className="relative">
+        <h1 className="break-words">
+          {title || <>Welcome to <span className="block text-primary">MindHaven</span></>}
+        </h1>
         {children}
       </div>
-      <QuietMomentIllustration />
     </header>
   );
 }
 
 const features = [
-  { href: "/mood", icon: Heart, title: "Check in with yourself", description: "Name what you’re feeling and keep a private check-in.", tone: "bg-primary-container text-on-primary-container" },
-  { href: "/talk", icon: MessageCircle, title: "Talk things through", description: "Write or speak about what’s on your mind.", tone: "bg-tertiary-container text-on-tertiary-container" },
-  { href: "/library", icon: BookOpen, title: "Calming library", description: "Browse breathing guides, meditations and quiet sounds.", tone: "bg-secondary-container text-on-secondary-container" },
+  { href: "/mood", title: "Check in with yourself", description: "Notice how you feel and save a private note.", tone: "bg-primary-container/60 text-primary" },
+  { href: "/talk", title: "Talk things through", description: "Share what’s on your mind by text or voice.", tone: "bg-secondary-container/80 text-secondary" },
+  { href: "/library", title: "Calming library", description: "Try a breathing exercise or listen to quiet sounds.", tone: "bg-tertiary-container/80 text-tertiary" },
 ];
 
 function SignedOutHome() {
   return (
     <>
-      <HomeHero title="Welcome to MindHaven">
-        <p className="mt-3 max-w-[44ch] text-body-lg text-on-surface-variant">
-          A space to pause and look after your wellbeing.
+      <HomeHero>
+        <p className="mt-4 max-w-[30ch] text-balance text-lg leading-relaxed">
+          A space to talk, reflect, and take a moment for yourself.
         </p>
-        <p className="mt-3 text-body-md text-on-surface-variant">MindHaven is an AI companion, not a therapist.</p>
-        <div className="mt-gutter-lg flex flex-wrap gap-gutter-sm">
-          <Button asChild size="lg"><Link href="/auth/signup">Sign up</Link></Button>
+        <div className="mt-6 flex max-w-[28rem] flex-wrap gap-3">
+          <Button asChild size="lg"><Link href="/auth/signup">Sign up <ArrowRight aria-hidden="true" /></Link></Button>
           <Button asChild size="lg" variant="outline"><Link href="/auth/login">Log in</Link></Button>
+          <DemoButton />
         </div>
       </HomeHero>
-      <ul aria-label="Explore MindHaven" className="grid gap-gutter-md md:grid-cols-3">
-        {features.map(({ href, icon: Icon, title, description, tone }) => (
-          <li key={href}>
-            <Link href={href} className="tonal-card block h-full rounded-xl bg-surface-container-lowest p-gutter-lg">
-              <span className={`mb-gutter-sm grid size-11 place-items-center rounded-full ${tone}`}>
-                <Icon aria-hidden="true" className="size-5" />
-              </span>
-              <h2 className="text-title-lg">{title}</h2>
-              <p className="mt-1 text-body-sm text-on-surface-variant">{description}</p>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <div className="flex flex-wrap items-center gap-x-3 rounded-xl bg-surface-container-low px-gutter-lg py-2 text-body-md">
-        <p className="font-semibold">Need support now?</p>
-        <span className="inline-flex flex-wrap items-center gap-x-2">
-          <a className="inline-flex min-h-11 items-center underline underline-offset-4" href="tel:14416">Tele-MANAS 14416</a>
-          <span aria-hidden="true">·</span>
-          <a className="inline-flex min-h-11 items-center underline underline-offset-4" href="tel:112">Emergency 112</a>
-        </span>
+      <section>
+        <h2 className="display-face mb-4 text-2xl font-semibold sm:text-[1.75rem]">How can we help today?</h2>
+        <ul aria-label="Explore MindHaven" className="grid gap-4 md:grid-cols-3">
+          {features.map(({ href, title, description, tone }, index) => (
+            <li key={href}>
+              <Link href={href} className={`${styles.feature} ${tone}`}>
+                <h3 className="text-xl font-bold text-on-surface">{title}</h3>
+                <p className="mt-1.5 text-body-md text-on-surface-variant">{description}</p>
+                <span aria-hidden="true" className={styles.art} style={{ backgroundPosition: index * 50 + "% center" }} />
+                <span className="mt-auto grid size-10 place-items-center rounded-full bg-card/90">
+                  <ArrowRight aria-hidden="true" className="size-5" />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <div className="flex flex-wrap items-center gap-x-5 rounded-2xl border bg-card px-5 py-3 text-body-md">
+        <p className="mr-auto flex items-center gap-3 font-semibold"><HeartHandshake className="text-primary" aria-hidden="true" />Need support now?</p>
+        <a className="inline-flex min-h-11 items-center gap-2 text-primary hover:underline" href="tel:14416"><Phone size={16} aria-hidden="true" />Tele-MANAS 14416</a>
+        <a className="inline-flex min-h-11 items-center gap-2 text-primary hover:underline" href="tel:112"><Phone size={16} aria-hidden="true" />Emergency 112</a>
       </div>
-      <footer className="flex items-center justify-between border-t text-body-sm text-on-surface-variant">
-        <span>MindHaven</span>
+      <footer className="flex items-center justify-between gap-4 text-body-sm text-on-surface-variant">
+        <span>MindHaven is an AI companion, not a therapist.</span>
         <Link href="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-4">Privacy</Link>
       </footer>
     </>
@@ -98,7 +102,7 @@ export default function Home() {
   const firstName = (profile?.full_name || user?.name || "").trim().split(/\s+/)[0];
 
   return (
-    <div className="mx-auto grid max-w-[52rem] gap-gutter-xl pb-gutter-md">
+    <div className="grid gap-7 pb-gutter-md">
       {user ? <SignedInHome key={user.id} name={firstName.includes("@") ? "" : firstName} /> : <SignedOutHome />}
     </div>
   );

@@ -50,6 +50,7 @@ test('filename uses the local calendar date', () => {
 
 test('settings section explains what is included in one sentence and offers the download', () => {
   const mod = load('../components/DataExportSettings.tsx', {
+    '@/lib/demoSession': { inDemo: () => false },
     '@/lib/dataExport': lib, '@/lib/api': { api: { defaults: { baseURL: '' } }, authHeaders: async () => ({}) },
     '@/components/ui/button': { Button: ({ children, variant, ...props }) => React.createElement('button', props, children) }
   }, true);

@@ -1,5 +1,6 @@
 // Phase 3-2: client for /api/me/recommendations (docs/PHASE_3_PLAN.md §7).
 // Only the GET is retried on 503 (safe read); create, select and clear are never replayed.
+import { inDemo } from './demoSession';
 import { request } from './wellbeing';
 
 export type SuggestionItem = { position: number; contentItemId: string; title: string; type: string; durationSeconds: number | null; imageUrl: string | null; hasAudio: boolean; reasonCodes: string[]; reason: string };
@@ -35,7 +36,7 @@ export function suggestionErrorMessage(error: unknown, action: SuggestionAction)
 
 // Hand-off from the Home card to /suggestions in sessionStorage (tab-scoped), so the
 // feeling never appears in a URL or browser history.
-export const SUGGESTIONS_KEY = 'mindhaven-suggestions';
+export const SUGGESTIONS_KEY = inDemo() ? 'mindhaven-demo-suggestions' : 'mindhaven-suggestions';
 export function storeSuggestions(run: SuggestionRun, storage: Pick<Storage, 'setItem'> | undefined = globalThis.sessionStorage) {
   try { storage?.setItem(SUGGESTIONS_KEY, JSON.stringify({ run, savedAt: Date.now() })); } catch { /* storage unavailable: page falls back to GET */ }
 }

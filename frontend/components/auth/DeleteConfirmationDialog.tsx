@@ -1,5 +1,6 @@
 'use client';
 
+import { inDemo } from '@/lib/demoSession';
 import { useState } from 'react';
 import {
   AlertDialog,
@@ -119,7 +120,7 @@ export function DeleteAccountDialog({
                   />
                 </div>
               </div>
-              <div><Label htmlFor="confirm-password">Password</Label><Input id="confirm-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} /></div>
+              <div><Label htmlFor="confirm-password">{inDemo() ? "Enter any test password to exit the demo" : "Password"}</Label><Input id="confirm-password" type="password" autoComplete={inDemo() ? "off" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} /></div>
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -231,7 +232,7 @@ export function DeleteDataDialog({
                   disabled={isLoading}
                 />
               </div>
-              <div><Label htmlFor="confirm-password">Password</Label><Input id="confirm-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} /></div>
+              <div><Label htmlFor="confirm-password">{inDemo() ? "Enter any test password to exit the demo" : "Password"}</Label><Input id="confirm-password" type="password" autoComplete={inDemo() ? "off" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} /></div>
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>

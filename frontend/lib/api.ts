@@ -1,3 +1,4 @@
+import { inDemo } from './demoSession';
 import axios from 'axios';
 import { requestVoiceConsent } from './voiceConsent';
 import { safeVoiceDiagnostic } from './voiceDiagnostics';
@@ -48,6 +49,7 @@ export const clearBackendToken = () => {
 };
 
 export const getBackendAuthToken = async (forceRefresh = false): Promise<string> => {
+  if (inDemo()) throw new Error('Demo sessions have no backend access.');
   if (!forceRefresh && cachedToken && cachedToken.expiresAt - Date.now() > 30_000) {
     return cachedToken.token;
   }
@@ -82,6 +84,10 @@ export const authHeaders = async (): Promise<Record<string, string>> => {
 };
 
 api.interceptors.request.use(async (config) => {
+  if (inDemo()) {
+    config.adapter = (await import('./demoApi')).demoAdapter;
+    return config;
+  }
   const headers = await authHeaders();
   if (headers.Authorization) config.headers.set('Authorization', headers.Authorization);
   return config;
@@ -206,6 +212,7 @@ export const sendChatMessageStream = async (
 ): Promise<void> => {
   const baseURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
+  if (inDemo()) return (await import('./demoApi')).demoReply(message, sessionId, callbacks);
   const response = await fetch(`${baseURL}/api/chat/message/stream`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
@@ -318,6 +325,11 @@ export const sendVoiceMessageStream = async (
 ): Promise<void> => {
   const baseURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
+  if (inDemo()) {
+    const transcript = 'Sample voice message: I want to slow down today.';
+    callbacks.onTranscript(transcript);
+    return (await import('./demoApi')).demoReply(transcript, sessionId, callbacks);
+  }
   const formData = new FormData();
   formData.append('userId', userId);
   if (sessionId) formData.append('sessionId', sessionId);

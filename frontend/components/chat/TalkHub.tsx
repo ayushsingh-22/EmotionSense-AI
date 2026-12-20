@@ -122,7 +122,7 @@ export function TalkHub() {
   const voice = preferences.voiceEnabled && mode === "voice";
 
   return (
-    <div className="relative grid min-w-0 gap-gutter-lg lg:min-h-[calc(100dvh-3rem)] lg:grid-cols-[minmax(0,1fr)_minmax(14rem,17rem)]">
+    <div className="relative grid min-w-0 gap-gutter-lg lg:min-h-[calc(100dvh-6vw)] lg:grid-cols-[minmax(0,1fr)_minmax(14rem,17rem)]">
       <section aria-label="Talk" className="flex min-w-0 flex-col gap-gutter-md">
         <div className="pr-[5.5rem] lg:pr-0">
           <PageHeader title="Talk with MindHaven" description="MindHaven is an AI companion, not a therapist." />
@@ -148,7 +148,7 @@ export function TalkHub() {
           ) : (
             <>
               <div className="flex min-w-0 items-start gap-2">
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sunshine-container text-on-sunshine-container"><Sun className="size-5" aria-hidden="true" /></span>
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-container text-primary"><Sun className="size-5" aria-hidden="true" /></span>
                 <Card className="grow p-4">
                   <p>{welcome}I’m here whenever you want to talk, vent, or untangle a thought. Take your time.</p>
                   <p className="mt-1 text-label-md text-on-surface-variant">MindHaven</p>
@@ -157,7 +157,7 @@ export function TalkHub() {
               <EmptyState title="Nothing started yet"
                 description="Type a few words, switch to Voice, or try a gentle starter."
                 action={<div className="flex flex-wrap gap-2">{starters.map(prompt => (
-                  <Button key={prompt} type="button" variant="outline" size="sm" className="max-w-full whitespace-normal" onClick={() => {
+                  <Button key={prompt} type="button" variant="secondary" size="sm" className="max-w-full whitespace-normal" onClick={() => {
                     setMode("text"); setDraft(prompt); setHasFailed(false); requestAnimationFrame(() => composer.current?.focus());
                   }}>{prompt}</Button>
                 ))}</div>}

@@ -152,7 +152,7 @@ export function JournalCalendar({ entries, selectedDate, onSelectDate }: Journal
 					>
 						<ChevronLeft className="h-4 w-4" />
 					</Button>
-					<div className="min-w-[160px] text-center text-sm font-medium">
+					<div className="min-w-32 sm:min-w-[160px] text-center text-sm font-medium">
 						{getMonthLabel(currentMonth)}
 					</div>
 					<Button
@@ -166,13 +166,13 @@ export function JournalCalendar({ entries, selectedDate, onSelectDate }: Journal
 				</div>
 			</div>
 
-			<div className="grid grid-cols-7 gap-2 text-center text-xs font-medium uppercase text-muted-foreground">
+			<div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-xs font-medium uppercase text-muted-foreground">
 				{WEEKDAY_LABELS.map((label) => (
 					<div key={label}>{label}</div>
 				))}
 			</div>
 
-			<div className="grid grid-cols-7 gap-2" role="grid" aria-label="Journal calendar">
+			<div className="grid grid-cols-7 gap-1 sm:gap-2" role="grid" aria-label="Journal calendar">
 				{gridDays.map((day) => {
 					const iso = toISODate(day);
 					const entry = entryMap.get(iso);
@@ -185,10 +185,10 @@ export function JournalCalendar({ entries, selectedDate, onSelectDate }: Journal
 						<div
 							key={iso}
 							className={cn(
-								"group relative flex h-20 w-full flex-col items-center justify-center rounded-xl border transition-all cursor-pointer",
+								"group relative flex h-14 sm:h-20 w-full flex-col items-center justify-center rounded-2xl border transition-all cursor-pointer",
 								isCurrentMonth
 									? "border-border bg-background"
-									: "border-dashed border-border/40 bg-muted/40 text-muted-foreground/70",
+									: "border-dashed border-border/40 bg-muted/40 text-muted-foreground",
 								entry && emotionKey && EMOTION_COLORS[emotionKey]
 									? `border ${EMOTION_COLORS[emotionKey]}`
 									: "",

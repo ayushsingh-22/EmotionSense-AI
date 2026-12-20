@@ -271,14 +271,12 @@ test.describe("Home hub redesign", () => {
     const illustration = main.locator("[data-home-illustration]");
     await expect(illustration).toHaveAttribute("aria-hidden", "true");
     await expect(illustration).toHaveCSS("filter", "none");
-    const paper = illustration.locator("stop").first();
-    const darkPaper = "rgb(51, 40, 32)";
-    const lightPaper = "rgb(243, 232, 218)";
-    await expect(paper).toHaveCSS("stop-color", colorScheme === "dark" ? darkPaper : lightPaper);
+    await expect(illustration).toHaveCSS("background-image", /haven.webp/);
+    await expect(illustration).toHaveCSS("opacity", colorScheme === "dark" ? "0.72" : "1");
     await checkAccessibility(page);
     await captureHomeState(page, "home_redesigned", "signed-out", testInfo.project.name);
-    await page.getByRole("button", { name: /^(Switch to (light|dark) theme|Light mode|Warm dark mode)$/ }).click();
-    await expect(paper).toHaveCSS("stop-color", colorScheme === "dark" ? lightPaper : darkPaper);
+    await page.getByRole("button", { name: /^(Switch to (light|dark) theme|Light mode|Dark mode)$/ }).click();
+    await expect(illustration).toHaveCSS("opacity", colorScheme === "dark" ? "1" : "0.72");
   });
 
   test("signed-in Home saves one private check-in and starts a real catalogue item through the player", async ({ page }, testInfo) => {

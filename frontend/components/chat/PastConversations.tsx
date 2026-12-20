@@ -9,7 +9,8 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { deleteChatSession, getChatSessions, updateChatSessionTitle } from "@/lib/api";
 import type { ChatSession } from "@/lib/types";
 
-const favoriteKey = "chat-sidebar-favs-v1";
+import { inDemo } from "@/lib/demoSession";
+const favoriteKey = inDemo() ? "demo-favorites" : "chat-sidebar-favs-v1";
 type Session = ChatSession & { preview?: string; last_message?: string };
 
 export function PastConversations({ userId, activeId, refresh, open, onOpenChange, busy, onResume, onNew, onDeleted }: {
@@ -37,7 +38,7 @@ export function PastConversations({ userId, activeId, refresh, open, onOpenChang
   const mobileSearch = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    try { setFavorites(JSON.parse(localStorage.getItem(favoriteKey) ?? "{}") ?? {}); } catch { /* Optional browser preferences. */ }
+    try { setFavorites(JSON.parse((inDemo() ? sessionStorage : localStorage).getItem(favoriteKey) ?? "{}") ?? {}); } catch { /* Optional browser preferences. */ }
   }, []);
 
   useEffect(() => {
@@ -60,7 +61,7 @@ export function PastConversations({ userId, activeId, refresh, open, onOpenChang
   function toggleFavorite(id: string) {
     const next = { ...favorites, [id]: !favorites[id] };
     setFavorites(next);
-    try { localStorage.setItem(favoriteKey, JSON.stringify(next)); } catch { /* Keep the choice for this visit. */ }
+    try { (inDemo() ? sessionStorage : localStorage).setItem(favoriteKey, JSON.stringify(next)); } catch { /* Keep the choice for this visit. */ }
   }
 
   async function confirmAction() {
