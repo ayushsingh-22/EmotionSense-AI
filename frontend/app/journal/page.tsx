@@ -326,7 +326,7 @@ export default function JournalPage() {
             <div>
               <h1 className="text-3xl font-bold">My Journal</h1>
               <p className="text-muted-foreground">
-                Reflections on your emotional journey
+                A space to put your thoughts into words.
               </p>
             </div>
           </div>
@@ -338,7 +338,7 @@ export default function JournalPage() {
               disabled={generating}
             >
               <RefreshCw className={`h-4 w-4 mr-2 ${generating ? 'animate-spin' : ''}`} />
-              Refresh Today
+              Refresh summary
             </Button>
           </div>
         </div>

@@ -217,7 +217,7 @@ html[data-reduce-motion="true"] *::after {
 
 /* Improved form element dark mode support */
 @layer base {
-  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), textarea, select {
+  input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])), textarea, select {
     @apply min-h-11 rounded-md border-input bg-card px-3 py-2 text-base;
   }
   input:focus, select:focus, textarea:focus { border-color: rgb(var(--primary)); }
@@ -302,4 +302,36 @@ html { scroll-padding-block: 5rem; }
   background: rgb(var(--card));
   box-shadow: var(--shadow-soft);
   border-radius: var(--radius-lg);
+}
+
+.audio-track {
+  display: block;
+  width: 100%;
+  height: 44px;
+  appearance: none;
+  position: relative;
+  background: transparent;
+  color: rgb(var(--primary));
+  accent-color: currentColor;
+  cursor: pointer;
+}
+.audio-track::-webkit-slider-thumb {
+  appearance: none;
+  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  box-shadow: 0 0 0 2px rgb(var(--card));
+}
+.equalizer { display: flex; align-items: center; height: 1.25rem; gap: 2px; }
+.equalizer i { width: 3px; height: 40%; background: currentColor; border-radius: 2px; }
+.equalizer i:nth-child(even) { height: 80%; animation-delay: -.4s; }
+.equalizer i:nth-child(3) { height: 100%; animation-delay: -.7s; }
+.equalizer[data-playing="true"] i { animation-name: meter; animation-duration: .75s; animation-iteration-count: infinite; animation-direction: alternate; }
+@keyframes meter { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+
+.journal-paper {
+  background-image: linear-gradient(transparent calc(100% - 1px), rgb(var(--border)) 1px);
+  background-size: 100% 2.25rem;
+  background-attachment: local;
 }

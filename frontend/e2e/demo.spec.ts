@@ -25,6 +25,9 @@ test("demo keeps changes in the tab, blocks backend calls and clears on exit", a
 
   await page.goto("/mood");
   await page.getByRole("button", { name: /^happy$/i }).click();
+  const energy = page.getByRole("group", { name: /Energy score/ });
+  await energy.getByRole("button", { name: "7", exact: true }).click();
+  await expect(energy.getByRole("button", { name: "7", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.locator("textarea").fill("Demo test note");
   await page.getByRole("button", { name: "Save check-in" }).click();
   await expect(page.getByText("Check-in saved.")).toBeVisible();
@@ -42,7 +45,37 @@ test("demo keeps changes in the tab, blocks backend calls and clears on exit", a
 
   await page.goto("/journal");
   await expect(page.getByText("A small pause", { exact: true })).toBeVisible();
+  const entry = page.getByRole("textbox", { name: "Entry", exact: true });
+  await entry.fill("A small demo reflection.");
+  await page.getByRole("button", { name: "Next prompt" }).click();
+  await page.getByRole("button", { name: "Use prompt" }).click();
+  await expect(entry).toHaveValue(/^A small demo reflection\.\s+What would/);
+  await page.getByRole("button", { name: "Expand", exact: true }).click();
+  await expect(entry).toHaveAttribute("rows", "16");
+  await page.getByRole("button", { name: "Add entry" }).click();
+  await expect(page.getByText("Entry saved.")).toBeVisible();
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Edit name" }).click();
+  await page.getByLabel("Full name").fill("River Demo");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("heading", { name: "River Demo" })).toBeVisible();
+  const preferences = page.getByRole("region", { name: "Wellbeing preferences" });
+  await preferences.getByLabel("Language").selectOption("hi");
+  await preferences.getByLabel("Time zone").selectOption("UTC");
+  await preferences.getByLabel("Breathing").check();
+  await preferences.getByLabel("Conversation").check();
+  await preferences.getByRole("switch", { name: "Larger text" }).click();
+  await preferences.getByRole("button", { name: "Save preferences" }).click();
+  await expect(preferences.getByText("Preferences saved.")).toBeVisible();
+  await page.reload();
+  await expect(preferences.getByLabel("Language")).toHaveValue("hi");
+  await expect(preferences.getByLabel("Time zone")).toHaveValue("UTC");
+  await expect(preferences.getByLabel("Breathing")).toBeChecked();
+  await expect(preferences.getByLabel("Conversation")).toBeChecked();
+  await expect(preferences.getByRole("switch", { name: "Larger text" })).toBeChecked();
   await page.goto("/library");
+  await page.getByRole("button", { name: "Sleep", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Box Breathing/ })).toHaveCount(0);
   await page.getByRole("button", { name: /Soft Rain/ }).click();
   await expect(page.getByRole("heading", { name: "Soft Rain" })).toBeVisible();
   await page.getByRole("button", { name: "Start activity" }).click();
@@ -56,6 +89,9 @@ test("demo keeps changes in the tab, blocks backend calls and clears on exit", a
   await page.getByRole("button", { name: "Calm", exact: true }).click();
   await page.getByRole("button", { name: "Show suggestions" }).click();
   await expect(page.getByRole("heading", { name: "Your suggestions" })).toBeVisible();
+  await page.getByRole("button", { name: "Pick one for me" }).click();
+  await expect(page.getByRole("button", { name: "Pick another" })).toBeVisible();
+  await page.getByText("What to expect").first().click();
   await page.getByRole("button", { name: "Start", exact: true }).first().click();
   await expect(page.getByRole("button", { name: "Stop activity" })).toBeVisible();
   await exit.click();

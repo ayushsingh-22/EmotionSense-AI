@@ -31,7 +31,7 @@ function seed() {
     profile: { id: demoUser.id, email: demoUser.email, full_name: demoUser.name, created_at: createdAt },
     contact: { contact_name: "Sam", contact_email: "sam@example.test", contact_phone: "", notify_enabled: false },
     preferences: { language: "en", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      activityTypes: [], supportModes: [], accessibility: { largeText: false, reduceMotion: false } },
+      activityTypes: [] as string[], supportModes: [], accessibility: { largeText: false, reduceMotion: false } },
     consents: ["voice_processing", "personalized_recommendations"].map(purpose => ({ purpose, granted: false })),
     moods: [{ id: uid(), moodLabel: "calm", moodScore: 7, energyScore: 6, note: "A quiet morning walk.", createdAt }] as Mood[],
     journals: [{ id: uid(), title: "A small pause", body: "I took a few minutes to sit outside before starting work.", createdAt, updatedAt: createdAt }] as Journal[],
@@ -121,9 +121,21 @@ function handle(state: State, config: InternalAxiosRequestConfig) {
       const support = body.distress ? { title: "Support is available",
         body: ["This demo cannot contact anyone. These phone links place real calls."],
         contacts: [{ label: "Tele-MANAS", tel: "14416" }, { label: "Emergency", tel: "112" }] } : null;
-      const items = activities.filter(item => !body.minutes || Number(item.durationSeconds) <= body.minutes * 60)
+      const needs: Record<string, string> = {
+        anxious: "anxiety", stressed: "stress", overwhelmed: "stress", tired: "sleep",
+        happy: "mindfulness", hopeful: "focus", neutral: "focus", calm: "relax",
+      };
+      const need = needs[body.feeling] || "relax";
+      const rank = (item: Content) =>
+        Number(item.needTags.includes(need)) * 3 +
+        Number(state.preferences.activityTypes.includes(item.type)) * 2 +
+        Number(body.energy === "low" && item.type !== "breathing");
+      const items = activities
+        .filter(item => (!support || item.type === "breathing") && (!body.minutes || Number(item.durationSeconds) <= body.minutes * 60))
+        .sort((a, b) => rank(b) - rank(a))
         .slice(0, 3).map((item, index) => ({ ...item, position: index + 1, contentItemId: item.id,
-          reasonCodes: [], reason: item.description || item.title }));
+          reasonCodes: [], reason: state.preferences.activityTypes.includes(item.type)
+            ? "One of your preferred activity types." : item.description || item.title }));
       const run = { runId, id: runId, items, support, rulesVersion: "demo", personalized: false,
         emptyReason: null, selectedPosition: null, createdAt: now() };
       state.runs.unshift(run);
@@ -135,8 +147,11 @@ function handle(state: State, config: InternalAxiosRequestConfig) {
       state.chats.unshift(chat);
       return ok(chat);
     }
-    case "/api/messages/emotion-history":
-      return { messages: state.summaries.map(row => ({ ...row, emotion_confidence: .8 })) };
+    case "/api/messages/emotion-history": {
+      const emotion = new URLSearchParams(params).get("emotion");
+      return { messages: state.summaries.filter(row => !emotion || row.emotion === emotion)
+        .map(row => ({ ...row, emotion_confidence: .8 })) };
+    }
     case "/api/insights/daily": return ok({ insights: state.summaries });
     case "/api/insights/weekly": return ok({ insights: [weekly(state)] });
     case "/api/journal/list": return ok({ journals: state.summaries });

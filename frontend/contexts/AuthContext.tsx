@@ -145,18 +145,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Update profile
   const updateProfile = async (updates: Partial<UserProfile>) => {
-    if (!user || !profile) return;
+    if (!user || !profile) throw new Error('Profile unavailable');
 
-    try {
-      const { data } = await api.patch('/api/profile', updates);
-      setProfile(data);
-      toast({
-        title: 'Profile updated',
-        description: 'Your profile has been successfully updated.',
-      });
-    } catch (error) {
-      console.error('Update profile error:', error);
-    }
+    const { data } = await api.patch('/api/profile', updates);
+    setProfile(data);
+    toast({ title: 'Profile updated', description: 'Your name has been saved.' });
   };
 
   // Deleting the account cascades (via database foreign keys on every

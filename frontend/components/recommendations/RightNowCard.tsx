@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Heart } from "lucide-react";
+import { MoodChoices } from "@/components/MoodChoices";
+import { Check, Heart, BatteryLow, BatteryMedium, BatteryFull, Clock3 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { ToggleChip } from "@/components/ui/toggle-chip";
@@ -22,8 +23,8 @@ function CheckInChip({ children, pressed, className, ...props }: React.Component
       {...props}
       pressed={pressed}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 border-transparent text-label-md",
-        pressed ? "bg-surface-variant text-on-surface-variant" : "bg-surface-container text-on-surface",
+        "inline-flex items-center justify-center gap-1.5 border-transparent px-3 text-sm",
+        pressed ? "bg-primary text-on-primary hover:bg-primary/90" : "bg-surface-container text-on-surface",
         className,
       )}
     >
@@ -78,19 +79,9 @@ export function RightNowCard() {
     >
       <fieldset>
         <legend id="feeling-legend" className="display-face text-2xl font-semibold">How are you feeling right now?</legend>
-        <div role="group" aria-labelledby="feeling-legend" className="mt-gutter-lg flex flex-wrap gap-2">
-          {FEELINGS.map(feeling => (
-            <CheckInChip
-              key={feeling.value}
-              data-chip="feeling"
-              pressed={state.feeling === feeling.value}
-              onClick={() => setState(s => ({ ...s, feeling: toggle(s.feeling, feeling.value) }))}
-            >
-              {feeling.label}
-            </CheckInChip>
-          ))}
-        </div>
-        <div className="mt-gutter-lg border-t pt-gutter-sm">
+        <MoodChoices options={FEELINGS} selected={state.feeling} legend="feeling-legend"
+          onChange={value => setState(s => ({ ...s, feeling: toggle(s.feeling, value) }))} />
+        <div className="mt-4 border-b pb-4">
           <CheckInChip
             data-chip="distress"
             pressed={state.distress}
@@ -102,9 +93,9 @@ export function RightNowCard() {
           </CheckInChip>
         </div>
       </fieldset>
-      <div className="mt-gutter-lg grid gap-gutter-md">
+      <div className="mt-gutter-lg grid gap-5 xl:grid-cols-2">
         <fieldset>
-          <legend id="energy-legend" className="mb-2 text-label-md sm:float-left sm:mb-0 sm:min-w-20 sm:py-3">Energy</legend>
+          <legend id="energy-legend" className="mb-2 text-base font-semibold">Energy</legend>
           <div role="group" aria-labelledby="energy-legend" className="flex flex-wrap gap-2">
             {ENERGY_OPTIONS.map(option => (
               <CheckInChip
@@ -113,13 +104,14 @@ export function RightNowCard() {
                 pressed={state.energy === option.value}
                 onClick={() => setState(s => ({ ...s, energy: toggle(s.energy, option.value) }))}
               >
-                {option.label}
+                {option.value === "low" ? <BatteryLow size={17} /> : option.value === "medium" ? <BatteryMedium size={17} /> : <BatteryFull size={17} />}
+              {option.label}
               </CheckInChip>
             ))}
           </div>
         </fieldset>
         <fieldset>
-          <legend id="time-legend" className="mb-2 text-label-md sm:float-left sm:mb-0 sm:min-w-20 sm:py-3">Time</legend>
+          <legend id="time-legend" className="mb-2 text-base font-semibold">Time</legend>
           <div role="group" aria-labelledby="time-legend" className="flex flex-wrap gap-2">
             {TIME_OPTIONS.map(option => (
               <CheckInChip
@@ -128,7 +120,7 @@ export function RightNowCard() {
                 pressed={state.minutes === option.value}
                 onClick={() => setState(s => ({ ...s, minutes: toggle(s.minutes, option.value) }))}
               >
-                {option.label}
+                <Clock3 size={15} aria-hidden="true" />{option.label}
               </CheckInChip>
             ))}
           </div>

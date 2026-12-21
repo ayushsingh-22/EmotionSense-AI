@@ -3,7 +3,6 @@
 import { api } from '@/lib/api';
 
 import { useState, useEffect, useCallback } from 'react';
-import { motion } from 'framer-motion';
 import { BarChart3, TrendingUp, Filter } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { EMOTION_CONFIG } from '@/types';
@@ -67,7 +66,6 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
     if (!userId) return;
 
     try {
-      setIsLoading(true);
 
       const now = new Date();
       const params = new URLSearchParams();
@@ -195,12 +193,7 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-      className="space-y-6"
-    >
+    <div className="space-y-6">
       {/* Filter Controls */}
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between bg-primary-container/50 p-4 rounded-2xl border-2 border-border">
         <div className="flex items-center gap-2">
@@ -208,8 +201,8 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
           <span className="font-semibold text-primary">Filter Analytics</span>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Select value={filterType} onValueChange={(value) => setFilterType(value as FilterType)}>
-            <SelectTrigger className="w-[180px] border-2 rounded-xl">
+          <Select value={filterType} onValueChange={value => { setIsLoading(true); setFilterType(value as FilterType); }}>
+            <SelectTrigger aria-label="Filter analysis period" className="w-[180px] border-2 rounded-xl">
               <SelectValue placeholder="Select period" />
             </SelectTrigger>
             <SelectContent>
@@ -221,8 +214,8 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
           </Select>
 
           {filterType === 'emotion' && (
-            <Select value={selectedEmotion} onValueChange={setSelectedEmotion}>
-              <SelectTrigger className="w-[150px] border-2 rounded-xl">
+            <Select value={selectedEmotion} onValueChange={value => { setIsLoading(true); setSelectedEmotion(value); }}>
+              <SelectTrigger aria-label="Filter by emotion" className="w-[150px] border-2 rounded-xl">
                 <SelectValue placeholder="All emotions" />
               </SelectTrigger>
               <SelectContent>
@@ -242,13 +235,9 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
 
       {isLoading ? (
         <div className="text-center py-12">
-          <motion.div
-            className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary mb-4"
-            animate={{ rotate: 360 }}
-            transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-          >
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary mb-4">
             <BarChart3 className="h-8 w-8 text-on-primary" />
-          </motion.div>
+          </div>
           <p className="text-muted-foreground">Loading analytics...</p>
         </div>
       ) : !data || data.totalSessions === 0 ? (
@@ -264,58 +253,33 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
       ) : (
         <div className="space-y-8">
           {/* Overview Stats */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-            className="grid grid-cols-1 md:grid-cols-3 gap-4"
-          >
-            <div className="text-center p-6 rounded-2xl bg-surface-container-low">
-              <motion.div
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ type: 'spring', stiffness: 200, delay: 0.2 }}
-                className="text-4xl font-bold text-primary mb-2"
-              >
+          <div className="grid grid-cols-1 min-[390px]:grid-cols-3 gap-2 sm:gap-4">
+            <div className="grid min-w-0 content-center rounded-2xl bg-surface-container-low px-1 py-4 text-center [overflow-wrap:anywhere] sm:p-6">
+              <div className="mb-2 text-2xl font-bold text-primary sm:text-4xl">
                 {data.totalSessions}
-              </motion.div>
-              <div className="text-sm text-primary font-medium">Total Analyses</div>
+              </div>
+              <div className="text-sm text-primary font-medium">Analyses</div>
             </div>
 
-            <div className="text-center p-6 rounded-2xl bg-surface-container-low">
-              <motion.div
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ type: 'spring', stiffness: 200, delay: 0.3 }}
-                className="text-4xl font-bold text-primary mb-2"
-              >
+            <div className="grid min-w-0 content-center rounded-2xl bg-surface-container-low px-1 py-4 text-center [overflow-wrap:anywhere] sm:p-6">
+              <div className="mb-2 text-2xl font-bold text-primary sm:text-4xl">
                 {Math.round(data.averageConfidence * 100)}%
-              </motion.div>
-              <div className="text-sm text-primary font-medium">Avg Confidence</div>
+              </div>
+              <div className="text-sm text-primary font-medium">Avg. confidence</div>
             </div>
 
-            <div className="text-center p-6 rounded-2xl bg-surface-container-low">
-              <motion.div
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ type: 'spring', stiffness: 200, delay: 0.4 }}
-                className="text-4xl mb-2"
-              >
+            <div className="grid min-w-0 content-center rounded-2xl bg-surface-container-low px-1 py-4 text-center [overflow-wrap:anywhere] sm:p-6">
+              <div className="mb-2 text-2xl sm:text-4xl">
                 {getEmotionEmoji(data.mostFrequentEmotion)}
-              </motion.div>
-              <div className="text-sm text-green-700 dark:text-green-300 font-medium capitalize">
+              </div>
+              <div className="text-sm text-secondary font-medium capitalize">
                 {data.mostFrequentEmotion}
               </div>
             </div>
-          </motion.div>
+          </div>
 
           {/* Timeline Chart - Emotion Analysis Over Time */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.3 }}
-            className="bg-gradient-to-br from-background/50 to-background/30 backdrop-blur-sm rounded-2xl p-6 border-2 border-border shadow-lg"
-          >
+          <div className="rounded-2xl border bg-card p-3 sm:p-6">
             <h4 className="text-lg font-semibold mb-6 flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-primary" />
               <span className="text-primary">
@@ -364,7 +328,7 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
                     return [value, 'Messages'];
                   }}
                 />
-                <Line
+                <Line isAnimationActive={false}
                   yAxisId="left"
                   type="monotone"
                   dataKey="count"
@@ -373,7 +337,7 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
                   dot={{ r: 4, fill: 'rgb(var(--primary))', strokeWidth: 2, stroke: '#fff' }}
                   activeDot={{ r: 6, strokeWidth: 3 }}
                 />
-                <Line
+                <Line isAnimationActive={false}
                   yAxisId="right"
                   type="monotone"
                   dataKey="avgConfidence"
@@ -384,23 +348,15 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
                 />
               </LineChart>
             </ResponsiveContainer>
-          </motion.div>
+          </div>
 
           {/* Emotion Breakdown List */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.5 }}
-            className="bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 rounded-2xl p-6 border-2 border-border shadow-lg"
-          >
+          <div className="rounded-2xl bg-surface-container-low p-3 sm:p-6">
             <h4 className="text-lg font-semibold mb-4 text-on-surface">Emotion Breakdown</h4>
             <div className="space-y-3">
-              {data.emotionBreakdown.map((emotion, index) => (
-                <motion.div
+              {data.emotionBreakdown.map(emotion => (
+                <div
                   key={emotion.emotion}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.6 + index * 0.1 }}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card p-4"
                 >
                   <div className="flex items-center space-x-3">
@@ -423,12 +379,12 @@ export function EmotionAnalytics({ userId }: EmotionAnalyticsProps) {
                       {Math.round(emotion.percentage)}%
                     </Badge>
                   </div>
-                </motion.div>
+                </div>
               ))}
             </div>
-          </motion.div>
+          </div>
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }

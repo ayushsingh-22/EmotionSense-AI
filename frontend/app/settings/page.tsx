@@ -11,6 +11,7 @@ import { useTheme } from 'next-themes';
 import { Palette, Brain, Info, Settings as SettingsIcon } from 'lucide-react';
 import { GradientHeader } from '@/components/ui/GradientHeader';
 import { GlassPanel } from '@/components/ui/GlassPanel';
+import { ProfileIdentity } from '@/components/profile/ProfileIdentity';
 import { WellbeingSettings } from '@/components/WellbeingSettings';
 import { DataExportSettings } from '@/components/DataExportSettings';
 import { ClearSuggestionHistory } from '@/components/recommendations/ClearSuggestionHistory';
@@ -28,9 +29,10 @@ export default function SettingsPage() {
       {/* Header */}
       <GradientHeader 
         title="Settings"
-        subtitle="Customize your MindHaven experience and preferences"
+        subtitle="Manage your profile, preferences and privacy."
         icon={<SettingsIcon className="h-10 w-10 text-primary" />}
       />
+      <ProfileIdentity settings />
       <WellbeingSettings />
       <ClearSuggestionHistory />
       <DataExportSettings />

@@ -326,7 +326,14 @@ test.describe("Home hub redesign", () => {
 
     const rain = page.locator('[data-player="' + catalogueFixture[0].id + '"]');
     await rain.getByRole("button", { name: "Start", exact: true }).click();
-    await expect(rain.locator("audio")).toBeVisible();
+    await expect(rain.getByRole("button", { name: "Pause" })).toBeVisible();
+    await rain.getByRole("button", { name: "Pause" }).click();
+    await expect(rain.locator("audio")).toHaveJSProperty("paused", true);
+    await rain.getByRole("button", { name: "Forward 10s" }).click();
+    expect(await rain.locator("audio").evaluate(node => (node as HTMLAudioElement).currentTime)).toBeGreaterThanOrEqual(10);
+    await rain.getByRole("button", { name: "Mute", exact: true }).click();
+    await expect(rain.locator("audio")).toHaveJSProperty("muted", true);
+    await rain.getByRole("button", { name: "Play", exact: true }).click();
     expect(writes.slice(1, 3).map(entry => entry.path)).toEqual([
       "/api/content/" + catalogueFixture[0].id + "/playback",
       "/api/me/activity-sessions",
@@ -436,8 +443,8 @@ test("saved accessibility preferences apply across routes and update when saved"
 
   await page.goto("/settings");
   await expect(page.getByRole("combobox", { name: "Theme Preference" })).toBeEnabled();
-  await page.getByRole("checkbox", { name: "Larger text" }).uncheck();
-  await page.getByRole("checkbox", { name: "Reduce motion" }).uncheck();
+  await page.getByRole("switch", { name: "Larger text" }).click();
+  await page.getByRole("switch", { name: "Reduce motion" }).click();
   await page.getByRole("button", { name: "Save preferences" }).click();
   await expect(page.getByText("Preferences saved.", { exact: true })).toBeVisible();
   await expect(root).toHaveCSS("font-size", "16px");

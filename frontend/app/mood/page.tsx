@@ -1,14 +1,140 @@
 'use client';
-import { useCallback,useEffect,useState } from 'react';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BatteryCharging, Heart, NotebookPen } from 'lucide-react';
 import { AuthGuard } from '@/components/auth/AuthGuard';
 import { Button } from '@/components/ui/button';
-import { bytes,dateRange,moodLabels,userMessage,wellbeing,type Mood } from '@/lib/wellbeing';
-const field='w-full rounded-md border bg-background p-2';
-export default function MoodPage(){
- const [label,setLabel]=useState('');const [mood,setMood]=useState('');const [energy,setEnergy]=useState('');const [note,setNote]=useState('');const [range,setRange]=useState(dateRange);const [items,setItems]=useState<Mood[]>([]);const [next,setNext]=useState<string|null>(null);const [status,setStatus]=useState('');const [busy,setBusy]=useState(false);const [timezone,setTimezone]=useState('UTC');
- const load=useCallback(async(cursor?:string)=>{try{const page=await wellbeing.moods({...range,...(cursor?{cursor}:{})},()=>setStatus('Service waking up, retrying…'));setItems(old=>cursor?[...old,...page.data]:page.data);setNext(page.nextCursor);setStatus('')}catch(e){setStatus(userMessage(e))}},[range]);
- useEffect(()=>{void load();wellbeing.preferences().then(x=>setTimezone(x.data.timezone)).catch(()=>{})},[load]);
- const scoresValid=[mood,energy].every(v=>v===''||(Number.isInteger(Number(v))&&Number(v)>=1&&Number(v)<=10));
- const save=async()=>{if(!label||bytes(note)>2000||!scoresValid)return;setBusy(true);try{await wellbeing.addMood({moodLabel:label,moodScore:mood?Number(mood):null,energyScore:energy?Number(energy):null,note:note||null});setLabel('');setMood('');setEnergy('');setNote('');await load();setStatus('Check-in saved.')}catch(e){setStatus(userMessage(e))}finally{setBusy(false)}};
- return <AuthGuard requireAuth><div className="mx-auto max-w-3xl space-y-8"><header><p className="text-sm text-muted-foreground">A moment for yourself</p><h1 className="text-3xl font-semibold">Mood check-in</h1><p className="mt-2 text-muted-foreground">Notice how you feel. Everything here is optional except your mood.</p></header><section className="space-y-6 rounded-xl border bg-card p-5 shadow-soft sm:p-7"><fieldset><legend className="mb-3 font-medium">How are you feeling?</legend><div className="flex flex-wrap gap-2">{moodLabels.map(x=><button type="button" key={x} onClick={()=>setLabel(x)} aria-pressed={label===x} className={`min-h-11 rounded-full border px-4 py-2 capitalize ${label===x?'bg-primary text-primary-foreground':'bg-surface-container-low hover:border-primary'}`}>{x}</button>)}</div></fieldset><div className="grid gap-4 sm:grid-cols-2">{[['Mood score',mood,setMood],['Energy score',energy,setEnergy]].map(([title,value,set])=><label key={title as string} className="space-y-1 text-sm">{title as string} (optional, 1–10)<input className={field} type="number" min="1" max="10" value={value as string} onChange={e=>(set as (v:string)=>void)(e.target.value)}/></label>)}</div><label className="block space-y-1 text-sm">A note, just for you (optional)<textarea className={field} rows={3} value={note} onChange={e=>setNote(e.target.value)}/><span className={bytes(note)>2000?'text-destructive':'text-muted-foreground'}>{bytes(note)} / 2000 bytes</span></label><Button disabled={!label||bytes(note)>2000||!scoresValid||busy} onClick={save}>Save check-in</Button><p role="status" className="text-sm">{status}</p></section><section className="space-y-4"><div><h2 className="text-xl font-semibold">Your history</h2><p className="text-sm text-muted-foreground">Dates use your saved timezone: {timezone}.</p></div><div className="flex flex-wrap gap-3"><label>From <input className={field} type="date" value={range.from} onChange={e=>setRange({...range,from:e.target.value})}/></label><label>To <input className={field} type="date" value={range.to} onChange={e=>setRange({...range,to:e.target.value})}/></label></div>{items.length===0?<p className="text-muted-foreground">No check-ins in this date range yet.</p>:<ul className="divide-y rounded-xl border bg-card">{items.map(x=><li key={x.id} className="space-y-1 p-4"><span className="font-medium capitalize">{x.moodLabel}</span><span className="ml-3 text-sm text-muted-foreground">{new Date(x.createdAt).toLocaleString(undefined,{timeZone:timezone})}</span><p className="text-sm">{x.moodScore!=null&&`Mood ${x.moodScore}/10 `}{x.energyScore!=null&&`Energy ${x.energyScore}/10`}</p>{x.note&&<p className="whitespace-pre-wrap break-words">{x.note}</p>}</li>)}</ul>}{next&&<Button variant="outline" onClick={()=>load(next)}>Load more</Button>}</section></div></AuthGuard>
+import { MoodChoices, MoodFace } from '@/components/MoodChoices';
+import { HistoryRange } from '@/components/HistoryRange';
+import { bytes, dateRange, moodLabels, userMessage, wellbeing, type Mood } from '@/lib/wellbeing';
+
+const choices = moodLabels.map(value => ({ value, label: value }));
+
+function Score({ title, score, onChange }: {
+  title: string;
+  score: number | null;
+  onChange: (value: number | null) => void;
+}) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-3 flex items-center gap-2 font-semibold">
+        {title === 'Mood' ? <Heart size={18} aria-hidden="true" /> : <BatteryCharging size={18} aria-hidden="true" />}
+        {title} score <span className="text-sm font-normal text-muted-foreground">{score ? score + ' / 10' : 'Optional'}</span>
+      </legend>
+      <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
+        {Array.from({ length: 10 }, (_, i) => i + 1).map(n => (
+          <button key={n} type="button" aria-pressed={score === n} onClick={() => onChange(score === n ? null : n)}
+            className={'min-h-11 rounded-xl border text-sm font-semibold transition-colors hover:border-primary aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary ' +
+              (n <= (score || 0) ? 'bg-primary-container text-on-primary-container' : 'bg-surface')}>
+            {n}
+          </button>
+        ))}
+      </div>
+      <div className="mt-1 flex justify-between text-xs text-muted-foreground"><span>1 · Low</span><span>10 · High</span></div>
+    </fieldset>
+  );
+}
+
+export default function MoodPage() {
+  const [label, setLabel] = useState('');
+  const [mood, setMood] = useState<number | null>(null);
+  const [energy, setEnergy] = useState<number | null>(null);
+  const [note, setNote] = useState('');
+  const [range, setRange] = useState(dateRange);
+  const [items, setItems] = useState<Mood[]>([]);
+  const [next, setNext] = useState<string | null>(null);
+  const [status, setStatus] = useState('');
+  const [historyStatus, setHistoryStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [timezone, setTimezone] = useState('UTC');
+  const latest = useRef(0);
+
+  const load = useCallback(async (cursor?: string) => {
+    const version = ++latest.current;
+    return wellbeing.moods({ ...range, ...(cursor ? { cursor } : {}) }).then(page => {
+      if (latest.current !== version) return;
+      setItems(old => cursor ? [...old, ...page.data] : page.data);
+      setNext(page.nextCursor);
+      setHistoryStatus('');
+    }, error => {
+      if (latest.current === version) setHistoryStatus(userMessage(error));
+    });
+  }, [range]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void wellbeing.preferences().then(x => setTimezone(x.data.timezone)).catch(() => {}); }, []);
+
+  const size = bytes(note);
+  async function save() {
+    if (!label || size > 2000 || busy) return;
+    setBusy(true);
+    setStatus('');
+    try {
+      await wellbeing.addMood({ moodLabel: label, moodScore: mood, energyScore: energy, note: note || null });
+      setLabel(''); setMood(null); setEnergy(null); setNote('');
+      setStatus('Check-in saved.');
+      void load();
+    } catch (error) {
+      setStatus(userMessage(error));
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <AuthGuard requireAuth>
+      <div className="mx-auto max-w-4xl space-y-7">
+        <header>
+          <h1 className="text-headline-lg-mobile sm:text-headline-lg">Mood check-in</h1>
+          <p className="mt-2 text-muted-foreground">Choose the feeling that fits best. Everything else is optional.</p>
+        </header>
+        <section className="rounded-xl border bg-card p-4 shadow-soft sm:p-7">
+          <fieldset disabled={busy} className="min-w-0 space-y-6">
+            <legend id="mood-question" className="display-face text-2xl font-semibold">How are you feeling?</legend>
+            <MoodChoices options={choices} legend="mood-question" selected={label} onChange={value => {
+              setLabel(value === label ? '' : value); setStatus('');
+            }} />
+            <div className="space-y-5 border-t pt-5">
+              <Score title="Mood" score={mood} onChange={setMood} />
+              <Score title="Energy" score={energy} onChange={setEnergy} />
+            </div>
+            <div>
+              <label htmlFor="mood-note" className="flex items-center gap-2 font-semibold"><NotebookPen size={18} aria-hidden="true" /> A note, just for you</label>
+              <textarea id="mood-note" className="mt-3 block w-full rounded-2xl border bg-surface p-4" rows={3}
+                placeholder="What’s been on your mind?" aria-invalid={size > 2000} aria-describedby="note-size"
+                value={note} onChange={e => setNote(e.target.value)} />
+              <p id="note-size" className={'mt-1 text-right text-xs ' + (size > 2000 ? 'text-error' : 'text-muted-foreground')}>{size} / 2000 bytes</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button disabled={!label || size > 2000 || busy} onClick={save}>{busy ? 'Saving…' : 'Save check-in'}</Button>
+              <p role="status" className="text-sm">{status}</p>
+            </div>
+          </fieldset>
+        </section>
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 className="display-face text-2xl font-semibold">Your history</h2>
+              <p className="text-sm text-muted-foreground">Dates use your saved timezone, {timezone}.</p>
+            </div>
+            <HistoryRange range={range} onChange={value => { setHistoryStatus('Loading check-ins…'); setRange(value); }} />
+          </div>
+          {historyStatus ? <p role="status">{historyStatus}</p> : !items.length ? <p className="text-muted-foreground">No check-ins in this date range yet.</p> : (
+            <ul className="divide-y rounded-xl border bg-card">
+              {items.map(item => (
+                <li key={item.id} className="flex items-start gap-4 p-5">
+                  <MoodFace value={item.moodLabel} />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap justify-between gap-1">
+                      <strong className="capitalize">{item.moodLabel}</strong>
+                      <time className="text-sm text-muted-foreground">{new Date(item.createdAt).toLocaleString(undefined, { timeZone: timezone })}</time>
+                    </div>
+                    <p className="text-sm text-muted-foreground">{[item.moodScore && 'Mood ' + item.moodScore + '/10', item.energyScore && 'Energy ' + item.energyScore + '/10'].filter(Boolean).join(' · ')}</p>
+                    {item.note && <p className="whitespace-pre-wrap break-words">{item.note}</p>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {next && !historyStatus && <Button variant="outline" onClick={() => { setHistoryStatus("Loading more…"); void load(next); }}>Load more</Button>}
+        </section>
+      </div>
+    </AuthGuard>
+  );
 }
