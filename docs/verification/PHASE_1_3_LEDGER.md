@@ -54,10 +54,19 @@ Status FIXED-PASS. Independent reviewer PASS and 22/22 rerun. Targeted tests 20/
 
 ## S5 Emergency contacts and alerts
 
+Commit `c659eea`.
+
 Status FIXED-PASS. Reviewer FAIL then PASS with 12/12 independent unit cases. Backend unit 297 → 298/298. Development contact integration 1/1 before and after. Scoped users/sessions/challenges 0/0/0.
 
 - Reviewer reproduced a replacement race in `backend/src/utils/emergencyEmail.js:46`. The new test in `backend/tests/emergencyEmail.unit.test.js` took the focused suite from 11/12 to 12/12. Each attempt now checks the current address, notification flag and consent under both writer locks in one short transaction, releasing before delivery. Provider acceptance controls alertSent. Template and support wording unchanged.
 - `storage-service/index.js:478–522` atomically saves explicit choices and appends withdrawals. The application leaves alerts off for new or changed recipients (`EmergencyContactForm.tsx:35`) and rejects missing choices. The database column has a historical true default, which application writes never rely on. No schema change.
+
+## S6 Wellbeing
+
+Status FIXED-PASS. Reviewer FAIL on Santiago midnight DST then PASS on 12/12 focused tests. Backend unit 298 → 300/300. Development wellbeing integration 10/10 twice. Scoped users/sessions/challenges 0/0/0.
+
+- `backend/src/wellbeing/entries.js:19` now resets the exclusive end to local midnight after adding a day. Two new tests in `wellbeingEntries.unit.test.js` failed before and passed after, covering a 23-hour day for mood and journals.
+- Verified preferences, user-scoped 404s and cursor isolation, generated journal separation, DB-time completion and edit tests. `consents.js:2–20` serializes append-only choices. `server.js:177` gates voice and transcription before upload and returns 403 CONSENT_REQUIRED without consent.
 
 ## UI findings (deferred)
 
