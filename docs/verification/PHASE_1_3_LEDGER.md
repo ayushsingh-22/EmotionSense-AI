@@ -87,10 +87,19 @@ Status PASS. Independent reviewer PASS. Backend unit 300/300, activity unit 1/1,
 
 ## S9 Data export and deletion completeness
 
+Commit `adf5113`.
+
 Status FIXED-PASS. Independent reviewer PASS including 17/17 focused tests. Backend unit 300 → 301/301. Guarded integration 7/7 → 8/8 twice. Scoped users/sessions/challenges and content fixtures zero.
 
 - `backend/src/wellbeing/dataExport.js` now filters chat, mood and activity links against owned rows from the same snapshot and includes request purpose and timestamps from auth challenges. IDs used for pagination are omitted from challenge output. Cross-owner and challenge tests in `dataExport.unit.test.js` each failed before correction. Verified activity log, linked recommendations, sign-in metadata, leak scans, 3/day limit and 20 MiB cap.
 - `dataExport.integration.test.js` verified a wrong password fails and the other synthetic account remains. Seeded and counted each table before and after password-confirmed deletion. Each returned 0 afterward — users, chat_sessions, messages, emergency_contacts, safety_alerts, emotion_analysis, emotion_flow_segments, daily_emotion_summary, weekly_emotion_summary, master_user_activity, alert_logs, user_preferences, user_consents, mood_checkins, journal_entries, activity_sessions, activity_feedback, recommendation_runs, recommendation_items, auth_sessions and auth_challenges.
+
+## S10 Talk chat backend
+
+Status FIXED-PASS. Reviewer FAIL then PASS. Backend unit 301/301, privacy logger, SSE and fake Groq 9/9, development API 70/70 → 71/71 twice. Scoped users/sessions/challenges 0/0/0. No real speech or LLM calls.
+
+- Three new ownership and deletion assertions failed, then one stale-history case remained. `chatRoutes.js` now enforces owned sessions on reads, title edits and deletes. `storage-service/index.js`, `masterActivityService.js` and `unifiedChatService.js` coordinate message and history writes and deletes and suppress orphaned sessions. `api.integration.test.js` confirms deletion, denied resume and 404s. No unused analyzer mounted.
+- Review identified concurrent upload collisions and false transcription success. All three voice routes now use exclusive, random, per-upload paths and finally cleanup. `node --experimental-test-module-mocks --test tests/voiceIsolation.integration.mjs` in backend went 0/2 → 2/2 with fake provider and consent. No temporary files from the fixtures remain.
 
 ## UI findings (deferred)
 

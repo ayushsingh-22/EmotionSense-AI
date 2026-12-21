@@ -49,7 +49,7 @@ class MasterActivityService {
     emotion_data = {},
     metadata = {},
     session_id = null
-  }) {
+  }, db = prisma) {
     try {
       // Validate required fields
       if (!user_id) {
@@ -82,7 +82,7 @@ class MasterActivityService {
       const istDate = new Date(now.getTime() + istOffset);
       const local_date = istDate.toISOString().split('T')[0];
 
-      const created = await prisma.masterUserActivity.create({
+      const created = await db.masterUserActivity.create({
         data: {
           userId: user_id,
           sessionId: session_id,
@@ -460,7 +460,7 @@ export async function saveActivity({
   emotionScores,
   voiceTranscript,
   meta
-}) {
+}, db = prisma) {
   try {
     // Map the parameters to the expected format
     const activityType = role === 'user' ? 'chat_message' : 'ai_response';
@@ -485,7 +485,7 @@ export async function saveActivity({
         ...meta
       },
       session_id: sessionId
-    });
+    }, db);
 
     return result;
   } catch (error) {

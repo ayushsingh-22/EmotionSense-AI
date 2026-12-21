@@ -163,13 +163,9 @@ export const saveChatMessage = async (userId, sessionId, role, message, emotionD
 
     safeLog.log('📋 Attempting to insert message with fields:', Object.keys(messageData));
 
-    const created = await prisma.message.create({ data: messageData });
-
-    const normalized = normalizeMessageRow(created);
-    safeLog.log(`✅ Saved chat message: ${normalized.id}`);
-
-    // CRITICAL: Also save to master_user_activity for unified data architecture
-    try {
+    // The message FK keeps the session alive until the history copy commits.
+    return await prisma.$transaction(async tx => {
+      const created = await tx.message.create({ data: messageData });
       await saveActivity({
         userId,
         sessionId,
@@ -185,15 +181,9 @@ export const saveChatMessage = async (userId, sessionId, role, message, emotionD
           audio_url: created.audioUrl,
           metadata: created.metadata
         }
-      });
-
-      safeLog.log(`✅ Also saved to master_user_activity`);
-    } catch (activityError) {
-      safeLog.error('⚠️ Failed to save to master_user_activity (non-critical):', activityError.message);
-      // Don't fail the entire operation if master activity save fails
-    }
-
-    return normalized;
+      }, tx);
+      return normalizeMessageRow(created);
+    });
   } catch (error) {
     safeLog.error('❌ Error saving chat message:', error.message);
     throw error;
@@ -308,18 +298,13 @@ export const updateChatSessionTitle = async (userId, sessionId, newTitle) => {
  */
 export const deleteChatSession = async (userId, sessionId) => {
   try {
-    // Delete messages first (due to foreign key constraint)
-    await prisma.message.deleteMany({
-      where: { userId, sessionId }
+    return await prisma.$transaction(async tx => {
+      // Messages cascade. Unified history has no FK, so remove it in this transaction.
+      const removed = await tx.chatSession.deleteMany({ where: { userId, id: sessionId } });
+      if (!removed.count) return false;
+      await tx.masterUserActivity.deleteMany({ where: { userId, sessionId } });
+      return true;
     });
-
-    // Delete session
-    await prisma.chatSession.deleteMany({
-      where: { userId, id: sessionId }
-    });
-
-    safeLog.log(`✅ Deleted chat session: ${sessionId}`);
-    return true;
   } catch (error) {
     safeLog.error('❌ Error deleting chat session:', error.message);
     throw error;

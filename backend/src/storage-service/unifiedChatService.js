@@ -20,7 +20,11 @@ export async function getUserChatSessionsUnified(userId) {
       orderBy: { createdAt: 'desc' }
     });
 
-    const activities = rows.map((row) => ({
+    // The activity log predates session foreign keys. Ignore orphaned and mismatched rows.
+    const owned = new Set((await prisma.chatSession.findMany({
+      where: { userId }, select: { id: true }
+    })).map(session => session.id));
+    const activities = rows.filter(row => owned.has(row.sessionId)).map((row) => ({
       id: row.id,
       user_id: row.userId,
       session_id: row.sessionId,
