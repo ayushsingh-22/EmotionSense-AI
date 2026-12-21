@@ -98,6 +98,7 @@ export const README = Object.freeze({
     alerts: 'Records of emergency alerts: only when they happened and their outcome. Message excerpts and the contact\'s address are not repeated here.',
     activityLog: 'MindHaven\'s running log of your activity (chat messages, analyses and similar events) with the emotion data recorded for each, oldest first. It overlaps with the chat and emotion analysis sections.',
     recommendations: 'Activity suggestions MindHaven produced for you: the catalog items suggested, their order and reason codes, whether you picked one and the activity it started. Time of day and time available are always shown; the feeling and energy you entered appear only for suggestions made while personalised suggestions were on. Clearing your suggestion history removes these records.',
+    authChallenges: 'Email verification and password reset requests, including their purpose and timestamps. Codes are excluded.',
     loginSessions: 'Your sign-in history: one entry per sign-in, with the device label (if any), when it started, was last used and expires, and whether it is still active or was signed out.'
   },
   notIncluded: 'For your security this file never contains your password or its stored hash, sign-in tokens or refresh tokens (only the sign-in history above), verification or reset codes, server keys, or any other person\'s account data. Copies that third-party AI, speech or email providers may have processed are held by those providers and are not part of this file.'
@@ -206,8 +207,11 @@ export async function buildUserExport(db, userId, { maxBytes = EXPORT_MAX_BYTES,
       where: own,
       select: { id: true, sessionId: true, activityType: true, role: true, source: true, content: true, emotionData: true, metadata: true, localDate: true, createdAt: true },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]
-    }, budget, ({ sessionId, emotionData, metadata, ...r }) => ({ ...r, chatSessionId: sessionId ?? null, emotionData: sanitizeJson(emotionData), metadata: sanitizeJson(metadata) }));
+    }, budget, ({ sessionId, emotionData, metadata, ...r }) => ({ ...r, chatSessionId: byId.has(sessionId) ? sessionId : null, emotionData: sanitizeJson(emotionData), metadata: sanitizeJson(metadata) }));
 
+    // Foreign keys guarantee existence, not common ownership. Use the same export snapshot.
+    const ownedMoods = new Set(moodCheckins.map(row => row.id));
+    const ownedActivities = new Set(activitySessions.map(row => row.id));
     const recommendations = await collect(tx.recommendationRun, {
       where: own,
       select: { id: true, moodCheckinId: true, rulesVersion: true, contextCode: true, createdAt: true,
@@ -216,10 +220,18 @@ export async function buildUserExport(db, userId, { maxBytes = EXPORT_MAX_BYTES,
     }, budget, ({ contextCode, items, ...r }) => {
       // Decoded context; feeling/energy appear only for runs made with personalisation consent.
       const c = decodeContext(contextCode);
-      return { ...r, personalized: c.personalized,
+      return { ...r, moodCheckinId: ownedMoods.has(r.moodCheckinId) ? r.moodCheckinId : null, personalized: c.personalized,
         context: { timeOfDay: c.timeOfDay, minutes: c.minutes, ...(c.personalized ? { feeling: c.feeling, energy: c.energy } : {}) },
-        items: items.map(({ reasonCode, ...i }) => ({ ...i, reasonCodes: reasonCode ? reasonCode.split('+') : [] })) };
+        items: items.map(({ reasonCode, activitySessionId, ...i }) => ({ ...i,
+          activitySessionId: ownedActivities.has(activitySessionId) ? activitySessionId : null,
+          reasonCodes: reasonCode ? reasonCode.split('+') : [] })) };
     });
+
+    const authChallenges = await collect(tx.authChallenge, {
+      where: own,
+      select: { id: true, purpose: true, createdAt: true, expiresAt: true, consumedAt: true, invalidatedAt: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]
+    }, budget, ({ id, ...metadata }) => metadata);
 
     // Sign-in history: one entry per login (refresh-token family). Only
     // non-secret metadata is read; token hashes and replay data never are.
@@ -245,7 +257,7 @@ export async function buildUserExport(db, userId, { maxBytes = EXPORT_MAX_BYTES,
       profile, preferences, consentHistory, moodCheckins, journals,
       generatedJournals: { dailySummaries, weeklySummaries, emotionFlowSegments },
       chat: { sessions }, emotionAnalyses, activitySessions, emergencyContact,
-      alerts: { alertLogs, safetyAlerts }, activityLog, recommendations, loginSessions
+      alerts: { alertLogs, safetyAlerts }, activityLog, recommendations, loginSessions, authChallenges
     };
   }, { isolationLevel: 'RepeatableRead', maxWait: 10000, timeout: 60000 });
 

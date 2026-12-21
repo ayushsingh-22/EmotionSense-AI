@@ -79,9 +79,18 @@ Status BLOCKED. Independent reviewer FAIL on test-only assets. No section commit
 
 ## S8 Activity sessions and feedback
 
+Commit `f038d72`.
+
 Status PASS. Independent reviewer PASS. Backend unit 300/300, activity unit 1/1, frontend loop and recommendation 18/18, development activity and clock skew 2/2. Scoped users/sessions/challenges 0/0/0. No defect or runtime edits.
 
 - `backend/src/wellbeing/activity.js:14–19` restricts starts to published content, transitions to owned started sessions and feedback to terminal sessions. Identical retries return 200 and changed feedback 409. Development cases exercised concurrent writes, ownership and cascade. `ActivityPlayer.tsx:97,151` starts once and loops the same element.
+
+## S9 Data export and deletion completeness
+
+Status FIXED-PASS. Independent reviewer PASS including 17/17 focused tests. Backend unit 300 → 301/301. Guarded integration 7/7 → 8/8 twice. Scoped users/sessions/challenges and content fixtures zero.
+
+- `backend/src/wellbeing/dataExport.js` now filters chat, mood and activity links against owned rows from the same snapshot and includes request purpose and timestamps from auth challenges. IDs used for pagination are omitted from challenge output. Cross-owner and challenge tests in `dataExport.unit.test.js` each failed before correction. Verified activity log, linked recommendations, sign-in metadata, leak scans, 3/day limit and 20 MiB cap.
+- `dataExport.integration.test.js` verified a wrong password fails and the other synthetic account remains. Seeded and counted each table before and after password-confirmed deletion. Each returned 0 afterward — users, chat_sessions, messages, emergency_contacts, safety_alerts, emotion_analysis, emotion_flow_segments, daily_emotion_summary, weekly_emotion_summary, master_user_activity, alert_logs, user_preferences, user_consents, mood_checkins, journal_entries, activity_sessions, activity_feedback, recommendation_runs, recommendation_items, auth_sessions and auth_challenges.
 
 ## UI findings (deferred)
 
