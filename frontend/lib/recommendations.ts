@@ -1,6 +1,6 @@
 // Phase 3-2: client for /api/me/recommendations (docs/PHASE_3_PLAN.md §7).
 // Only the GET is retried on 503 (safe read); create, select and clear are never replayed.
-import { inDemo } from './demoSession';
+import { inDemo } from '@/lib/demoSession';
 import { request } from './wellbeing';
 
 export type SuggestionItem = { position: number; contentItemId: string; title: string; type: string; durationSeconds: number | null; imageUrl: string | null; hasAudio: boolean; reasonCodes: string[]; reason: string };

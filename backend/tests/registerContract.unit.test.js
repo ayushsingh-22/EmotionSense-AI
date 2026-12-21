@@ -72,7 +72,7 @@ test('each validation failure returns its specific, account-independent code', a
   }
   assert.deepEqual([...seen].sort(), [...contract.errorCodes].sort(), 'every contract code is produced, and no others');
   // Exactly-at-limit values are accepted.
-  assert.equal((await request(app()).post('/api/auth/register').send(body({ name: 'n'.repeat(contract.nameMaxLength), password: 'x'.repeat(contract.passwordMinLength) }))).status, 202);
+  assert.equal((await request(app()).post('/api/auth/register').send(body({ name: 'n'.repeat(contract.nameMaxLength), password: 'aB7!'.repeat(3) }))).status, 202);
 });
 
 test('a rejected register logs event + route + status + code, and never the email or password', async () => {

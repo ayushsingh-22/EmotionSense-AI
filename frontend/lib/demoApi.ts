@@ -1,3 +1,4 @@
+import { supportFor, eligibleActivity } from '../../contracts/recommendationSafety.mjs';
 import type { AxiosAdapter, InternalAxiosRequestConfig } from "axios";
 import type { ChatMessageResult } from "@/types";
 import type { SuggestionRun } from "./recommendations";
@@ -118,9 +119,7 @@ function handle(state: State, config: InternalAxiosRequestConfig) {
       if (method === "delete") { state.runs = []; return ok(null); }
       if (method === "get") return ok(state.runs.slice(0, Number(params.limit || 10)));
       const runId = uid();
-      const support = body.distress ? { title: "Support is available",
-        body: ["This demo cannot contact anyone. These phone links place real calls."],
-        contacts: [{ label: "Tele-MANAS", tel: "14416" }, { label: "Emergency", tel: "112" }] } : null;
+      const support = supportFor(body);
       const needs: Record<string, string> = {
         anxious: "anxiety", stressed: "stress", overwhelmed: "stress", tired: "sleep",
         happy: "mindfulness", hopeful: "focus", neutral: "focus", calm: "relax",
@@ -131,7 +130,7 @@ function handle(state: State, config: InternalAxiosRequestConfig) {
         Number(state.preferences.activityTypes.includes(item.type)) * 2 +
         Number(body.energy === "low" && item.type !== "breathing");
       const items = activities
-        .filter(item => (!support || item.type === "breathing") && (!body.minutes || Number(item.durationSeconds) <= body.minutes * 60))
+        .filter(item => eligibleActivity(item, body.distress === true) && (!body.minutes || Number(item.durationSeconds) <= body.minutes * 60))
         .sort((a, b) => rank(b) - rank(a))
         .slice(0, 3).map((item, index) => ({ ...item, position: index + 1, contentItemId: item.id,
           reasonCodes: [], reason: state.preferences.activityTypes.includes(item.type)

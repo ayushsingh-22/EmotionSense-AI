@@ -30,12 +30,40 @@ function luminance(channels) {
     .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
 }
 
+const light = themed[":root"];
+const dark = { ...light, ...themed[".dark"] };
+const hex = channels => channels.map(n => n.toString(16).padStart(2, "0")).join("").toUpperCase();
+
+test("the lavender reference lists every current light and dark RGB token", () => {
+  const notes = readFileSync(new URL("../../docs/design/TOKENS.md", import.meta.url), "utf8");
+  const rows = [...notes.matchAll(/^\| --([\w-]+) \| #([A-F0-9]{6}) \| #([A-F0-9]{6}) \|$/gm)];
+  const expected = Object.keys(dark).filter(key => /^\d+ \d+ \d+$/.test(dark[key]));
+  assert.deepEqual(rows.map(row => row[1]).sort(), expected.sort());
+  for (const [, name, day, night] of rows) {
+    assert.equal(day, hex(rgb(light, name)), name + " in light mode");
+    assert.equal(night, hex(rgb(dark, name)), name + " in dark mode");
+  }
+});
+
+// Detect literal hex and RGB values as well as references to the semantic roles.
+function paintPattern(names) {
+  const literals = new Set();
+  for (const palette of [light, dark]) {
+    for (const name of names) {
+      const channels = rgb(palette, name);
+      literals.add("#" + hex(channels) + "\\b");
+      literals.add("rgba?\\(\\s*" + channels.join("[\\s,_]+") + "\\b");
+    }
+  }
+  return new RegExp(["--(?:" + names.join("|") + ")\\b", ...literals].join("|"), "i");
+}
+
 const surfaces = [
   "background", "surface", "surface-bright", "surface-dim", "surface-container-lowest",
   "surface-container-low", "surface-container", "surface-container-high", "surface-container-highest",
 ];
 const namedPairs = [
-  ["foreground", "background"], ["card-foreground", "card"], ["popover-foreground", "popover"],
+  ["on-background", "background"], ["foreground", "background"], ["card-foreground", "card"], ["popover-foreground", "popover"],
   ["muted-foreground", "muted"], ["destructive-foreground", "destructive"],
   ["primary-foreground", "primary"], ["secondary-foreground", "secondary"],
   ["on-primary", "primary"], ["on-primary-container", "primary-container"],
@@ -53,9 +81,10 @@ const textPairs = [
 const shapes = [
   ...surfaces.flatMap(surface => [["outline", surface], ["ring", surface]]),
   ["on-surface-variant", "surface-container-high"], ["on-primary", "primary"],
+  ["input", "background"], ["input", "card"], ["ring", "card"], ["primary", "background"],
 ];
 
-for (const [theme, palette] of [["light", themed[":root"]], ["dark", { ...themed[":root"], ...themed[".dark"] }]]) {
+for (const [theme, palette] of [["light", light], ["dark", dark]]) {
   test(theme + " foundation text and UI roles meet WCAG AA contrast", () => {
     const minimum = { body: Infinity, ui: Infinity };
     for (const [pairs, threshold, role] of [[textPairs, 4.5, "body"], [shapes, 3, "ui"]]) {
@@ -71,8 +100,8 @@ for (const [theme, palette] of [["light", themed[":root"]], ["dark", { ...themed
   });
 }
 
-const decoration = /#(?:f4c95d|ff8a70)\b|rgba?\(\s*(?:244[\s,_]+201[\s,_]+93|255[\s,_]+138[\s,_]+112)\b|--(?:accent|peach-glow)\b/i;
-const outline = /--outline(?:-variant)?\b|#(?:8a726c|a58b85|ddc0ba|57423d)\b/i;
+const decoration = paintPattern(["accent", "peach-glow"]);
+const outline = paintPattern(["outline", "outline-variant"]);
 const unsafeUtility = /(?:^|[\s:])(?:text|fill|stroke|caret|decoration|ring|outline|accent)-(?:accent|peach-glow|outline(?:-variant)?)(?=$|[\s/!:])/;
 const outlineOutsideBorder = /(?:^|[\s:])(?:bg|from|via|to|shadow|divide)-(?:outline|outline-variant)(?=$|[\s/!:])/;
 const paint = /^(?:color|fill|stroke|caret-color|text-decoration-color|stop-color|flood-color|-webkit-text-fill-color)$/;

@@ -1,3 +1,4 @@
+import { SUPPORT_BLOCK } from '../../contracts/recommendationSafety.mjs';
 import { expect, test } from "@playwright/test";
 
 test("demo keeps changes in the tab, blocks backend calls and clears on exit", async ({ page, context }) => {
@@ -18,6 +19,17 @@ test("demo keeps changes in the tab, blocks backend calls and clears on exit", a
   await expect(exit).toBeVisible();
   await expect(page.getByText("Soft Rain", { exact: true })).toBeVisible();
 
+  for (const trigger of [/finding it hard to cope/i, /^overwhelmed$/i]) {
+    await page.goto("/");
+    await page.getByRole("button", { name: trigger }).click();
+    await page.getByRole("button", { name: "Show suggestions" }).click();
+    const first = page.locator("main section[data-section]").first();
+    await expect(first).toHaveAttribute("data-section", "support");
+    await expect(first.getByRole("heading")).toHaveText(SUPPORT_BLOCK.title);
+    await expect(first.getByRole("heading")).toBeFocused();
+    await expect(first.getByRole("link")).toHaveCount(SUPPORT_BLOCK.contacts.length);
+    await expect(first.locator('a[href="/talk"]')).toHaveCount(0);
+  }
   const other = await context.newPage();
   await other.goto("/talk");
   await expect(other.getByRole("heading", { name: "Log in to talk with MindHaven" })).toBeVisible();
