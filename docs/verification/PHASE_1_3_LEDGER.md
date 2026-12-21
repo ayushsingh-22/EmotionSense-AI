@@ -46,9 +46,18 @@ Status FIXED-PASS. Reviewer PASS with independent 13/13 auth core tests. Scoped 
 
 ## S4 Email
 
+Commit `326817a`.
+
 Status FIXED-PASS. Independent reviewer PASS and 22/22 rerun. Targeted tests 20/22 → 22/22, with emergency mail 31/31. Backend unit 295 → 297/297. Scoped users/sessions/challenges 0/0/0. No provider contacted.
 
 - `backend/src/auth/emailService.js` lacked Resend header rejection and transient retries. Tests in `backend/tests/emailDelivery.unit.test.js` cover controls, retry delays, stable delivery key and withdrawal. Adapter now checks before each attempt, bounds fetch at 10 s and backs off 250/500 ms. Gmail multipart encoding, provider selection and failure codes verified. `internalRoutes.js:24` protects health with cron authentication and no-store. Auth messages contain only the code and expiry.
+
+## S5 Emergency contacts and alerts
+
+Status FIXED-PASS. Reviewer FAIL then PASS with 12/12 independent unit cases. Backend unit 297 → 298/298. Development contact integration 1/1 before and after. Scoped users/sessions/challenges 0/0/0.
+
+- Reviewer reproduced a replacement race in `backend/src/utils/emergencyEmail.js:46`. The new test in `backend/tests/emergencyEmail.unit.test.js` took the focused suite from 11/12 to 12/12. Each attempt now checks the current address, notification flag and consent under both writer locks in one short transaction, releasing before delivery. Provider acceptance controls alertSent. Template and support wording unchanged.
+- `storage-service/index.js:478–522` atomically saves explicit choices and appends withdrawals. The application leaves alerts off for new or changed recipients (`EmergencyContactForm.tsx:35`) and rejects missing choices. The database column has a historical true default, which application writes never rely on. No schema change.
 
 ## UI findings (deferred)
 

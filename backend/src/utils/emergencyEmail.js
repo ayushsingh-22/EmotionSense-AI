@@ -46,6 +46,8 @@ export function createGuardedEmergencySender({db,email,sleep}) {
     if (!user?.id) return false;
     const requested=contact?.contact_email || contact?.email;
     const allowed=async client=>{
+      await client.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`emergency-contact:${user.id}`}, 0))::text`;
+      await lockConsent(client,user.id,'emergency_alert_sharing');
       const stored=await client.emergencyContact.findUnique({where:{userId:user.id},select:{notifyEnabled:true,contactEmail:true}});
       const consent=await currentConsent(client,user.id,'emergency_alert_sharing');
       return !!(stored?.notifyEnabled && consent?.granted && requested && stored.contactEmail.toLowerCase()===requested.toLowerCase());
@@ -53,14 +55,19 @@ export function createGuardedEmergencySender({db,email,sleep}) {
     let eventId, withdrawn=false;
     try {
       eventId=await db.$transaction(async tx=>{
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`emergency-contact:${user.id}`}, 0))::text`;
-        await lockConsent(tx,user.id,'emergency_alert_sharing');
         if(!await allowed(tx))return null;
         const row=await tx.alertLog.create({data:{userId:user.id,alertType:'emergency_dispatch',additionalData:{status:'dispatching'}} ,select:{id:true}});
         return row.id;
       },{maxWait:10000,timeout:15000});
       if(!eventId)return false;
-      const send=createEmergencySender({email,sleep,beforeAttempt:async()=>{try{const ok=await allowed(db);if(!ok)withdrawn=true;return ok}catch{return false}}});
+      const send=createEmergencySender({email,sleep,beforeAttempt:async()=>{
+        try {
+          // Use the writer's lock order and release both locks before provider I/O.
+          const ok=await db.$transaction(allowed,{maxWait:10000,timeout:15000});
+          if(!ok) withdrawn=true;
+          return ok;
+        } catch { return false; }
+      }});
       const accepted=await send(user,contact);
       await db.alertLog.updateMany({where:{id:eventId,userId:user.id},data:{additionalData:{status:accepted?'accepted':withdrawn?'withdrawn_or_disabled':'failed',alertSent:accepted}}});
       return accepted;
