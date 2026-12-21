@@ -101,7 +101,15 @@ export function createBackendAuthRouter({ prisma, services }) {
     if(!user || !checked.valid) return invalid(res);
     if(!user.emailVerifiedAt) return res.status(403).json({error:'Email verification required'});
     let currentHash=user.passwordHash;
-    if(checked.needsRehash){const hash=await passwords.hash(password);const changed=await prisma.user.updateMany({where:{id:user.id,passwordHash:user.passwordHash},data:{passwordHash:hash}});if(changed.count!==1)return invalid(res);currentHash=hash}
+    if (checked.needsRehash) {
+      const { hash } = await passwords.rehashIfNeeded(password, user.passwordHash);
+      if (!hash) return invalid(res);
+      const changed = await prisma.user.updateMany({
+        where: { id: user.id, passwordHash: user.passwordHash }, data: { passwordHash: hash }
+      });
+      if (changed.count !== 1) return invalid(res);
+      currentHash = hash;
+    }
     const pair=await sessions.create({userId:user.id,expectedPasswordHash:currentHash,deviceLabel:typeof req.body?.deviceLabel==='string'?req.body.deviceLabel.slice(0,100):null});
     return pair?res.json({...pair,user:{id:user.id,name:user.fullName}}):invalid(res);
   }));

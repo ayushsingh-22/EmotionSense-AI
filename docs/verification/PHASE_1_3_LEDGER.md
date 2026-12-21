@@ -28,10 +28,19 @@ Status FIXED-PASS. Backend unit 289 → 292/292 twice. Reviewer FAIL on omitted 
 
 ## S2 Database and migrations
 
+Commit `efaa6ca`.
+
 Status FIXED-PASS. Independent reviewer PASS. Backend unit 292 → 293/293. Scoped users/sessions/challenges 0/0/0.
 
 - Guarded development read found 8 finished migrations, one historical rolled-back attempt for content_image_asset and no unresolved failures. Checksums 7/8 → 8/8. Restored only the original final LF in `prisma/migrations/20261129120000_recommendation_item_session/migration.sql`. No SQL statement changed or executed from the migration. Added checksum test to `backend/tests/migrationIntegrity.unit.test.js` (9 pass, 1 fail → 10/10, including LF/BOM checks).
 - Prisma diff via schema datasource exited 0 with only 11 UUID defaults. Verified both named unique indexes including media predicate, 15 wellbeing CHECKs, five current auth CHECKs, all three required columns and recommendation session partial unique index and SET NULL foreign key.
+
+## S3 Authentication and sessions
+
+Status FIXED-PASS. Reviewer PASS with independent 13/13 auth core tests. Scoped users/sessions/challenges 0/0/0.
+
+- Backend unit 293 → 295/295. Targeted auth 78/78. Development auth integration 10/10, followed by 9/9 post-fix functional cases including deletion, replay and logout races. NextAuth cookie test passed over 31 s with `--test-force-exit` after the first run retained development handles. Verified no-store, same-origin and no refresh value in client responses.
+- `backend/src/routes/backendAuthRoutes.js:98` and `backend/src/auth/passwordService.js:32` now upgrade verified legacy credentials without applying new password length rules. The update still compares the prior hash and rechecks credentials during upgrades. `backend/tests/authCore.unit.test.js` reproduced 503 → 200 and checks rejection of invalid credentials and new short passwords. Added nine timing/acknowledgement cases across three routes. All 12 endpoints covered. JWT verification pins HS256, issuer and audience. Session service serializes family changes and validates child use.
 
 ## UI findings (deferred)
 

@@ -31,7 +31,8 @@ export function createPasswordService({ cost = 12, minLength = PASSWORD_MIN_LENG
     },
     async rehashIfNeeded(password, storedHash) {
       const result = await this.verify(password, storedHash);
-      return { ...result, hash: result.needsRehash ? await this.hash(password) : null };
+      // A verified legacy credential is unchanged when only the work factor increases.
+      return { ...result, hash: result.needsRehash ? await bcrypt.hash(password, cost) : null };
     }
   };
 }
