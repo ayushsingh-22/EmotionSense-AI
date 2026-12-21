@@ -34,7 +34,7 @@ import {
   isLanguageSupported
 } from '../utils/translationHelper.js';
 import { textToSpeech } from '../utils/voiceHelper.js';
-import { sendEmergencyAlert } from '../utils/nodemailerHelper.js';
+import { sendEmergencyAlert } from '../utils/mailHelper.js';
 import { detectRiskLevel, shouldTriggerEmergencyAlert } from '../utils/safetyHelper.js';
 import config from '../config/index.js';
 import { bindUserId } from '../middleware/auth.js';
@@ -205,7 +205,7 @@ router.post('/message', validate({ body: chatMessageBody }), requireOwnedSession
           if (shouldTriggerEmergencyAlert(emotionResult.emotion, riskAnalysis.riskLevel)) {
             safeLog.log(`📧 Attempting to send emergency alert via email...`);
             
-            // Fetch user profile from Supabase to get accurate user information
+            // Fetch user profile from database to get accurate user information
             const userProfile = await getUserProfile(userId);
             
             // Prepare user data for emergency alert
@@ -217,7 +217,7 @@ router.post('/message', validate({ body: chatMessageBody }), requireOwnedSession
             
 
             
-            // Send email alert via Nodemailer to the emergency contact's email
+            // Send email alert via the email adapter to the emergency contact's email
             alertSent = await sendEmergencyAlert(
               userData,
               emergencyContact,
@@ -1794,7 +1794,7 @@ function getLanguageCodeForTTS(language) {
 
 /**
  * POST /api/chat/transcribe
- * Transcribe audio using Whisper API (Groq or OpenAI)
+ * Transcribe audio using Whisper API (Groq)
  * Supports cross-browser audio recording with MediaRecorder
  * 
  * Request: multipart/form-data

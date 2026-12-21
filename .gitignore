@@ -33,6 +33,10 @@ __pycache__/
 *.pyc
 temp/
 *.tmp
+*.bak
+*.backup
+*.dump
+*~
 
 # Logs
 *.log

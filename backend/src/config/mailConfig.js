@@ -1,4 +1,4 @@
-﻿import { sendEmergencyAlert as sendAlert, isEmailAlertsEnabled, getEmailConfigStatus } from '../utils/nodemailerHelper.js';
+﻿import { sendEmergencyAlert as sendAlert, isEmailAlertsEnabled, getEmailConfigStatus } from '../utils/mailHelper.js';
 
 export const initializeMailConfig = async () => isEmailAlertsEnabled();
 export const isMailConfigured = isEmailAlertsEnabled;

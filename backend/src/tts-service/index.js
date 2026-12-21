@@ -148,7 +148,7 @@ export const generateSpeechGoogle = async (text, languageCode = 'en-US', voice =
     } else if (error.request) {
       throw new Error('Google TTS API request failed - no response received');
     } else {
-      throw new Error(`OpenAI TTS error: ${error.message}`);
+      throw new Error(`Google TTS synthesis failed`);
     }
   }
 };
