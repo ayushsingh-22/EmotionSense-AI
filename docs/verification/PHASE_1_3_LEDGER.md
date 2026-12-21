@@ -63,11 +63,28 @@ Status FIXED-PASS. Reviewer FAIL then PASS with 12/12 independent unit cases. Ba
 
 ## S6 Wellbeing
 
+Commit `c853a30`.
+
 Status FIXED-PASS. Reviewer FAIL on Santiago midnight DST then PASS on 12/12 focused tests. Backend unit 298 → 300/300. Development wellbeing integration 10/10 twice. Scoped users/sessions/challenges 0/0/0.
 
 - `backend/src/wellbeing/entries.js:19` now resets the exclusive end to local midnight after adding a day. Two new tests in `wellbeingEntries.unit.test.js` failed before and passed after, covering a 23-hour day for mood and journals.
 - Verified preferences, user-scoped 404s and cursor isolation, generated journal separation, DB-time completion and edit tests. `consents.js:2–20` serializes append-only choices. `server.js:177` gates voice and transcription before upload and returns 403 CONSENT_REQUIRED without consent.
 
+## S7 Catalog and media
+
+Status BLOCKED. Independent reviewer FAIL on test-only assets. No section commit. Focused 19/19, backend unit 300/300, development integration 2/2. Scoped users/sessions/challenges and catalog content/assets all zero.
+
+- Full local validator failed. The guarded seed dry run and CI guard each validated six published items and skipped four drafts. All 12 published files and three present draft images matched MIME. Verified dry-run default, idempotency, target guards, URL origin and development-only HTTP.
+- Missing under `frontend/public/media` are audio/{bell,meditation,rain,wind}.mp3 and images/bell.webp. Checked the current tree, the seed subset and Git history. All ten validated in memory with five blobs from `df87d8ff`. No files restored. `docs/CONTENT.md:29` forbids committing test media. The freeze forbids image changes. Reconcile draft fixtures outside public assets after review.
+
+## S8 Activity sessions and feedback
+
+Status PASS. Independent reviewer PASS. Backend unit 300/300, activity unit 1/1, frontend loop and recommendation 18/18, development activity and clock skew 2/2. Scoped users/sessions/challenges 0/0/0. No defect or runtime edits.
+
+- `backend/src/wellbeing/activity.js:14–19` restricts starts to published content, transitions to owned started sessions and feedback to terminal sessions. Identical retries return 200 and changed feedback 409. Development cases exercised concurrent writes, ownership and cascade. `ActivityPlayer.tsx:97,151` starts once and loops the same element.
+
 ## UI findings (deferred)
+
+- S7 found tracked test images `meditation.webp`, `rain.webp` and `wind.webp` under `frontend/public/media/images`. Review usage and rights before removing or relocating these after the freeze. The missing draft image was left untouched.
 
 - S0 expanded axe scan, signed-in `/journal/calendar` at both widths. Grid at `frontend/components/journal/JournalCalendar.tsx:175` lacks the required child roles in both themes (aria-required-children). Light theme also reports one color-contrast violation per width. Review the calendar semantics and foreground contrast when the freeze is lifted. No markup or styles edited.
