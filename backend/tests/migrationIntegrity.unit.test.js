@@ -28,6 +28,11 @@ test('git attributes pin migration files to LF',()=>{
 test('case-insensitive user email uniqueness retains its guarded migration',()=>{
   const sql=fs.readFileSync(path.join(migrations,'20261014120000_add_auth_identities','migration.sql'),'utf8');assert.match(sql,/CREATE UNIQUE INDEX "users_email_lower_key" ON "users"\(lower\("email"\)\)/);assert.ok(sql.indexOf('RAISE EXCEPTION')<sql.indexOf('CREATE UNIQUE INDEX "users_email_lower_key"'));
 });
+test('session link migration matches the recorded development checksum', () => {
+  const bytes = fs.readFileSync(path.join(migrations, '20261129120000_recommendation_item_session', 'migration.sql'));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), 'e1b7cb29f018129dbbdd7f1e7fc567aa90d7f8e5565b7e2fd4c64762021a4a25');
+});
+
 test('recommendation session-link migration: nullable FK with SET NULL and a partial unique index, in one guarded transaction', () => {
   const sql = fs.readFileSync(path.join(migrations, '20261129120000_recommendation_item_session', 'migration.sql'), 'utf8');
   assert.match(sql, /ALTER TABLE "recommendation_items" ADD COLUMN "activity_session_id" TEXT;/);

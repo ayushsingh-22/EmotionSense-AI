@@ -17,12 +17,21 @@ Status PASS. Independent review PASS after verifying the two remaining condition
 
 ## S1 Repository and configuration hygiene
 
+Commit `73dca0d`.
+
 Status FIXED-PASS. Backend unit 289 → 292/292 twice. Reviewer FAIL on omitted local scripts and environment coverage, then PASS after recheck.
 
 - Reviewed 502 tracked paths, including candidate credentials with values suppressed. No live secret identified. Only two example environment files remain tracked. No stale endpoint identifiers outside exclusions. The Groq API uses its compatibility path. Frontend historical comments and frozen privacy copy do not initialize providers. No frontend database access found.
 - `backend/tests/repositoryHygiene.unit.test.js` failed 3/3 initially. Expanded coverage after review caught two additional failures. Final targeted pass 3/3. Both production audits repeatedly returned one moderate advisory each, zero high or critical.
 - Archived four unused Supabase scripts as text under `docs/archive/retired-backend`, retired the broken npm command, renamed the mail adapter wrapper and updated imports and stale backend diagnostics. Added backup patterns to `.gitignore` and untracked ignored `.neon` metadata while preserving the local file. Updated `docs/DEPLOYMENT_ENV.md`, including local tools. Line 139 already specifies production error details off.
 - No synthetic writes. Guarded count 0 users, 0 sessions, 0 challenges.
+
+## S2 Database and migrations
+
+Status FIXED-PASS. Independent reviewer PASS. Backend unit 292 → 293/293. Scoped users/sessions/challenges 0/0/0.
+
+- Guarded development read found 8 finished migrations, one historical rolled-back attempt for content_image_asset and no unresolved failures. Checksums 7/8 → 8/8. Restored only the original final LF in `prisma/migrations/20261129120000_recommendation_item_session/migration.sql`. No SQL statement changed or executed from the migration. Added checksum test to `backend/tests/migrationIntegrity.unit.test.js` (9 pass, 1 fail → 10/10, including LF/BOM checks).
+- Prisma diff via schema datasource exited 0 with only 11 UUID defaults. Verified both named unique indexes including media predicate, 15 wellbeing CHECKs, five current auth CHECKs, all three required columns and recommendation session partial unique index and SET NULL foreign key.
 
 ## UI findings (deferred)
 
