@@ -37,10 +37,18 @@ Status FIXED-PASS. Independent reviewer PASS. Backend unit 292 → 293/293. Scop
 
 ## S3 Authentication and sessions
 
+Commit `992d730`.
+
 Status FIXED-PASS. Reviewer PASS with independent 13/13 auth core tests. Scoped users/sessions/challenges 0/0/0.
 
 - Backend unit 293 → 295/295. Targeted auth 78/78. Development auth integration 10/10, followed by 9/9 post-fix functional cases including deletion, replay and logout races. NextAuth cookie test passed over 31 s with `--test-force-exit` after the first run retained development handles. Verified no-store, same-origin and no refresh value in client responses.
 - `backend/src/routes/backendAuthRoutes.js:98` and `backend/src/auth/passwordService.js:32` now upgrade verified legacy credentials without applying new password length rules. The update still compares the prior hash and rechecks credentials during upgrades. `backend/tests/authCore.unit.test.js` reproduced 503 → 200 and checks rejection of invalid credentials and new short passwords. Added nine timing/acknowledgement cases across three routes. All 12 endpoints covered. JWT verification pins HS256, issuer and audience. Session service serializes family changes and validates child use.
+
+## S4 Email
+
+Status FIXED-PASS. Independent reviewer PASS and 22/22 rerun. Targeted tests 20/22 → 22/22, with emergency mail 31/31. Backend unit 295 → 297/297. Scoped users/sessions/challenges 0/0/0. No provider contacted.
+
+- `backend/src/auth/emailService.js` lacked Resend header rejection and transient retries. Tests in `backend/tests/emailDelivery.unit.test.js` cover controls, retry delays, stable delivery key and withdrawal. Adapter now checks before each attempt, bounds fetch at 10 s and backs off 250/500 ms. Gmail multipart encoding, provider selection and failure codes verified. `internalRoutes.js:24` protects health with cron authentication and no-store. Auth messages contain only the code and expiry.
 
 ## UI findings (deferred)
 
