@@ -18,9 +18,9 @@ export function ThemeToggle({ showLabel = false }: { showLabel?: boolean } = {})
 
   if (showLabel) {
     return (
-      <Button type="button" variant="ghost" disabled={!mounted} onClick={toggle} className="justify-start bg-surface-container px-4 text-label-md">
+      <Button type="button" variant="ghost" disabled={!mounted} onClick={toggle} className="justify-start bg-surface-container-low px-4 text-label-md">
         <Icon aria-hidden="true" />
-        {dark ? "Light mode" : "Warm dark mode"}
+        {dark ? "Light mode" : "Dark mode"}
       </Button>
     );
   }

@@ -24,7 +24,7 @@ export default function SuggestionsPage() {
     return () => { live = false; };
   }, []);
   return (
-    <div className="mx-auto max-w-[52rem] space-y-gutter-xl">
+    <div className="mx-auto max-w-5xl space-y-gutter-xl">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h1 className={run?.support ? 'sr-only' : 'text-headline-lg-mobile sm:text-headline-lg'}>Your suggestions</h1>
         <Link href="/#right-now" className="inline-flex min-h-11 items-center gap-2 rounded-full text-label-md text-on-surface-variant underline underline-offset-4 hover:text-primary">
@@ -39,7 +39,7 @@ export default function SuggestionsPage() {
         <div className="space-y-3 rounded-2xl border p-5">
           {recent && recent.items.length > 0 && <>
             <h2 className="font-semibold">Your last suggestions</h2>
-            <ul className="list-disc pl-5 text-sm">{recent.items.map(i => <li key={i.position}>{i.title ?? 'Activity'}</li>)}</ul>
+            <ul className="grid gap-3 sm:grid-cols-3">{recent.items.map(i => <li key={i.position}><Link className="flex min-h-14 items-center justify-between gap-2 rounded-2xl border bg-card p-4 text-primary hover:border-primary" href={'/library?activity=' + encodeURIComponent(i.contentItemId)}>{i.title ?? 'Activity'}<span aria-hidden="true">→</span></Link></li>)}</ul>
           </>}
           <p>Tell us how you feel right now to get fresh suggestions.</p>
         </div>

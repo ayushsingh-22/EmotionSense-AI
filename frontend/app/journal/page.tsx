@@ -205,7 +205,7 @@ export default function JournalPage() {
 
   if (!user) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="mx-auto">
         <Card className="p-8 text-center">
           <BookOpen className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
           <h2 className="text-2xl font-bold mb-2">Log in required</h2>
@@ -263,7 +263,7 @@ export default function JournalPage() {
 
   if (selectedJournal) {
     return (
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
+      <div className="mx-auto max-w-4xl">
         <p className="mb-2 text-sm text-muted-foreground">Generated summary</p>
         <JournalDetail
           journal={selectedJournal}
@@ -277,7 +277,7 @@ export default function JournalPage() {
   if (targetDate && !resolvingDate && !loading) {
     return (
       <div className="container mx-auto px-4 py-12 max-w-2xl text-center">
-        <Card className="p-12">
+        <Card className="p-5 sm:p-12">
           <div className="p-4 rounded-full bg-muted inline-flex mb-6">
             <Calendar className="h-8 w-8 text-muted-foreground" />
           </div>
@@ -294,7 +294,7 @@ export default function JournalPage() {
             <Button 
               onClick={() => handleGenerateForDate(targetDate)}
               disabled={generating}
-              className="bg-gradient-to-r from-purple-500 to-pink-500"
+              className="bg-primary text-on-primary"
             >
               {generating ? (
                 <>
@@ -315,30 +315,30 @@ export default function JournalPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-7xl">
+    <div className="mx-auto max-w-7xl">
       {/* Header */}
       <div className="mb-8">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-full bg-gradient-to-r from-purple-500 to-pink-500">
-              <BookOpen className="h-8 w-8 text-white" />
+            <div className="p-3 rounded-full bg-primary text-on-primary">
+              <BookOpen className="h-6 w-6" />
             </div>
             <div>
               <h1 className="text-3xl font-bold">My Journal</h1>
               <p className="text-muted-foreground">
-                Reflections on your emotional journey
+                A space to put your thoughts into words.
               </p>
             </div>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               onClick={() => handleGenerateJournal(true)}
               disabled={generating}
             >
               <RefreshCw className={`h-4 w-4 mr-2 ${generating ? 'animate-spin' : ''}`} />
-              Refresh Today
+              Refresh summary
             </Button>
           </div>
         </div>
@@ -346,11 +346,11 @@ export default function JournalPage() {
 
       <WrittenJournals />
       {/* Today's Journal Card */}
-      <Card className="p-6 mb-8 bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/20 dark:to-pink-950/20">
-        <div className="flex items-center justify-between">
+      <Card className="p-6 mb-8 bg-primary-container/60">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="p-3 rounded-full bg-white dark:bg-gray-800 shadow-md">
-              <Sparkles className="h-6 w-6 text-purple-500" />
+            <div className="p-3 rounded-full bg-card shadow-md">
+              <Sparkles className="h-6 w-6 text-primary" />
             </div>
             <div>
               <h3 className="text-lg font-semibold">Generated summary · Today</h3>
@@ -370,7 +370,7 @@ export default function JournalPage() {
             <Button
               onClick={() => handleGenerateJournal(false)}
               disabled={generating}
-              className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600"
+              className="bg-primary text-on-primary"
             >
               {generating ? (
                 <>

@@ -97,8 +97,8 @@ export default function JournalCalendarPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-6xl">
-      <Card className="p-6">
+    <div className="mx-auto max-w-6xl">
+      <Card className="p-3 sm:p-6">
         {loading ? (
           <div className="space-y-4" role="status" aria-label="Loading calendar">
             <div className="h-8 w-48 rounded bg-muted/40" />
@@ -107,7 +107,7 @@ export default function JournalCalendarPage() {
                 <div key={index} className="h-20 rounded-lg bg-muted/40" />
               ))}
             </div>
-            <div className="h-4 w-64 rounded bg-muted/40" />
+            <div className="h-4 w-full max-w-64 rounded bg-muted/40" />
           </div>
         ) : (
           <JournalCalendar

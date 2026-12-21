@@ -25,12 +25,13 @@ export function AuthGuard({
   if (user) return children;
 
   return (
-    <Card className="mx-auto mt-gutter-xl max-w-md p-gutter-xl text-center">
-      <span className="mx-auto mb-gutter-md grid size-12 place-items-center rounded-full bg-secondary-container text-on-secondary-container">
+    <Card className="mx-auto mt-gutter-xl max-w-md overflow-hidden border pb-8 text-center">
+      <div className="auth-landscape" aria-hidden="true" />
+      <span className="relative mx-auto -mt-6 mb-4 grid size-12 place-items-center rounded-full bg-secondary-container text-on-secondary-container">
         <Lock className="size-5" aria-hidden="true" />
       </span>
-      <h1 className="text-headline-md">{heading}</h1>
-      <p className="mt-2 text-body-md text-on-surface-variant">Continue with your MindHaven account.</p>
+      <h1 className="px-6 text-2xl font-semibold">{heading}</h1>
+      <p className="mt-2 px-5 text-body-md text-on-surface-variant">Continue with your MindHaven account.</p>
       <div className="mt-gutter-lg">
         <Suspense fallback={<Button asChild><Link href="/auth/login">Log in</Link></Button>}>
           <ReturnLink pathname={pathname} />

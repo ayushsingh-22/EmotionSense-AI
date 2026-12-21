@@ -13,6 +13,7 @@ import { EmergencyContactChecker } from "@/components/EmergencyContactChecker";
 import { VoiceConsentPrompt } from "@/components/VoiceConsentPrompt";
 import { ServiceRetryNotice } from "@/components/ServiceRetryNotice";
 
+const lora = localFont({ src: "./fonts/lora.woff2", weight: "400 700", display: "swap", variable: "--font-lora" });
 const nunito = localFont({ src: "./fonts/nunito-latin.woff2", weight: "200 1000", display: "swap", variable: "--font-nunito" });
 const commissioner = localFont({ src: "./fonts/commissioner-latin.woff2", weight: "100 900", display: "swap", variable: "--font-commissioner" });
 
@@ -25,7 +26,7 @@ export const viewport = { width: "device-width", initialScale: 1, viewportFit: "
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={nunito.variable + " " + commissioner.variable} suppressHydrationWarning>
+    <html lang="en" className={lora.variable + " " + nunito.variable + " " + commissioner.variable} suppressHydrationWarning>
       <body>
         <ThemeProvider>
           <SessionProviderWrapper>

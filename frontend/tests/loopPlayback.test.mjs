@@ -41,7 +41,7 @@ test('a play-through whose last timeupdate is slightly early still counts; unkno
 
 test('shared ActivityPlayer (used by Library and Suggestions) wires loop, tracking and outcome into playback', () => {
   const src = fs.readFileSync(new URL('../components/ActivityPlayer.tsx', import.meta.url), 'utf8');
-  for (const needle of ['loop={loop}', 'onTimeUpdate=', 'useState(defaultLoop(content.type))', 'finish(outcome())', 'stopOutcome(length.current)', '>Loop</label>'])
+  for (const needle of ['loop={loop}', 'onTimeUpdate=', 'useState(defaultLoop(content.type))', 'finish(outcome())', 'stopOutcome(length.current)', '<LoopControl loop={loop} change={setLoop}', 'type="checkbox" checked={loop}'])
     assert.ok(src.includes(needle), needle);
   assert.ok(!src.includes("finish('abandoned')"), 'no unconditional abandon on stop');
 });

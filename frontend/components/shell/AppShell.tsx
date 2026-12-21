@@ -36,13 +36,14 @@ const protectedHeadings: Record<string, string> = {
 };
 
 function Brand() {
-  const Sun = stitchIcons.wb_sunny;
   return (
-    <Link href="/" className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-full font-heading text-title-lg text-on-surface">
-      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sunshine-container text-on-sunshine-container">
-        <Sun className="size-5" aria-hidden="true" />
-      </span>
-      <span>MindHaven</span>
+    <Link href="/" className="inline-flex min-h-11 min-w-0 items-center gap-2 text-on-surface">
+      <svg aria-hidden="true" viewBox="0 0 40 40" className="size-9 shrink-0 fill-primary">
+        <path d="M20 3Q6 16 20 29Q34 16 20 3Z" />
+        <path opacity=".65" d="M3 11Q15 14 18 32Q2 28 3 11M37 11Q25 14 22 32Q38 28 37 11"/>
+        <path opacity=".85" d="M0 25Q5 36 19 35Q12 29 0 25M40 25Q35 36 21 35Q28 29 40 25"/>
+      </svg>
+      <span className="display-face text-[1.38rem] font-semibold tracking-tight">MindHaven</span>
     </Link>
   );
 }
@@ -61,9 +62,9 @@ function DestinationLinks({ mobile = false, signedOut }: { mobile?: boolean; sig
               aria-current={active ? (pathname === href ? "page" : "location") : undefined}
               className={cn(
                 "flex min-h-11 min-w-0 items-center justify-center rounded-full transition-colors duration-state ease-state",
-                mobile ? "flex-col gap-1 px-0.5 py-1.5 text-label-sm" : "justify-start gap-3 px-4 py-2 text-label-lg",
+                mobile ? "flex-col gap-1 px-0.5 py-1.5 text-label-sm" : "min-h-12 justify-start gap-4 rounded-2xl px-4 py-3 font-medium",
                 active
-                  ? mobile ? "bg-surface-variant text-primary" : "bg-primary text-on-primary"
+                  ? "bg-primary-container text-on-primary-container font-semibold"
                   : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface",
               )}
             >
@@ -84,11 +85,12 @@ function DestinationLinks({ mobile = false, signedOut }: { mobile?: boolean; sig
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { user, loading } = useAuth();
+  const { user, loading, demo, signOut } = useAuth();
   const signedOut = !loading && !user;
   const heading = protectedHeadings[pathname];
-  const logIn = signedOut && (
-    <Button asChild variant="text">
+  const publicAuth = pathname.startsWith("/auth/") && !heading && pathname !== "/auth/login";
+  const logIn = signedOut && pathname !== "/auth/login" && (
+    <Button asChild variant="outline">
       <Link href={heading ? { pathname: "/auth/login", query: { returnTo: pathname } } : "/auth/login"}>Log in</Link>
     </Button>
   );
@@ -98,26 +100,32 @@ export function AppShell({ children }: { children: ReactNode }) {
       <a href="#main-content" className="sr-only z-[110] rounded-full bg-primary px-4 py-3 text-on-primary focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Skip to content
       </a>
-      <header className="app-mobile-header sticky top-0 z-30 flex min-w-0 items-center justify-between gap-1 border-b bg-surface px-gutter-md lg:hidden">
+      <header className="app-mobile-header sticky top-0 z-30 flex min-w-0 items-center justify-between gap-1 border-b bg-surface-container-lowest px-gutter-md lg:hidden">
         <Brand />
         <div className="flex shrink-0 items-center gap-1">
           {logIn}
           <ThemeToggle />
         </div>
       </header>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--shell-rail)] flex-col gap-gutter-xl overflow-y-auto border-r bg-surface-container-low p-gutter-lg lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--shell-rail)] flex-col gap-gutter-xl overflow-y-auto border-r bg-surface-container-lowest px-5 py-8 lg:flex">
         <div className="px-2"><Brand /></div>
         <nav aria-label="Primary">
           <DestinationLinks signedOut={signedOut} />
         </nav>
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-auto grid gap-2 border-t pt-5">
           <ThemeToggle showLabel />
           {logIn}
         </div>
       </aside>
       <main id="main-content" tabIndex={-1} className="app-main min-w-0 focus:outline-none">
+        {demo && (
+          <div className="mx-auto mb-5 flex max-w-content flex-wrap items-center justify-between gap-2 rounded-2xl bg-primary-container px-4 py-2 text-on-primary-container">
+            <p className="flex-1 text-body-sm"><strong>Demo mode</strong> · Sample replies, transcripts and insights. No alerts are sent. Use test data only. Exit to erase it.</p>
+            <Button type="button" variant="outline" onClick={() => void signOut()}>Exit demo</Button>
+          </div>
+        )}
         <div key={pathname} className="app-route mx-auto min-w-0 max-w-content">
-          {heading ? <AuthGuard heading={heading}>{children}</AuthGuard> : children}
+          {demo && publicAuth ? <p>Exit the demo to use account registration or recovery.</p> : heading ? <AuthGuard heading={heading}>{children}</AuthGuard> : children}
         </div>
       </main>
       <nav aria-label="Primary tabs" className="app-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t bg-surface-container-lowest lg:hidden">

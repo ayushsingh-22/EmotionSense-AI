@@ -106,7 +106,7 @@ export const ChatMessage = memo(function ChatMessage({
           className={cn(
             'min-w-0 rounded-xl px-4 py-3 text-body-md text-on-surface',
             isUser
-              ? 'rounded-tr-lg bg-surface-container-low'
+              ? 'rounded-tr-lg bg-primary-container text-on-primary-container'
               : 'bg-surface-container-lowest shadow-soft',
             isHighlighted && 'ring-2 ring-primary/40 rounded-2xl'
           )}

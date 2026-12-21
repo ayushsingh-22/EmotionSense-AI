@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import { ChatMessage } from '@/lib/types';
 import { useAuth } from '@/contexts/AuthContext';
+import { inDemo } from '@/lib/demoSession';
 import { sendChatMessageStream, textToSpeech, createChatSession, hasEmergencyContact } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
 
@@ -311,6 +312,7 @@ function ChatStateProvider({ children }: { children: React.ReactNode }) {
       setIsPlayingAudio(true);
       console.log('🔊 Attempting to generate audio...');
       
+      if (inDemo()) return playAudioBrowser(text);
       // First try the backend TTS service
       try {
         const audioBlob = await textToSpeech(text);

@@ -4,7 +4,7 @@ import { LoaderCircle } from "lucide-react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-const primary = "bg-primary text-on-primary hover:shadow-soft";
+const primary = "bg-primary text-on-primary hover:bg-primary/90 hover:shadow-soft";
 const danger = "bg-error text-on-error hover:shadow-soft";
 const text = "text-primary hover:bg-surface-container-high";
 
@@ -24,7 +24,7 @@ const buttonVariants = cva(
       size: {
         default: "px-4 py-2",
         sm: "px-3 py-2",
-        lg: "px-6 py-2",
+        lg: "min-h-12 px-7 py-3 text-base",
         icon: "min-w-11 p-2",
       },
     },

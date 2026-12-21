@@ -108,7 +108,7 @@ test('start flow: audio resolved before the session; each failure stage gives it
 test('shared player: Start button, loop default on for sleep, explicit "unavailable" instead of a silent disabled button', () => {
   const { ActivityPlayer } = loader(frameworkMocks())('components/ActivityPlayer.tsx');
   const sleep = html(ActivityPlayer, { content: { id: 'p', title: 'Pink', type: 'sleep', durationSeconds: 600, hasAudio: true }, startSession: async () => 's' });
-  assert.match(sleep, /type="checkbox" checked=""/); assert.match(sleep, />Start activity</);
+  assert.match(sleep, /type="checkbox"[^>]* checked=""/); assert.match(sleep, />Start activity</);
   const breathing = html(ActivityPlayer, { content: { id: 'b', title: 'Box', type: 'breathing', durationSeconds: 304, hasAudio: true }, startSession: async () => 's', startLabel: 'Start' });
   assert.doesNotMatch(breathing, /checked=""/); assert.match(breathing, />Start</);
   const none = html(ActivityPlayer, { content: { id: 'n', title: 'None', type: 'sleep', durationSeconds: 600, hasAudio: false }, startSession: async () => 's' });

@@ -271,14 +271,12 @@ test.describe("Home hub redesign", () => {
     const illustration = main.locator("[data-home-illustration]");
     await expect(illustration).toHaveAttribute("aria-hidden", "true");
     await expect(illustration).toHaveCSS("filter", "none");
-    const paper = illustration.locator("stop").first();
-    const darkPaper = "rgb(51, 40, 32)";
-    const lightPaper = "rgb(243, 232, 218)";
-    await expect(paper).toHaveCSS("stop-color", colorScheme === "dark" ? darkPaper : lightPaper);
+    await expect(illustration).toHaveCSS("background-image", /haven.webp/);
+    await expect(illustration).toHaveCSS("opacity", colorScheme === "dark" ? "0.72" : "1");
     await checkAccessibility(page);
     await captureHomeState(page, "home_redesigned", "signed-out", testInfo.project.name);
-    await page.getByRole("button", { name: /^(Switch to (light|dark) theme|Light mode|Warm dark mode)$/ }).click();
-    await expect(paper).toHaveCSS("stop-color", colorScheme === "dark" ? lightPaper : darkPaper);
+    await page.getByRole("button", { name: /^(Switch to (light|dark) theme|Light mode|Dark mode)$/ }).click();
+    await expect(illustration).toHaveCSS("opacity", colorScheme === "dark" ? "1" : "0.72");
   });
 
   test("signed-in Home saves one private check-in and starts a real catalogue item through the player", async ({ page }, testInfo) => {
@@ -328,7 +326,14 @@ test.describe("Home hub redesign", () => {
 
     const rain = page.locator('[data-player="' + catalogueFixture[0].id + '"]');
     await rain.getByRole("button", { name: "Start", exact: true }).click();
-    await expect(rain.locator("audio")).toBeVisible();
+    await expect(rain.getByRole("button", { name: "Pause" })).toBeVisible();
+    await rain.getByRole("button", { name: "Pause" }).click();
+    await expect(rain.locator("audio")).toHaveJSProperty("paused", true);
+    await rain.getByRole("button", { name: "Forward 10s" }).click();
+    expect(await rain.locator("audio").evaluate(node => (node as HTMLAudioElement).currentTime)).toBeGreaterThanOrEqual(10);
+    await rain.getByRole("button", { name: "Mute", exact: true }).click();
+    await expect(rain.locator("audio")).toHaveJSProperty("muted", true);
+    await rain.getByRole("button", { name: "Play", exact: true }).click();
     expect(writes.slice(1, 3).map(entry => entry.path)).toEqual([
       "/api/content/" + catalogueFixture[0].id + "/playback",
       "/api/me/activity-sessions",
@@ -438,8 +443,8 @@ test("saved accessibility preferences apply across routes and update when saved"
 
   await page.goto("/settings");
   await expect(page.getByRole("combobox", { name: "Theme Preference" })).toBeEnabled();
-  await page.getByRole("checkbox", { name: "Larger text" }).uncheck();
-  await page.getByRole("checkbox", { name: "Reduce motion" }).uncheck();
+  await page.getByRole("switch", { name: "Larger text" }).click();
+  await page.getByRole("switch", { name: "Reduce motion" }).click();
   await page.getByRole("button", { name: "Save preferences" }).click();
   await expect(page.getByText("Preferences saved.", { exact: true })).toBeVisible();
   await expect(root).toHaveCSS("font-size", "16px");

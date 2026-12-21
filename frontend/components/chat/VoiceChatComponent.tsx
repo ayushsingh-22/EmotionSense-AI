@@ -8,6 +8,7 @@ import { ToggleChip } from '@/components/ui/toggle-chip';
 import { requestVoiceConsent } from '@/lib/voiceConsent';
 import { wellbeing } from '@/lib/wellbeing';
 import { toast } from '@/hooks/use-toast';
+import { inDemo } from '@/lib/demoSession';
 import { sendVoiceMessageStream, type VoiceAudioChunk } from '@/lib/api';
 
 interface VoiceChatProps {
@@ -434,7 +435,7 @@ const VoiceChatComponent = React.memo<VoiceChatProps>(({
       mediaStreamRef.current = stream;
       audioChunksRef.current = [];
 
-      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/ogg';
+      const mimeType = typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/ogg';
       const mediaRecorder = new MediaRecorder(stream, { mimeType });
 
       mediaRecorder.ondataavailable = (event: BlobEvent) => {
@@ -483,7 +484,7 @@ const VoiceChatComponent = React.memo<VoiceChatProps>(({
 
   // Voice message submission - memoized
   const submitVoiceMessage = useCallback(async () => {
-    if (disabled || isProcessing || audioChunksRef.current.length === 0) {
+    if (disabled || isProcessing || (!inDemo() && audioChunksRef.current.length === 0)) {
       console.log('Cannot submit: disabled:', disabled, 'processing:', isProcessing, 'chunks:', audioChunksRef.current.length);
       return;
     }
@@ -684,6 +685,9 @@ const VoiceChatComponent = React.memo<VoiceChatProps>(({
         {(streamingResponse || currentTranscript) && <p className="break-words whitespace-pre-wrap">{streamingResponse || currentTranscript}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        {inDemo() && !isListening && (
+          <Button type="button" disabled={disabled || isProcessing} onClick={submitVoiceMessage}>Try sample voice message</Button>
+        )}
         <Button type="button" aria-label={isListening ? "Stop recording" : "Start recording"} data-talk-focus
           variant={isListening ? "danger" : "secondary"} onClick={isListening ? stopListening : startListening} disabled={isButtonDisabled}>
           {isListening ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}

@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { inDemo } from '@/lib/demoSession';
 import { api, authHeaders } from '@/lib/api';
 import { EXPORT_SUMMARY, ExportError, downloadMyData, saveBlob, type ExportPhase } from '@/lib/dataExport';
 
@@ -43,11 +44,19 @@ export function DataExportSettings() {
   }
 
   return (
-    <section className="space-y-4 rounded-xl border p-6" aria-labelledby="data-export-heading">
+    <section className="space-y-4 rounded-xl border bg-card p-5 sm:p-6" aria-labelledby="data-export-heading">
       <h2 id="data-export-heading" className="text-xl font-semibold">Download my data</h2>
       <p className="text-sm text-muted-foreground">{EXPORT_SUMMARY}</p>
       {!open ? (
-        <Button type="button" onClick={() => { setOpen(true); setMessage(''); setPhase('idle'); }}>Download my data</Button>
+        <Button type="button" onClick={async () => {
+          if (inDemo()) {
+            const { demoExport } = await import('@/lib/demoApi');
+            saveBlob(demoExport(), 'mindhaven-demo.json');
+            setMessage('Downloaded demo data.');
+            return;
+          }
+          setOpen(true); setMessage(''); setPhase('idle');
+        }}>Download my data</Button>
       ) : (
         <form onSubmit={submit} className="space-y-3">
           <label className="block">

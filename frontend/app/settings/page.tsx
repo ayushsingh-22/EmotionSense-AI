@@ -11,6 +11,7 @@ import { useTheme } from 'next-themes';
 import { Palette, Brain, Info, Settings as SettingsIcon } from 'lucide-react';
 import { GradientHeader } from '@/components/ui/GradientHeader';
 import { GlassPanel } from '@/components/ui/GlassPanel';
+import { ProfileIdentity } from '@/components/profile/ProfileIdentity';
 import { WellbeingSettings } from '@/components/WellbeingSettings';
 import { DataExportSettings } from '@/components/DataExportSettings';
 import { ClearSuggestionHistory } from '@/components/recommendations/ClearSuggestionHistory';
@@ -24,13 +25,14 @@ export default function SettingsPage() {
   useEffect(() => setThemeReady(true), []);
 
   return (
-    <div className="space-y-8 p-6">
+    <div className="space-y-6">
       {/* Header */}
       <GradientHeader 
         title="Settings"
-        subtitle="Customize your MindHaven experience and preferences"
+        subtitle="Manage your profile, preferences and privacy."
         icon={<SettingsIcon className="h-10 w-10 text-primary" />}
       />
+      <ProfileIdentity settings />
       <WellbeingSettings />
       <ClearSuggestionHistory />
       <DataExportSettings />
@@ -38,9 +40,7 @@ export default function SettingsPage() {
       {/* Appearance Settings */}
       <GlassPanel 
         title="Appearance"
-        icon={<Palette className="h-6 w-6 text-white" />}
-        gradient="from-pink-500/10"
-        delay={0.2}
+        icon={<Palette className="h-6 w-6" />}
       >
         <div className="space-y-6">
           <div className="flex flex-col gap-3 p-5 rounded-2xl bg-background/80 border-2 border-border/40 backdrop-blur-sm hover:border-primary/40 transition-all sm:flex-row sm:items-center sm:justify-between">
@@ -67,9 +67,7 @@ export default function SettingsPage() {
       {/* Analysis Settings */}
       <GlassPanel 
         title="Talk preferences"
-        icon={<Brain className="h-6 w-6 text-white" />}
-        gradient="from-blue-500/10"
-        delay={0.3}
+        icon={<Brain className="h-6 w-6" />}
       >
         <div className="space-y-6">
           <div className="flex flex-col gap-3 p-5 rounded-2xl bg-background/80 border-2 border-border/40 backdrop-blur-sm hover:border-primary/40 transition-all sm:flex-row sm:items-center sm:justify-between">
@@ -97,7 +95,7 @@ export default function SettingsPage() {
 
           <Separator className="my-6" />
 
-          <div className="flex items-center justify-between p-5 rounded-2xl bg-background/80 border-2 border-border/40 backdrop-blur-sm hover:border-primary/40 transition-all">
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface-container-low p-4">
             <div className="space-y-1">
               <Label htmlFor="voice-enabled" className="text-base font-semibold">Voice Recording</Label>
               <p className="text-sm text-muted-foreground">
@@ -110,13 +108,13 @@ export default function SettingsPage() {
               onCheckedChange={(checked) =>
                 updatePreferences({ voiceEnabled: checked })
               }
-              className="data-[state=checked]:bg-gradient-to-r data-[state=checked]:from-blue-500 data-[state=checked]:to-purple-600"
+              className="data-[state=checked]:bg-primary"
             />
           </div>
 
           <Separator className="my-6" />
 
-          <div className="flex items-center justify-between p-5 rounded-2xl bg-background/80 border-2 border-border/40 backdrop-blur-sm hover:border-primary/40 transition-all">
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface-container-low p-4">
             <div className="space-y-1">
               <Label htmlFor="tts-enabled" className="text-base font-semibold">Text-to-Speech</Label>
               <p className="text-sm text-muted-foreground">
@@ -129,7 +127,7 @@ export default function SettingsPage() {
               onCheckedChange={(checked) =>
                 updatePreferences({ ttsEnabled: checked })
               }
-              className="data-[state=checked]:bg-gradient-to-r data-[state=checked]:from-blue-500 data-[state=checked]:to-purple-600"
+              className="data-[state=checked]:bg-primary"
             />
           </div>
         </div>
@@ -138,30 +136,28 @@ export default function SettingsPage() {
       {/* About */}
       <GlassPanel 
         title="About MindHaven"
-        icon={<Info className="h-6 w-6 text-white" />}
-        gradient="from-purple-500/10"
-        delay={0.4}
+        icon={<Info className="h-6 w-6" />}
       >
-        <div className="p-5 rounded-2xl bg-gradient-to-br from-primary/5 to-purple-500/5 border-2 border-border/40 backdrop-blur-sm">
+        <div className="p-5 rounded-2xl bg-surface-container-low">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <h4 className="font-semibold text-base mb-2 bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent">Platform</h4>
+              <h4 className="font-semibold text-base mb-2 text-primary">Platform</h4>
               <p className="text-sm text-muted-foreground">
                 <strong className="text-foreground">MindHaven</strong> - Advanced Multi-Modal Emotion Detection Platform
               </p>
             </div>
             <div>
-              <h4 className="font-semibold text-base mb-2 bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent">Version</h4>
+              <h4 className="font-semibold text-base mb-2 text-primary">Version</h4>
               <p className="text-sm text-muted-foreground font-medium">1.0.0</p>
             </div>
             <div>
-              <h4 className="font-semibold text-base mb-2 bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent">AI Models</h4>
+              <h4 className="font-semibold text-base mb-2 text-primary">AI Models</h4>
               <p className="text-sm text-muted-foreground">
                 Powered by BiLSTM and HuggingFace transformer models for precise emotion analysis
               </p>
             </div>
             <div>
-              <h4 className="font-semibold text-base mb-2 bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent">Technology</h4>
+              <h4 className="font-semibold text-base mb-2 text-primary">Technology</h4>
               <p className="text-sm text-muted-foreground">
                 Next.js, TypeScript, Neon Postgres, and advanced neural networks
               </p>

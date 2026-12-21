@@ -1,0 +1,72 @@
+.hero {
+  --paper: 245 238 255;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  padding: clamp(2rem, 3.8vw, 4rem);
+  background: rgb(var(--paper));
+}
+
+:global(.dark) .hero { --paper: 41 33 60; }
+.scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgb(var(--paper)) 0%, rgb(var(--paper) / .9) 31%, transparent 64%),
+              url('/media/images/haven.webp') 76% center / cover;
+}
+:global(.dark) .scene { opacity: .72; }
+
+.hero[data-personal="true"] { min-height: clamp(14rem, 21vw, 19rem); }
+.hero h1 {
+  max-width: 55%;
+  font-size: clamp(2.75rem, 4.55vw, 4.25rem);
+  font-weight: 500;
+  line-height: 1.08;
+}
+.hero[data-personal="true"] p { max-width: 45%; }
+
+.feature {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  position: relative;
+  border-radius: var(--radius-lg);
+  padding: 1.4rem;
+  transition: box-shadow var(--duration-state);
+}
+.feature:hover { box-shadow: var(--shadow-soft); }
+.feature p { padding-bottom: 3rem; }
+.art {
+  position: absolute;
+  bottom: .25rem;
+  right: 1rem;
+  width: min(45%, 7rem);
+  aspect-ratio: 1;
+  background: url('/media/images/moments.webp') no-repeat;
+  background-size: 300% 100%;
+}
+
+@media (max-width: 767px) {
+  .hero { padding: 1.6rem 1.25rem 10.5rem; }
+  .hero h1 { max-width: 100%; font-size: 2.45rem; }
+  .hero p, .hero[data-personal="true"] p { max-width: 100%; font-size: 1rem; }
+  .scene {
+    top: auto;
+    height: 12rem;
+    background-size: cover;
+    background-position: 85% center;
+    background-image: linear-gradient(rgb(var(--paper)), transparent 42%), url('/media/images/haven.webp');
+  }
+  .feature { padding: 1rem 7rem 1rem 1.1rem; }
+  .feature p { padding-bottom: .75rem; }
+  .art { width: 5.7rem; top: 50%; transform: translateY(-50%); right: .5rem; }
+}
+
+@media (max-width: 359px) {
+  .hero a { padding-inline: 1rem; }
+  .hero h1 { font-size: 2rem; }
+  .feature { padding-right: 5.5rem; }
+  .art { width: 4rem; }
+}
