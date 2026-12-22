@@ -96,12 +96,24 @@ Status FIXED-PASS. Independent reviewer PASS including 17/17 focused tests. Back
 
 ## S10 Talk chat backend
 
+Commit `9420f01`.
+
 Status FIXED-PASS. Reviewer FAIL then PASS. Backend unit 301/301, privacy logger, SSE and fake Groq 9/9, development API 70/70 → 71/71 twice. Scoped users/sessions/challenges 0/0/0. No real speech or LLM calls.
 
 - Three new ownership and deletion assertions failed, then one stale-history case remained. `chatRoutes.js` now enforces owned sessions on reads, title edits and deletes. `storage-service/index.js`, `masterActivityService.js` and `unifiedChatService.js` coordinate message and history writes and deletes and suppress orphaned sessions. `api.integration.test.js` confirms deletion, denied resume and 404s. No unused analyzer mounted.
 - Review identified concurrent upload collisions and false transcription success. All three voice routes now use exclusive, random, per-upload paths and finally cleanup. `node --experimental-test-module-mocks --test tests/voiceIsolation.integration.mjs` in backend went 0/2 → 2/2 with fake provider and consent. No temporary files from the fixtures remain.
 
+## S11 Recommendations
+
+Status BLOCKED. Hard stop 5. Independent reviewer FAIL and separate reproduction. Focused 19/19, backend unit 301/301, guarded integration 8/8, web and production bundle 14/14. Scoped users/sessions/challenges 0/0/0. No changes to recommendation code or UI. No section commit.
+
+- With the six published items, fixed time 2026-12-22T10:00:00Z and Asia/Kolkata, explicit distress with or without a feeling returned two breathing items with grounding reasons. Feeling overwhelmed alone returned support but also a sleep item and ordinary reasons. `contracts/recommendationSafety.mjs:18` recognizes both triggers. `backend/src/recommendations/engine.js:101` and `frontend/lib/demoApi.ts:133` restrict eligibility only for the explicit flag. Demo line 12 treats the 15-second chime as 300 seconds. The existing tests checked the trigger and eligible types separately.
+- Reviewed support-first rendering, no internal review flag in responses, no history reads without consent, conditional context storage, rotation, diversity, reason checks, transactionally linked selection, deletion scope, retention and production demo exclusion. Do not mark S11 passed on the existing tests.
+- S12–S15 unrun. S7 is the earliest unresolved section. Resolve the draft asset gap and the narrow freeze exception before resuming dependent work.
+
 ## UI findings (deferred)
+
+- S11 hard stop 5. Correcting the eligibility rules reduces three visible suggestions to two and changes the existing heading through `frontend/components/recommendations/SuggestionsView.tsx:14–26,53`. Permit only this data-driven change to suggestions, retain the support block and wording, and add tests covering both triggers and actual demo durations before rerunning.
 
 - S7 found tracked test images `meditation.webp`, `rain.webp` and `wind.webp` under `frontend/public/media/images`. Review usage and rights before removing or relocating these after the freeze. The missing draft image was left untouched.
 

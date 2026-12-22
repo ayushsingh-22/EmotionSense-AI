@@ -73,20 +73,36 @@ test('a stored-name rejection does not reveal a reset account', async () => {
   assert.deepEqual(absent.body, known.body);
 });
 
-test('POST /api/auth/login verifies legacy credentials without applying new-password strength rules', async () => {
-  const passwords = createPasswordService({ cost: 4 });
-  const { app, user } = fixture(passwords);
-  user.fullName = 'Example Name';
-  for (const [rule, password] of [
-    ['common', 'password1234'],
-    ['name', 'Example-Name12!'],
-    ['repetitive', 'abcabcabcabc'],
-  ]) {
+for (const [rule, password] of [
+  ['common', 'password1234'],
+  ['name', 'Example-Name12!'],
+  ['repetitive', 'abcabcabcabc'],
+]) {
+  test('POST /api/auth/login accepts a legacy ' + rule + ' password but all password writes reject it', async () => {
+    const passwords = createPasswordService({ cost: 4 });
+    const { app, user } = fixture(passwords);
+    user.fullName = 'Example Name';
     const rejected = passwordChecklist(password, user).filter(item => !item.ok);
     assert.deepEqual(rejected.map(item => item.id), [rule]);
     user.passwordHash = await passwords.hash(password);
     const login = candidate => request(app).post('/api/auth/login').send({ email: user.email, password: candidate });
-    assert.equal((await login(password)).status, 200, rule);
-    assert.equal((await login(password + '!')).status, 401, rule);
-  }
-});
+    assert.equal((await login(password)).status, 200);
+    assert.equal((await login(password + '!')).status, 401);
+
+    // The same value must be rejected even with a valid reset code or correct current password.
+    const currentPassword = input.password;
+    user.passwordHash = await passwords.hash(currentPassword);
+    const writes = [
+      ['register', { email: user.email, name: user.fullName, password, isAdult: true }],
+      ['reset-password', { email: user.email, otp: input.otp, password }],
+      ['change-password', { currentPassword, newPassword: password }],
+    ];
+    for (const [path, body] of writes) {
+      const req = request(app).post('/api/auth/' + path);
+      if (path === 'change-password') req.set('Authorization', 'Bearer fixture');
+      const result = await req.send(body);
+      assert.equal(result.status, 400, path);
+      assert.equal(result.body.error, 'Invalid request', path);
+    }
+  });
+}
