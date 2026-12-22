@@ -1,4 +1,5 @@
-﻿import { mkdir } from "node:fs/promises";
+import { member } from "./authFixture";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page } from "@playwright/test";
@@ -19,15 +20,14 @@ async function mockTalk(page: Page, hasContact = true, largeText = false) {
   let sends = 0;
   const savedChoices: boolean[] = [];
   const requests: string[] = [];
-  const token = "fixture." + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url") + ".fixture";
-  await page.route("**/api/auth/session", route => route.fulfill({ json: { user: { id: "talk-fixture", name: "Maya Example" } } }));
-  await page.route("**/api/access-token", route => route.fulfill({ json: { token } }));
+  await member(page, "talk-fixture", "Maya Example");
   await page.route("http://localhost:8788/api/**", route => {
-    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS" };
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS" };
     const request = route.request();
     const method = request.method();
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
     const path = new URL(request.url()).pathname;
+    if (path === "/api/auth/me") return route.fallback();
     requests.push(method + " " + path);
     if (path === "/api/profile") return route.fulfill({ headers, json: { full_name: "Maya Example" } });
     if (path.endsWith("/preferences")) return route.fulfill({ headers, json: { data: { accessibility: { reduceMotion: true, largeText } } } });

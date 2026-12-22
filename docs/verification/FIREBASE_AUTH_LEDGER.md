@@ -11,7 +11,7 @@ Branch feature/firebase-auth, baseline 0b4b30e. Local commit subject `firebase-a
 - Decisions proposed for review include removing NextAuth, checking revocation on all protected requests, gating legacy handlers, trusted import-only linking, and separately approving durable deletion retries in F3. No approval inferred.
 
 **STOP after F0.** Await approval to start F1. Recheck branch/status and development identity. Present exact migration SQL and wait for separate approval before database changes. Never run a production migration or import here. F2–F4 pending. F5 locked until explicit “start F5”.
-## F1 · SQL approval pending · 2026-12-22
+## F1 · PASS · 2026-12-22
 
 F1 start authorized. Prepared local migration 20261222120000_firebase_uid, integrity test and migration-specific verification. SHA-256 `b8f80fe0ef404c177f12ca6deb9dcfb2cf82d349b1de8d372be4eb3740a081b0`. Migration integrity 11/11. Control plane and read-only runner independently confirmed the pinned development identity. Eight applied migrations, no drift or failures, only the proposed migration pending.
 
@@ -24,11 +24,11 @@ Approval received for the exact SQL. Rechecked the pinned control-plane and data
 - Review pass 2 re-read initialization, middleware, all four protected mounts, legacy isolation, import and migration guards. Verified the approved checksum and staged scope. No outstanding F1 defects found. Node 22 is now the backend minimum for the selected Admin SDK and emulator tooling. The CLI Auth server entry point is internal to the locked development dependency.
 - Final verification on 2026-12-22 passed backend npm run test:unit 309/309, frontend npm test 86/86, and backend scripts/run-dev-integration.mjs 122/122 across ten files, zero skipped. Earlier 126 included four suite containers. Tested token boundaries, revocation, UUID ownership, profile gating, concurrent first login, missing hashes, collision refusal and retry. Scoped post-run counts were zero users, sessions and challenges. The two original development accounts remain unmapped. Staged diff check passed.
 
-Local commit subject `firebase-auth: F1 ? PASS`. Resume at F2 website sign-in. Recheck branch and environment first. No production deployment, push, F2 work or F5 authorization in this phase.
+Local commit subject `firebase-auth: F1 — PASS`. Resume at F2 website sign-in. Recheck branch and environment first. No production deployment, push, F2 work or F5 authorization in this phase.
 
-## F2 ? PASS ? 2026-12-23
+## F2 · PASS · 2026-12-23
 
-Local commit subject `firebase-auth: F2 ? PASS`. Starting point 9bd403f. Website, test harness and documentation only.
+Local commit subject `firebase-auth: F2 — PASS`. Starting point 9bd403f. Website, test harness and documentation only.
 
 - Modular SDK with build-time public configuration, browser persistence, verified profile resolution and client sign-out replaces the Credentials provider, session wrapper, Next registration route, token proxy and cookie coordination. Firebase credentials never enter the registration bootstrap. The transient signup draft is bound to the Firebase user. After it is lost or verification moves devices, the login panel requests the name and adult confirmation again. No adult flag is persisted.
 - New /auth/action consumes verification and reset actions, clears the query and ignores arbitrary continue URLs. Resend has a 60-second cooldown. Protected requests use SDK tokens, reject alternate Axios destinations, and retry GET once on 503 without duplicating wellbeing retries. The change-password screen already uses SDK reauthentication and updatePassword because its NextAuth dependency was removed. Explicit backend revocation remains F3.
@@ -39,9 +39,9 @@ Local commit subject `firebase-auth: F2 ? PASS`. Starting point 9bd403f. Website
 
 Next checkpoint is the F3 deletion retry design. No additional database change is authorized yet. The proposed auth-only queue must be reviewed separately. F5 remains locked.
 
-## F3 ? PASS ? 2026-12-23
+## F3 · PASS · 2026-12-23
 
-Starting point d824186. Local commit subject `firebase-auth: F3 ? PASS`.
+Starting point d824186. Local commit subject `firebase-auth: F3 — PASS`.
 
 - Explicit SQL approval received. Neon MCP confirmed project, branch and endpoint against both control plane and runtime. The table was absent. Applied only 20261223010000_firebase_deletion_jobs through the guarded development Prisma runner, SHA-256 `4c8d7011998bea7b5f04608593d14a7ff78f704f9eda103c2905ac57d85224a6`. Migration and database guard tests 31/31. Columns, defaults and primary key verified. Ten applied migrations. No other table changes.
 - Added recent password sign-in checks, logout-all, password change revocation, shared transactional erasure, provider deletion and a durable retry worker. New profiles cannot bootstrap during a pending deletion. Export replaces loginSessions with only Firebase account creation and last sign-in timestamps. Legacy auth challenge metadata remains. [Proposed privacy diff](FIREBASE_PRIVACY_PROPOSAL.diff) passed git apply --check and remains unapplied.
@@ -49,3 +49,17 @@ Starting point d824186. Local commit subject `firebase-auth: F3 ? PASS`.
 - First review corrected test setup hitting the existing rate limit and a backdated test login predating the emulator account. A startup-order regression in the full suite was fixed by scheduling deletion work before the unchanged emergency email check. Replaced a vacuous legacy session field check with an assertion that export never queries that table. Second disk review confirmed identity selection, lock order, post-commit provider calls, retry claims, metadata allowlist, body validation and privacy scope. Backend 310/310, frontend 86/86, typegen and typecheck passed.
 
 Next is F4 full verification and operator runbook. No deployment authorized. F5 remains locked.
+
+## F4 · PASS · 2026-12-23
+
+Starting point d1e058d. Previous local passes were cb99022 (F0), 9bd403f (F1), d824186 (F2) and d1e058d (F3).
+
+- Verified development endpoint ownership via Neon MCP before the guarded database runs. Full backend integration warm-up succeeded. The first run caught a logout-all boundary failure for a newer session created during the revocation second. Wait until the next second from the request before revoking. Extended the regression to separate the caller and second login. Full rerun passed 126/126 with no skips. Scoped counts were zero synthetic users, sessions, challenges and pending deletion jobs.
+- Backend unit 310/310, frontend unit 86/86. The initial overlapping browser runs exhausted memory. Repeated the affected suites separately with single-concurrency unit workers. Next typegen, TypeScript, production build and standalone bundle tests 2/2 passed. Compiler checks scanned 41 static and 166 server chunks for demo code, Firebase test markers and key material markers.
+- Playwright 68/68 with Chromium and a loopback-only Auth emulator. The signed-in browser fixtures use the actual Firebase login and deterministic app-data responses. Support remained first, focused and visually stable for distress and overwhelmed before and after reload in all four configurations. Consent denial, consent before microphone access, emergency opt-in and delivery via the test adapter were covered across browser, integration and unit suites.
+- UI freeze used an archive of 0b4b30e with isolated port, matching profile fixture and CORS preflight headers. No worktree. Baseline 208 captures, final 216 including the new action page. Guest and member at 360/1280 in light/dark. No horizontal overflow, page errors or serious/critical axe findings. All 160 non-auth comparisons passed with the existing threshold 0.1 and zero allowed differing pixels. 158 were byte-identical. Two 1280 light member redirects (chat, history) differed in PNG bytes and passed the comparator. Login and signup matched 8/8 each. Change password matched four guest screens and added logout-all for members. Forgot, reset and verification changed from codes to links. Existing panel and form classes retained. No stylesheet or public asset changes.
+- Local evidence is ignored under temp/firebase-auth-f4. From frontend use node tests/freeze-diff.mjs ../temp/firebase-auth-f4/baseline ../temp/firebase-auth-f4/final to repeat the comparison. Automatic policy blocked removal of the temporary baseline archive and dependency directory. They remain local and untracked.
+- Independent disk review rechecked the timing fix against the Admin SDK comparison, the browser fixtures and screenshot inventory, styles, migration checksums, environment names, cutover order, rollback risks and privacy diff applicability. The separate operator example in docs/FIREBASE_CUTOVER_RUNBOOK.md passed syntax checking only. Production import, live bcrypt authentication, real email delivery and hosted smoke tests belong to the operator window. No live provider calls, production database access, cloud changes, pushes or merges.
+- Final backend web-only run passed 1/1 with real Express, development Neon, loopback Auth emulator and Chromium. Signup through account deletion passed after the revocation fix. Rechecked zero scoped users, sessions, challenges and jobs.
+
+Local commit subject `firebase-auth: F4 — PASS`. **STOP at F4.** Render and Vercel deployments are required for cutover. The privacy proposal is unapplied. Preserve all legacy auth storage. Wait for production stability confirmation and explicit “start F5”.

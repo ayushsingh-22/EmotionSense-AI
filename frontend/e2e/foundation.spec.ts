@@ -1,3 +1,4 @@
+import { credentials, member } from "./authFixture";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -59,27 +60,16 @@ test("shell landmarks, destinations, theme, skip link and route titles", async (
 
 test("signed-out protected routes gate API work and Log in returns to the requested page", async ({ page }) => {
   test.setTimeout(120_000);
-  let loggedIn = false;
-  let tokenAllowed = false;
+  let tokenAllowed = true;
   const protectedRequests: string[] = [];
-  await page.route("**/api/auth/session", route => route.fulfill({ json: loggedIn ? { user: { id: "library-fixture", name: "Test visitor" } } : {} }));
-  await page.route("**/api/auth/providers", route => route.fulfill({ json: { credentials: { id: "credentials", type: "credentials", name: "Credentials" } } }));
-  await page.route("**/api/auth/csrf", route => route.fulfill({ json: { csrfToken: "fixture" } }));
-  await page.route("**/api/auth/callback/credentials", route => {
-    loggedIn = true;
-    tokenAllowed = true;
-    return route.fulfill({ json: { url: new URL("/auth/login", route.request().url()).href } });
-  });
-  await page.route("**/api/access-token", route => {
-    protectedRequests.push("access-token");
-    const token = "fixture." + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url") + ".fixture";
-    return route.fulfill(tokenAllowed ? { json: { token } } : { status: 401, json: {} });
-  });
+  const account = await credentials();
   await page.route("http://localhost:8788/api/**", route => {
-    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" };
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     const path = new URL(route.request().url()).pathname;
     protectedRequests.push(path);
+    if (path === "/api/auth/me") return route.fulfill({ headers, status: tokenAllowed ? 200 : 401,
+      json: tokenAllowed ? { user: { id: "fixture-user", fullName: "Test visitor" } } : {} });
     if (path.includes("/emergency/check/")) return route.fulfill({ headers, json: { hasEmergencyContact: true } });
     if (path.endsWith("/preferences")) return route.fulfill({ headers, json: { data: { accessibility: {} } } });
     return route.fulfill({ headers, json: { data: [], nextCursor: null } });
@@ -99,8 +89,8 @@ test("signed-out protected routes gate API work and Log in returns to the reques
   await main.getByRole("link", { name: "Log in" }).click();
   await expect(page).toHaveTitle("Log in | MindHaven");
   await expect(main.getByRole("heading", { name: "Log in" })).toBeVisible();
-  await main.getByLabel("Email").fill(["fixture", "example.test"].join("@"));
-  await main.getByLabel("Password", { exact: true }).fill("fixture-only");
+  await main.getByLabel("Email").fill(account.email);
+  await main.getByLabel("Password", { exact: true }).fill(account.password);
   await main.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/library\?source=test$/);
   await expect(main.getByRole("heading", { name: "Activity library" })).toBeVisible();
@@ -111,7 +101,7 @@ test("signed-out protected routes gate API work and Log in returns to the reques
   await page.reload();
   await expect(main.getByRole("heading", { name: "Log in to use your library" })).toBeVisible();
   await expect(main.getByText(/network failure|check your connection/i)).toHaveCount(0);
-  expect(protectedRequests).toContain("access-token");
+  expect(protectedRequests).toContain("/api/auth/me");
   expect(protectedRequests).not.toContain("/api/content");
 });
 
@@ -168,9 +158,7 @@ const catalogueFixture: CatalogueFixture[] = [
 async function mockHomeApi(page: Page, unavailable = false) {
   const now = new Date("2026-12-04T04:00:00Z");
   await page.clock.setFixedTime(now);
-  await page.route("**/api/auth/session", route => route.fulfill({ json: { user: { id: "home-fixture", name: "Maya Example" } } }));
-  const token = "fixture." + Buffer.from(JSON.stringify({ exp: Date.parse("2026-12-05T04:00:00Z") / 1000 })).toString("base64url") + ".fixture";
-  await page.route("**/api/access-token", route => route.fulfill({ json: { token } }));
+  await member(page, "home-fixture", "Maya Example");
   const requireFixture = createRequire(join(process.cwd(), "package.json"));
   const { recommend, RULES_VERSION } = requireFixture("../backend/src/recommendations/engine.js");
   const { reasonText, needsSupport, SUPPORT_BLOCK } = requireFixture("../backend/src/recommendations/reasons.js");
@@ -182,8 +170,9 @@ async function mockHomeApi(page: Page, unavailable = false) {
   const catalogueReads = new Set<string>();
 
   await page.route("http://localhost:8788/api/**", async route => {
-    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, POST, PATCH, OPTIONS" };
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, POST, PATCH, OPTIONS" };
     const request = route.request();
+    if (new URL(request.url()).pathname === "/api/auth/me") return route.fallback();
     const method = request.method();
     const url = new URL(request.url());
     const path = url.pathname;
@@ -415,9 +404,7 @@ test.describe("Home hub redesign", () => {
 });
 
 async function mockSignedInSession(page: Page) {
-  await page.route("**/api/auth/session", route => route.fulfill({ json: { user: { id: "fixture-user", name: "Test visitor" } } }));
-  const token = "fixture." + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url") + ".fixture";
-  await page.route("**/api/access-token", route => route.fulfill({ json: { token } }));
+  await member(page, "fixture-user", "Test visitor");
 }
 
 test("saved accessibility preferences apply across routes and update when saved", async ({ page }) => {
@@ -425,8 +412,9 @@ test("saved accessibility preferences apply across routes and update when saved"
   await mockSignedInSession(page);
   let accessibility = { reduceMotion: true, largeText: true };
   await page.route("http://localhost:8788/api/**", async route => {
-    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, PUT, OPTIONS" };
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, PUT, OPTIONS" };
     const request = route.request();
+    if (new URL(request.url()).pathname === "/api/auth/me") return route.fallback();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (request.url().endsWith("/preferences")) {
       if (request.method() === "PUT") accessibility = request.postDataJSON().accessibility;
@@ -457,8 +445,9 @@ test("distress suggestions keep support first and focused inside the foundation 
   await mockSignedInSession(page);
   const recommendationRequests: unknown[] = [];
   await page.route("http://localhost:8788/api/**", route => {
-    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, POST, OPTIONS" };
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, POST, OPTIONS" };
     const request = route.request();
+    if (new URL(request.url()).pathname === "/api/auth/me") return route.fallback();
     const path = new URL(request.url()).pathname;
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (path === "/api/me/recommendations" && request.method() === "POST") {

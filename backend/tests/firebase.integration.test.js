@@ -118,6 +118,8 @@ test('import previews, preserves verification, resumes and never overwrites coll
 test('logout-all revokes two emulator devices and permits a fresh login', async () => {
   const { token, login } = await emulatorUser(email());
   await call(token, data).expect(200);
+  // The calling session must predate the second device by at least one clock tick.
+  await new Promise(resolve => setTimeout(resolve, 1100));
   const other = await login();
   await me(other).expect(200);
   await request(app).post('/api/auth/logout-all').set('Authorization', 'Bearer ' + token).send({}).expect(200);

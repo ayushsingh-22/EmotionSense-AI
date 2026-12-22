@@ -108,9 +108,10 @@ export function createFirebaseIdentity({ db, auth, transactionOptions }) {
   }
   router.post('/logout-all', requireAuth, limit(req => req.userId), async (req, res) => {
     try {
-      // Firebase revocation timestamps are second-granular.
-      const wait = (req[identity].authTime + 1) * 1000 - Date.now();
-      if (wait > 0) await new Promise(resolve => setTimeout(resolve, Math.min(1100, wait + 50)));
+      // Firebase compares auth_time < validSince in whole seconds. Another
+      // device may have logged in more recently than this caller.
+      const cutoff = Math.floor(Date.now() / 1000) + 1;
+      await new Promise(resolve => setTimeout(resolve, cutoff * 1000 - Date.now() + 50));
       await auth.revokeRefreshTokens(req[identity].uid);
       return res.json({ success: true });
     } catch { return unavailable(res); }
