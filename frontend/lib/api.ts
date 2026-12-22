@@ -1,8 +1,8 @@
-import { inDemo } from './demoSession';
+import { clearSuggestions } from './suggestionCache';
+import { inDemo } from '@/lib/demoSession';
 import axios from 'axios';
 import { requestVoiceConsent } from './voiceConsent';
-import { safeVoiceDiagnostic } from './voiceDiagnostics';
-import { withCache, PerformanceMonitor } from './performance';
+import { PerformanceMonitor } from './performance';
 import type {
   ChatMessageResult,
   VoiceMessageResult,
@@ -49,7 +49,7 @@ export const clearBackendToken = () => {
 };
 
 export const getBackendAuthToken = async (forceRefresh = false): Promise<string> => {
-  if (inDemo()) throw new Error('Demo sessions have no backend access.');
+  if (process.env.NODE_ENV === 'development' && inDemo()) throw new Error('Demo sessions have no backend access.');
   if (!forceRefresh && cachedToken && cachedToken.expiresAt - Date.now() > 30_000) {
     return cachedToken.token;
   }
@@ -57,6 +57,7 @@ export const getBackendAuthToken = async (forceRefresh = false): Promise<string>
     const obtain = () => fetch('/api/access-token', { credentials: 'same-origin', cache: 'no-store' })
       .then(async (res) => {
         if (res.status === 401) {
+          clearSuggestions();
           clearBackendToken();
           window.dispatchEvent(new Event(backendLoginRequiredEvent));
           throw new LoginRequiredError();
@@ -64,8 +65,11 @@ export const getBackendAuthToken = async (forceRefresh = false): Promise<string>
         if (!res.ok) throw new Error(`Not authenticated (${res.status})`);
         const data = (await res.json()) as { token: string };
         const payload=JSON.parse(atob(data.token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
-        if(typeof payload.exp!=='number') throw new Error('Invalid access token');
-        cachedToken = { token: data.token, expiresAt: payload.exp * 1000 };
+        const expiresAt = payload.exp * 1000;
+        if (typeof payload.exp !== 'number' || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+          throw new Error('Invalid access token');
+        }
+        cachedToken = { token: data.token, expiresAt };
         return data.token;
       })
       ;
@@ -84,7 +88,7 @@ export const authHeaders = async (): Promise<Record<string, string>> => {
 };
 
 api.interceptors.request.use(async (config) => {
-  if (inDemo()) {
+  if (process.env.NODE_ENV === 'development' && inDemo()) {
     config.adapter = (await import('./demoApi')).demoAdapter;
     return config;
   }
@@ -98,11 +102,9 @@ api.interceptors.request.use(
   (config) => {
     const requestId = `${config.method?.toUpperCase()}-${config.url}`;
     PerformanceMonitor.start(requestId);
-    console.log(`[API Request] ${requestId}`);
     return config;
   },
   (error) => {
-    console.error('[API Request Error]', error instanceof Error ? error.name : 'Unknown error');
     return Promise.reject(error);
   }
 );
@@ -121,6 +123,7 @@ api.interceptors.response.use(
       original._voiceConsentRetried=true;
       if(await requestVoiceConsent()) return api.request(original);
     }
+    if (error.response?.status === 401) clearSuggestions();
     if (error.response?.status === 401 && original && !original._retried) {
       original._retried = true;
       clearBackendToken();
@@ -133,9 +136,6 @@ api.interceptors.response.use(
     }
     const requestId = `${error.config?.method?.toUpperCase()}-${error.config?.url}`;
     PerformanceMonitor.end(requestId);
-    const status = error.response?.status ?? 'network failure';
-    if (isRecoverableApiError(error)) console.warn('[API temporarily unavailable]', status);
-    else console.error('[API Response Error]', status);
     return Promise.reject(error);
   }
 );
@@ -165,22 +165,22 @@ export const sendChatMessage = async (
   sessionId?: string,
   includeAudio = false
 ): Promise<ChatMessageResult> => {
-  const response = await api.post<{ 
-    success: boolean; 
+  const response = await api.post<{
+    success: boolean;
     data?: ChatMessageResult;
     error?: string;
-  }>('/api/chat/message', { 
-    message, 
+  }>('/api/chat/message', {
+    message,
     userId,
     sessionId,
     includeAudio,
     memoryLength: 10
   });
-  
+
   if (!response.data.success || !response.data.data) {
     throw new Error(response.data.error || 'Failed to send chat message');
   }
-  
+
   return response.data.data;
 };
 
@@ -212,13 +212,14 @@ export const sendChatMessageStream = async (
 ): Promise<void> => {
   const baseURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
-  if (inDemo()) return (await import('./demoApi')).demoReply(message, sessionId, callbacks);
+  if (process.env.NODE_ENV === 'development' && inDemo()) return (await import('./demoApi')).demoReply(message, sessionId, callbacks);
   const response = await fetch(`${baseURL}/api/chat/message/stream`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ message, userId, sessionId, includeAudio, memoryLength: 10 }),
   });
 
+  if (response.status === 401) clearSuggestions();
   if (!response.ok || !response.body) {
     callbacks.onError(`Request failed with status ${response.status}`);
     return;
@@ -265,7 +266,6 @@ export const sendChatMessageStream = async (
     }
   };
 
-  // eslint-disable-next-line no-constant-condition
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -325,7 +325,7 @@ export const sendVoiceMessageStream = async (
 ): Promise<void> => {
   const baseURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
-  if (inDemo()) {
+  if (process.env.NODE_ENV === 'development' && inDemo()) {
     const transcript = 'Sample voice message: I want to slow down today.';
     callbacks.onTranscript(transcript);
     return (await import('./demoApi')).demoReply(transcript, sessionId, callbacks);
@@ -343,11 +343,11 @@ export const sendVoiceMessageStream = async (
   });
 
   let response:Response;
-  try{response=await send()}catch{console.error('[Voice diagnostic]',{stage:'transport'});throw new Error('Voice connection failed')}
-  if(response.status===403){const body=await response.clone().json().catch(()=>null);if(body?.error?.code==='CONSENT_REQUIRED' && await requestVoiceConsent()){try{response=await send()}catch{console.error('[Voice diagnostic]',{stage:'transport'});throw new Error('Voice connection failed')}}}
+  try{response=await send()}catch{throw new Error('Voice connection failed')}
+  if(response.status===403){const body=await response.clone().json().catch(()=>null);if(body?.error?.code==='CONSENT_REQUIRED' && await requestVoiceConsent()){try{response=await send()}catch{throw new Error('Voice connection failed')}}}
 
+  if (response.status === 401) clearSuggestions();
   if (!response.ok || !response.body) {
-    console.error('[Voice diagnostic]',{stage:'request',status:response.status});
     callbacks.onError(`Request failed with status ${response.status}`);
     return;
   }
@@ -389,13 +389,11 @@ export const sendVoiceMessageStream = async (
     } else if (eventName === 'done') {
       callbacks.onDone(parsed as VoiceMessageResult);
     } else if (eventName === 'error') {
-      const err = parsed as { error?: string; details?: string; diagnostic?:unknown };
-      const diagnostic=safeVoiceDiagnostic(err.diagnostic);if(diagnostic)console.error('[Voice diagnostic]',diagnostic);
+      const err = parsed as { error?: string; details?: string };
       callbacks.onError(err.details || err.error || 'Unknown streaming error');
     }
   };
 
-  // eslint-disable-next-line no-constant-condition
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -486,7 +484,7 @@ export const sendVoiceMessage = async (
   formData.append('transcript', transcript);
   formData.append('userId', userId);
   formData.append('language', language);
-  
+
   if (sessionId) {
     formData.append('sessionId', sessionId);
   }
@@ -551,8 +549,7 @@ export const fetchEmergencyContactStatus = async (userId: string): Promise<boole
 export const hasEmergencyContact = async (userId: string): Promise<boolean> => {
   try {
     return await fetchEmergencyContactStatus(userId);
-  } catch (error) {
-    if (!(error instanceof LoginRequiredError) && !isRecoverableApiError(error)) console.error('Unable to check emergency contact status.');
+  } catch {
     return false;
   }
 };
@@ -566,8 +563,7 @@ export const getEmergencyContact = async (userId: string): Promise<EmergencyCont
       `/api/emergency/${userId}`
     );
     return response.data.data;
-  } catch (error) {
-    console.error('Error fetching emergency contact:', error);
+  } catch {
     return null;
   }
 };
@@ -576,15 +572,10 @@ export const getEmergencyContact = async (userId: string): Promise<EmergencyCont
  * Delete emergency contact
  */
 export const deleteEmergencyContact = async (userId: string): Promise<boolean> => {
-  try {
-    const response = await api.delete<{ success: boolean }>(
-      `/api/emergency/${userId}`
-    );
-    return response.data.success;
-  } catch (error) {
-    console.error('Error deleting emergency contact:', error);
-    throw error;
-  }
+  const response = await api.delete<{ success: boolean }>(
+    `/api/emergency/${userId}`
+  );
+  return response.data.success;
 };
 
 // ============================================================================
@@ -628,16 +619,11 @@ const generatedJournal=(journal:JournalEntry):JournalEntry=>({...journal,id:jour
  * Get today's journal entry
  */
 export const getJournalToday = async (userId: string): Promise<JournalEntry | null> => {
-  try {
-    const response = await api.get<{ success: boolean; data: JournalEntry | null }>(
-      '/api/journal/today',
-      { params: { userId } }
-    );
-    return response.data.data ? generatedJournal(response.data.data) : null;
-  } catch (error) {
-    console.error('Error fetching today\'s journal:', error);
-    throw error;
-  }
+  const response = await api.get<{ success: boolean; data: JournalEntry | null }>(
+    '/api/journal/today',
+    { params: { userId } }
+  );
+  return response.data.data ? generatedJournal(response.data.data) : null;
 };
 
 /**
@@ -647,16 +633,11 @@ export const getJournalList = async (
   userId: string,
   limit: number = 30
 ): Promise<JournalEntry[]> => {
-  try {
-    const response = await api.get<{ success: boolean; data: { journals: JournalEntry[] } }>(
-      '/api/journal/list',
-      { params: { userId, limit } }
-    );
-    return response.data.data.journals.map(generatedJournal);
-  } catch (error) {
-    console.error('Error fetching journal list:', error);
-    throw error;
-  }
+  const response = await api.get<{ success: boolean; data: { journals: JournalEntry[] } }>(
+    '/api/journal/list',
+    { params: { userId, limit } }
+  );
+  return response.data.data.journals.map(generatedJournal);
 };
 
 /**
@@ -666,16 +647,11 @@ export const getJournalByDate = async (
   userId: string,
   date: string
 ): Promise<JournalEntry | null> => {
-  try {
-    const response = await api.get<{ success: boolean; data: JournalEntry | null }>(
-      `/api/journal/${date}`,
-      { params: { userId } }
-    );
-    return response.data.data ? generatedJournal(response.data.data) : null;
-  } catch (error) {
-    console.error('Error fetching journal by date:', error);
-    throw error;
-  }
+  const response = await api.get<{ success: boolean; data: JournalEntry | null }>(
+    `/api/journal/${date}`,
+    { params: { userId } }
+  );
+  return response.data.data ? generatedJournal(response.data.data) : null;
 };
 
 /**
@@ -686,47 +662,36 @@ export const generateJournal = async (
   date?: string,
   force?: boolean
 ): Promise<JournalEntry | null> => {
-  try {
-    const response = await api.post<{ 
-      success: boolean; 
-      data?: JournalEntry;
-      skipped?: boolean;
-      reason?: string;
-      message?: string;
-    }>(
-      '/api/journal/generate',
-      { userId, date, force }
-    );
-    
-    if (response.data.skipped) {
-      console.log(`Journal generation skipped: ${response.data.reason}`);
-      return null;
-    }
-    
-    return response.data.data ? generatedJournal(response.data.data) : null;
-  } catch (error) {
-    console.error('Error generating journal:', error);
-    throw error;
+  const response = await api.post<{
+    success: boolean;
+    data?: JournalEntry;
+    skipped?: boolean;
+    reason?: string;
+    message?: string;
+  }>(
+    '/api/journal/generate',
+    { userId, date, force }
+  );
+
+  if (response.data.skipped) {
+    return null;
   }
+
+  return response.data.data ? generatedJournal(response.data.data) : null;
 };
 
 /**
  * Refresh today's journal by recalculating from today's chat messages
  */
 export const refreshTodayJournal = async (userId: string): Promise<JournalEntry> => {
-  try {
-    const response = await api.post<{ success: boolean; data?: JournalEntry; error?: string; messageCount?: number }>(
-      '/api/journal/refresh',
-      { userId }
-    );
-    
-    if (!response.data.success || !response.data.data) {
-      throw new Error(response.data.error || 'Failed to refresh journal');
-    }
-    
-    return generatedJournal(response.data.data);
-  } catch (error) {
-    console.error('Error refreshing journal:', error);
-    throw error;
+  const response = await api.post<{ success: boolean; data?: JournalEntry; error?: string; messageCount?: number }>(
+    '/api/journal/refresh',
+    { userId }
+  );
+
+  if (!response.data.success || !response.data.data) {
+    throw new Error(response.data.error || 'Failed to refresh journal');
   }
+
+  return generatedJournal(response.data.data);
 };

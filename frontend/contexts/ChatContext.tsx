@@ -43,10 +43,12 @@ function ChatStateProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { toast } = useToast();
 
+  const userId = user?.id;
+
   // Start new chat session (request from backend)
   // Requires an emergency contact on file first — chat cannot start without one.
   const startNewSession = useCallback(async () => {
-    if (!user?.id) {
+    if (!userId) {
       toast({
         title: 'Error',
         description: 'User not authenticated',
@@ -55,30 +57,29 @@ function ChatStateProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
-      const hasContact = await hasEmergencyContact(user.id);
+      const hasContact = await hasEmergencyContact(userId);
       if (!hasContact) {
         setNeedsEmergencyContact(true);
         return;
       }
       setNeedsEmergencyContact(false);
-      const { id: newSessionId } = await createChatSession(user.id);
+      const { id: newSessionId } = await createChatSession(userId);
       setCurrentSessionId(newSessionId);
       setMessages([]);
-    } catch (error) {
-      console.error('Failed to create session:', error);
+    } catch {
       toast({
         title: 'Error',
         description: 'Failed to create new chat session',
         variant: 'destructive',
       });
     }
-  }, [user?.id, toast]);
+  }, [userId, toast]);
 
   // Shared gate used by both text and voice sending: returns an existing
   // session id, or creates one after confirming an emergency contact is on
   // file. Returns null (and flips needsEmergencyContact) if blocked.
   const ensureSessionReady = useCallback(async (): Promise<string | null> => {
-    if (!user?.id) {
+    if (!userId) {
       toast({
         title: 'Error',
         description: 'User not authenticated',
@@ -90,18 +91,17 @@ function ChatStateProvider({ children }: { children: React.ReactNode }) {
       return currentSessionId;
     }
     try {
-      const hasContact = await hasEmergencyContact(user.id);
+      const hasContact = await hasEmergencyContact(userId);
       if (!hasContact) {
         setNeedsEmergencyContact(true);
         return null;
       }
       setNeedsEmergencyContact(false);
-      const { id: newSessionId } = await createChatSession(user.id);
+      const { id: newSessionId } = await createChatSession(userId);
       setCurrentSessionId(newSessionId);
       setMessages([]);
       return newSessionId;
-    } catch (error) {
-      console.error('Failed to create session:', error);
+    } catch {
       toast({
         title: 'Error',
         description: 'Failed to create new chat session',
@@ -109,7 +109,7 @@ function ChatStateProvider({ children }: { children: React.ReactNode }) {
       });
       return null;
     }
-  }, [user?.id, currentSessionId, toast]);
+  }, [userId, currentSessionId, toast]);
 
   // Keep the draft and let the user choose when to retry.
   const onEmergencyContactAdded = useCallback(() => {
@@ -125,11 +125,11 @@ function ChatStateProvider({ children }: { children: React.ReactNode }) {
 
   // Load chat history for a specific session
   const loadChatHistory = useCallback(async (sessionId?: string) => {
-    if (!user?.id || !sessionId) return false;
+    if (!userId || !sessionId) return false;
     setIsLoading(true);
     try {
       const { getChatMessages } = await import('@/lib/api');
-      const data = await getChatMessages(sessionId, user.id);
+      const data = await getChatMessages(sessionId, userId);
       setCurrentSessionId(sessionId);
       setMessages(data.messages || []);
       return true;
@@ -139,12 +139,12 @@ function ChatStateProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  }, [user?.id, toast]);
+  }, [userId, toast]);
 
   const loadExistingSession = useCallback(async (sessionId: string) => {
-    if (!user?.id) return false;
+    if (!userId) return false;
     return sessionId === currentSessionId || loadChatHistory(sessionId);
-  }, [user?.id, currentSessionId, loadChatHistory]);
+  }, [userId, currentSessionId, loadChatHistory]);
 
   // Send message (SIMPLIFIED - backend handles all data persistence)
   const sendMessage = useCallback(async (content: string) => {
@@ -189,7 +189,6 @@ function ChatStateProvider({ children }: { children: React.ReactNode }) {
     setMessages(prev => [...prev, userMessage, assistantMessage]);
 
     try {
-      console.log('🚀 Streaming chat message from backend...');
 
       await sendChatMessageStream(content, user.id, sessionId!, false, {
         onToken: (text) => {
@@ -236,7 +235,6 @@ function ChatStateProvider({ children }: { children: React.ReactNode }) {
         onError: () => { throw new Error('Chat stream failed'); },
       });
 
-      console.log('✅ Messages updated in frontend state');
       return true;
 
     } catch (error) {
@@ -245,11 +243,10 @@ function ChatStateProvider({ children }: { children: React.ReactNode }) {
 
       throw error;
     } finally {
-      console.log('🏁 Resetting loading states...');
       setIsLoading(false);
       setIsTyping(false);
     }
-  }, [user, currentSessionId, toast, ensureSessionReady]);
+  }, [user, ensureSessionReady]);
 
   // Play audio using TTS (with browser fallback)
   const playAudio = useCallback(async (text: string) => {
@@ -278,12 +275,10 @@ function ChatStateProvider({ children }: { children: React.ReactNode }) {
           
           utterance.onend = () => {
             setIsPlayingAudio(false);
-            console.log('✅ Browser TTS audio playback completed');
           };
           
           utterance.onerror = () => {
             setIsPlayingAudio(false);
-            console.error('❌ Browser TTS audio playback error');
             toast({
               title: 'Audio Error',
               description: 'Browser text-to-speech failed.',
@@ -292,14 +287,12 @@ function ChatStateProvider({ children }: { children: React.ReactNode }) {
           };
           
           speechSynthesis.speak(utterance);
-          console.log('🎵 Browser TTS audio playback started');
           
         } else {
           throw new Error('Speech synthesis not supported');
         }
-      } catch (error) {
+      } catch {
         setIsPlayingAudio(false);
-        console.error('❌ Browser TTS Error:', error);
         toast({
           title: 'Audio Not Available',
           description: 'Text-to-speech is not supported in this browser.',
@@ -310,9 +303,8 @@ function ChatStateProvider({ children }: { children: React.ReactNode }) {
 
     try {
       setIsPlayingAudio(true);
-      console.log('🔊 Attempting to generate audio...');
       
-      if (inDemo()) return playAudioBrowser(text);
+      if (process.env.NODE_ENV === 'development' && inDemo()) return playAudioBrowser(text);
       // First try the backend TTS service
       try {
         const audioBlob = await textToSpeech(text);
@@ -322,29 +314,24 @@ function ChatStateProvider({ children }: { children: React.ReactNode }) {
         audio.onended = () => {
           setIsPlayingAudio(false);
           URL.revokeObjectURL(audioUrl);
-          console.log('✅ Backend TTS audio playback completed');
         };
         
         audio.onerror = () => {
           setIsPlayingAudio(false);
           URL.revokeObjectURL(audioUrl);
-          console.error('❌ Backend TTS audio playback error');
           // Fall back to browser TTS
           playAudioBrowser(text);
         };
 
         await audio.play();
-        console.log('🎵 Backend TTS audio playback started');
         return;
         
-      } catch (backendError) {
-        console.warn('⚠️ Backend TTS failed, falling back to browser TTS:', backendError);
+      } catch {
         // Fall back to browser's built-in speech synthesis
         playAudioBrowser(text);
       }
       
-    } catch (error: unknown) {
-      console.error('❌ TTS Error:', error);
+    } catch {
       setIsPlayingAudio(false);
       
       toast({

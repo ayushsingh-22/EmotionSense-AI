@@ -49,7 +49,7 @@ export function DataExportSettings() {
       <p className="text-sm text-muted-foreground">{EXPORT_SUMMARY}</p>
       {!open ? (
         <Button type="button" onClick={async () => {
-          if (inDemo()) {
+          if (process.env.NODE_ENV === 'development' && inDemo()) {
             const { demoExport } = await import('@/lib/demoApi');
             saveBlob(demoExport(), 'mindhaven-demo.json');
             setMessage('Downloaded demo data.');

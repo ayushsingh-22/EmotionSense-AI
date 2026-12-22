@@ -1,6 +1,6 @@
 > Historical documentation: authentication and data-access sections below describe a retired setup. See `docs/DEPLOYMENT_ENV.md` at the repository root for the current deployment configuration.
 
-# 🎭 EmotionSense AI - Contextual Emotion Chat Platform
+# 🎭 MindHaven - Contextual Emotion Chat Platform
 
 A cutting-edge emotion detection and AI chat platform that analyzes emotions from text and voice, provides contextual AI responses, and maintains conversational memory across sessions.
 

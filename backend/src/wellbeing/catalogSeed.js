@@ -1,3 +1,12 @@
+// A static object has one DB identity, even when a development item reuses it.
+export function linkStarterAssets(development, starter) {
+  return { ...development, items: development.items.map(item => {
+    const source = starter.items.find(x => x.audio.path === item.audio.path && x.image.path === item.image.path);
+    if (!source) throw new Error('Development assets must match an owned starter pair');
+    return { ...item, image: source.image, audio: { ...source.audio, durationSeconds: source.durationSeconds } };
+  }) };
+}
+
 ﻿export async function syncCatalog(db,catalog,{apply=false,report=()=>{}}={}) {
  for(const item of catalog.items){
   const wanted={id:item.id,title:item.title,description:item.description,contentType:item.type,language:item.language,durationSeconds:item.durationSeconds,needTags:item.needTags,suitabilityTags:item.suitabilityTags,status:item.status,reviewVersion:item.reviewVersion,mediaAssetId:item.audio.id,imageAssetId:item.image.id};
@@ -6,7 +15,7 @@
   report(`${old?(changed.length?'UPDATE':'UNCHANGED'):'CREATE'} content ${item.id}: ${changed.join(',')||'no changes'}`);
   const assets=[];
   for(const [kind,a] of [['audio',item.audio],['image',item.image]]){
-   const data={storageProvider:'static_web',objectKey:a.path,mimeType:a.mimeType,visibility:'public',licenseNote:[a.sourceUrl,a.license,a.attribution].filter(Boolean).join(' | '),durationSeconds:kind==='audio'?item.durationSeconds:null};
+   const data={storageProvider:'static_web',objectKey:a.path,mimeType:a.mimeType,visibility:'public',licenseNote:[a.sourceUrl,a.license,a.attribution].filter(Boolean).join(' | '),durationSeconds:kind==='audio'?(a.durationSeconds ?? item.durationSeconds):null};
    const prior=await db.mediaAsset.findUnique({where:{id:a.id},select:Object.fromEntries(Object.keys(data).map(k=>[k,true]))});
    const fields=prior?Object.keys(data).filter(k=>JSON.stringify(prior[k])!==JSON.stringify(data[k])):Object.keys(data);
    assets.push({a,data,fields});report(`${prior?(fields.length?'UPDATE':'UNCHANGED'):'CREATE'} asset ${a.id}: ${fields.join(',')||'no changes'}`);

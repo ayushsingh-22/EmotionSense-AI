@@ -14,6 +14,32 @@ const google = ({ token = { status: 200, body: { access_token: 'fake-access', ex
   const r = url.includes('oauth2') ? token : send;
   return { ok: r.status < 400, status: r.status, json: async () => r.body ?? {} };
 };
+test('Resend refuses unsafe headers before transport', async () => {
+  let calls = 0;
+  const message = { to: EMAIL, subject: 'Check', text: 'Fixture' };
+  for (const key of ['from', 'to', 'subject']) {
+    const bad = 'x\r\nBcc: hidden';
+    const adapter = createResendEmail({ apiKey: randomUUID(), from: key === 'from' ? bad : SENDER,
+      fetchImpl: async () => { calls++; return { ok: true }; } });
+    await assert.rejects(adapter.send({ ...message, [key]: bad }), { reasonCode: 'EMAIL_REJECTED' });
+  }
+  assert.equal(calls, 0);
+});
+
+test('Resend backs off with one delivery key and stops retries on withdrawal', async () => {
+  const delays = [], keys = [];
+  const adapter = createResendEmail({ apiKey: randomUUID(), from: SENDER, sleep: async n => delays.push(n),
+    fetchImpl: async (_, opts) => {
+      keys.push(opts.headers['Idempotency-Key']);
+      return { ok: false, status: 503 };
+    } });
+  const result = await adapter.send({ to: EMAIL, subject: 'Check', text: 'Fixture' },
+    { beforeAttempt: async () => keys.length < 2 });
+  assert.deepEqual(result, { accepted: false, stopped: true });
+  assert.deepEqual(delays, [250, 500]);
+  assert.ok(keys[0] && keys.length === 2 && keys[0] === keys[1]);
+});
+
 function app(email) {
   const prisma = { user: { create: async ({ data }) => ({ id: 'u1', ...data, emailVerifiedAt: null }), findUnique: async () => null } };
   const services = { passwords: createPasswordService({ cost: 4 }), tokens: {}, sessions: {}, challenges: { issue: async () => ({ code: '424242' }) }, email };

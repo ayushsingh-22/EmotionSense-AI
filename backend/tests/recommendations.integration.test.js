@@ -149,3 +149,27 @@ test('account deletion cascades runs and items', async () => {
   assert.equal(await prisma.recommendationRun.count({ where: { id: run.runId } }), 0);
   assert.equal(await prisma.recommendationItem.count({ where: { recommendationRunId: run.runId } }), 0);
 });
+
+for (const [label, input, expected] of [
+  ['flag', { distress: true }, true],
+  ['feeling', { feeling: 'overwhelmed' }, true],
+  ['both', { distress: true, feeling: 'overwhelmed' }, true],
+  ['neither', { feeling: 'calm' }, false]
+]) test('combined recommendation safety: ' + label, async () => {
+  const response = await as(appFresh(), tokenA).post('/api/me/recommendations', input);
+  assert.equal(response.status, 201);
+  const data = response.body.data;
+  assert.equal(Boolean(data.support), expected);
+  assert.ok(data.items.length > 0);
+  assert.ok(Object.keys(data).indexOf('support') < Object.keys(data).indexOf('items'));
+  for (const item of data.items) {
+    assert.ok(item.durationSeconds >= 60 && item.reason);
+    assert.equal(item.reasonCodes.includes('grounding'), expected);
+    if (expected) {
+      assert.ok(['breathing','meditation'].includes(item.type));
+      assert.match(item.reason, /^A short, (steady breathing guide|quiet pause)/);
+    }
+  }
+  const stored = await prisma.recommendationRun.findUnique({ where: { id: data.runId }, include: { items: true } });
+  assert.doesNotMatch(JSON.stringify(stored), /distress|overwhelmed|grounding/);
+});

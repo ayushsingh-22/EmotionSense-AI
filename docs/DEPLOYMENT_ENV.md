@@ -152,3 +152,17 @@ Remove `SMTP_*`, `GMAIL_EMAIL`, `GMAIL_APP_PASSWORD`, `OUTLOOK_*`, `SENDGRID_*`,
 Gmail is the default production email provider; Resend is optional and requires a verified sender domain. POST `/api/internal/journal/run` with `Authorization: Bearer <CRON_SECRET>`; it returns 202 and runs asynchronously using the direct connection for its advisory lock.
 
 The protected `GET /api/internal/client-ip` endpoint accepts the same `CRON_SECRET` bearer credential and reports the resolved IP, forwarded-entry count and trusted hop count.
+
+## Catalog, local tools and verification
+
+- `PUBLIC_MEDIA_BASE_URL` supplies the public media origin. Use HTTPS outside development.
+- `EXPECTED_NEON_BRANCH_ID` pins development database checks to the approved branch.
+- `FFMPEG_PATH` and `FFPROBE_PATH` select local executables when generating starter media.
+- `PLAYWRIGHT_CHROMIUM_PATH` optionally selects the browser executable for local checks.
+- `MINDHAVEN_FREEZE_DIR` enables the route capture suite and selects its local output directory.
+- `PLAYWRIGHT_REDESIGN_SCREENSHOT_DIR`, `PLAYWRIGHT_SCREENSHOT_DIR` and `PLAYWRIGHT_TALK_SCREENSHOT_DIR` optionally save browser test images.
+- `RUN_AUTH_DB_TESTS` and `RUN_COLD_AUTH_PROBE` opt into guarded development tests. Leave both unset on deployed services.
+- `PUBLIC_LABEL` and `TEST_PROVIDER_API_KEY` are test fixtures for redaction checks. No deployment configuration is required.
+- `BASE` selects the local frontend origin for the authentication abuse test.
+- `TEMP` and `NODE_EXTRA_CA_CERTS` are used by the Windows development launcher for the temporary certificate bundle.
+- `CI` makes the repository hygiene test require a Git checkout on a continuous integration runner.

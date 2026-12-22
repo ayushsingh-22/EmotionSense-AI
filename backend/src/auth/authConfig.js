@@ -1,3 +1,4 @@
+import { PASSWORD_MIN_LENGTH } from '../../../contracts/passwordPolicy.mjs';
 // Called explicitly by the future route composition; importing does not initialize services.
 export function readAuthConfig(env = process.env) {
   const integer = (key, fallback, min, max) => {
@@ -7,7 +8,7 @@ export function readAuthConfig(env = process.env) {
   };
   return {
     bcryptCost: integer('AUTH_BCRYPT_COST', 12, 4, 16),
-    passwordMinLength: integer('AUTH_PASSWORD_MIN_LENGTH', 12, 8, 72),
+    passwordMinLength: PASSWORD_MIN_LENGTH,
     accessTtlSeconds: integer('AUTH_ACCESS_TTL_SECONDS', 900, 1, 900),
     challengeTtlMs: integer('AUTH_CHALLENGE_TTL_SECONDS', 600, 1, 600) * 1000,
     transactionOptions: {

@@ -2,6 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { Prisma } from '@prisma/client';
 import express from 'express';
 import request from 'supertest';
 import prisma from '../src/lib/prisma.js';
@@ -44,7 +45,8 @@ async function seed(user, tag) {
   await prisma.alertLog.create({ data: { userId: user.id, alertType: 'emergency_dispatch', contactEmail: `${tag.toLowerCase()}-contact${suffix}`, messageExcerpt: `${tag}-EXCERPT`, additionalData: { status: 'accepted', alertSent: true } } });
   await prisma.safetyAlert.create({ data: { userId: user.id, messageText: `${tag}-SAFETY-TEXT`, alertSent: false } });
   await prisma.masterUserActivity.create({ data: { userId: user.id, sessionId: session.id, activityType: 'chat_message', role: 'user', source: 'test', content: `${tag}-ACTIVITY-LOG`, emotionData: { emotion: 'joy', token: 'MUST-NOT-EXPORT' }, localDate: '2026-11-01' } });
-  await prisma.recommendationRun.create({ data: { userId: user.id, rulesVersion: `${tag}-RULES`, items: { create: [{ contentItemId: contentId, position: 1, reasonCode: 'fixture' }] } } });
+  await prisma.emotionFlowSegment.create({ data: { userId: user.id, date: '2026-11-01', summary: tag + '-FLOW' } });
+  await prisma.recommendationRun.create({ data: { userId: user.id, rulesVersion: `${tag}-RULES`, items: { create: [{ contentItemId: contentId, position: 1, reasonCode: 'fixture', activitySessionId: activity.id, selectedAt: finished }] } } });
   return session;
 }
 
@@ -57,6 +59,7 @@ before(async () => {
   contentId = randomUUID();
   await prisma.contentItem.create({ data: { id: contentId, title: 'Export fixture', contentType: 'breathing', language: 'en', status: 'published' } });
   await seed(a, 'A'); await seed(b, 'B');
+  await services.challenges.issue({ userId: a.id, purpose: 'reset_password' });
   tokenA = (await services.sessions.create({ userId: a.id, deviceLabel: 'A-DEVICE' })).accessToken;
   tokenB = (await services.sessions.create({ userId: b.id, deviceLabel: 'B-DEVICE' })).accessToken;
   tokenEmpty = (await services.sessions.create({ userId: empty.id })).accessToken;
@@ -101,6 +104,9 @@ test('export contains all of A\'s sections and nothing of B\'s', async () => {
   assert.deepEqual(doc.activityLog.map(x => x.content), ['A-ACTIVITY-LOG']);
   assert.deepEqual(doc.recommendations.map(x => x.rulesVersion), ['A-RULES']);
   assert.equal(doc.recommendations[0].items[0].contentItemId, contentId);
+  assert.equal(doc.recommendations[0].items[0].activitySessionId, doc.activitySessions[0].id);
+  assert.equal(doc.generatedJournals.emotionFlowSegments[0].summary, 'A-FLOW');
+  assert.deepEqual(doc.authChallenges.map(row => row.purpose), ['reset_password']);
   assert.ok(doc.loginSessions.length >= 1 && doc.loginSessions.every(x => x.deviceLabel === 'A-DEVICE'));
   assert.ok(doc.loginSessions.some(x => x.active));
 });
@@ -162,4 +168,33 @@ test('account with no data exports a valid, empty file', async () => {
   const doc = JSON.parse(r.text);
   assert.equal(doc.preferences, null); assert.equal(doc.emergencyContact, null);
   for (const list of [doc.consentHistory, doc.moodCheckins, doc.journals, doc.chat.sessions, doc.emotionAnalyses, doc.activitySessions, doc.alerts.alertLogs, doc.alerts.safetyAlerts, doc.generatedJournals.dailySummaries, doc.generatedJournals.weeklySummaries]) assert.deepEqual(list, []);
+});
+
+test('password-confirmed deletion clears every user-linked table and preserves the other account', async () => {
+  const app = express().use(express.json()).use('/auth', auth.router);
+  const direct = Prisma.dmmf.datamodel.models.filter(m => m.fields.some(field => field.name === 'userId'));
+  const activity = await prisma.activitySession.findFirstOrThrow({ where: { userId: a.id } });
+  const run = await prisma.recommendationRun.findFirstOrThrow({ where: { userId: a.id } });
+  const counts = async () => {
+    const result = {
+      users: await prisma.user.count({ where: { id: a.id } }),
+      activity_feedback: await prisma.activityFeedback.count({ where: { activitySessionId: activity.id } }),
+      recommendation_items: await prisma.recommendationItem.count({ where: { recommendationRunId: run.id } })
+    };
+    for (const model of direct) {
+      const delegate = model.name[0].toLowerCase() + model.name.slice(1);
+      result[model.dbName] = await prisma[delegate].count({ where: { userId: a.id } });
+    }
+    return result;
+  };
+  const remove = password => request(app).delete('/auth/account').set('Authorization', 'Bearer ' + tokenA).send({ password });
+  assert.equal((await remove(PASSWORD_B)).status, 401);
+  const before = await counts();
+  assert.equal(Object.keys(before).length, 21);
+  for (const [table, n] of Object.entries(before)) assert.ok(n > 0, table + ' was not seeded');
+  assert.equal((await remove(PASSWORD)).status, 200);
+  const after = await counts();
+  console.log('# DELETION_FINAL_COUNTS ' + JSON.stringify(after));
+  for (const [table, n] of Object.entries(after)) assert.equal(n, 0, table);
+  assert.equal(await prisma.user.count({ where: { id: b.id } }), 1);
 });

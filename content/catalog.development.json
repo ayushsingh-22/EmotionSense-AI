@@ -17,18 +17,18 @@
       "reviewVersion": "dev-test-1",
       "audio": {
         "id": "10074e71-7e37-5780-a211-2306420abddf",
-        "path": "/media/audio/bell.mp3",
+        "path": "/media/audio/gentle-chime-v1.mp3",
         "mimeType": "audio/mpeg",
-        "sourceUrl": "https://example.invalid/bell-audio",
-        "license": "TESTING ONLY - replace before production",
+        "sourceUrl": "https://github.com/ayushsingh-22/EmotionSense-AI/blob/main/backend/scripts/generate-starter-media.mjs",
+        "license": "Original work — owned by MindHaven (generated)",
         "attribution": ""
       },
       "image": {
         "id": "d7eb36e5-6c27-55a7-b929-108989f71d8b",
-        "path": "/media/images/bell.webp",
+        "path": "/media/images/gentle-chime-v1.webp",
         "mimeType": "image/webp",
-        "sourceUrl": "https://example.invalid/bell-image",
-        "license": "TESTING ONLY - replace before production",
+        "sourceUrl": "https://github.com/ayushsingh-22/EmotionSense-AI/blob/main/backend/scripts/generate-starter-media.mjs",
+        "license": "Original work — owned by MindHaven (generated)",
         "attribution": ""
       }
     },
@@ -49,18 +49,18 @@
       "reviewVersion": "dev-test-1",
       "audio": {
         "id": "c7985d57-5712-54e3-bc9f-ad706fded7f4",
-        "path": "/media/audio/meditation.mp3",
+        "path": "/media/audio/box-breathing-v1.mp3",
         "mimeType": "audio/mpeg",
-        "sourceUrl": "https://example.invalid/meditation-audio",
-        "license": "TESTING ONLY - replace before production",
+        "sourceUrl": "https://github.com/ayushsingh-22/EmotionSense-AI/blob/main/backend/scripts/generate-starter-media.mjs",
+        "license": "Original work — owned by MindHaven (generated)",
         "attribution": ""
       },
       "image": {
         "id": "24dd2d39-fb2b-51f2-9a69-caadb52693cf",
-        "path": "/media/images/meditation.webp",
+        "path": "/media/images/box-breathing-v1.webp",
         "mimeType": "image/webp",
-        "sourceUrl": "https://example.invalid/meditation-image",
-        "license": "TESTING ONLY - replace before production",
+        "sourceUrl": "https://github.com/ayushsingh-22/EmotionSense-AI/blob/main/backend/scripts/generate-starter-media.mjs",
+        "license": "Original work — owned by MindHaven (generated)",
         "attribution": ""
       }
     },
@@ -80,18 +80,18 @@
       "reviewVersion": "dev-test-1",
       "audio": {
         "id": "406a2274-fc98-5558-b267-09458482ff60",
-        "path": "/media/audio/rain.mp3",
+        "path": "/media/audio/soft-rain-v1.mp3",
         "mimeType": "audio/mpeg",
-        "sourceUrl": "https://example.invalid/rain-audio",
-        "license": "TESTING ONLY - replace before production",
+        "sourceUrl": "https://github.com/ayushsingh-22/EmotionSense-AI/blob/main/backend/scripts/generate-starter-media.mjs",
+        "license": "Original work — owned by MindHaven (generated)",
         "attribution": ""
       },
       "image": {
         "id": "fa943c21-cfc6-51a3-9295-5f9d09ade3a9",
-        "path": "/media/images/rain.webp",
+        "path": "/media/images/soft-rain-v1.webp",
         "mimeType": "image/webp",
-        "sourceUrl": "https://example.invalid/rain-image",
-        "license": "TESTING ONLY - replace before production",
+        "sourceUrl": "https://github.com/ayushsingh-22/EmotionSense-AI/blob/main/backend/scripts/generate-starter-media.mjs",
+        "license": "Original work — owned by MindHaven (generated)",
         "attribution": ""
       }
     },
@@ -112,18 +112,18 @@
       "reviewVersion": "dev-test-1",
       "audio": {
         "id": "f7f11f57-303b-502c-a369-f3a376f6be62",
-        "path": "/media/audio/wind.mp3",
+        "path": "/media/audio/brown-noise-v1.mp3",
         "mimeType": "audio/mpeg",
-        "sourceUrl": "https://example.invalid/wind-audio",
-        "license": "TESTING ONLY - replace before production",
+        "sourceUrl": "https://github.com/ayushsingh-22/EmotionSense-AI/blob/main/backend/scripts/generate-starter-media.mjs",
+        "license": "Original work — owned by MindHaven (generated)",
         "attribution": ""
       },
       "image": {
         "id": "73bbfe31-0098-57d0-8653-cc081a26c4e0",
-        "path": "/media/images/wind.webp",
+        "path": "/media/images/brown-noise-v1.webp",
         "mimeType": "image/webp",
-        "sourceUrl": "https://example.invalid/wind-image",
-        "license": "TESTING ONLY - replace before production",
+        "sourceUrl": "https://github.com/ayushsingh-22/EmotionSense-AI/blob/main/backend/scripts/generate-starter-media.mjs",
+        "license": "Original work — owned by MindHaven (generated)",
         "attribution": ""
       }
     }

@@ -44,7 +44,10 @@ function fakeDb({ empty = false, bigNote = 0 } = {}) {
       { id: 'as2', userId: A, familyId: 'FAMILY-ID-VALUE', tokenHash: 'TOKEN-HASH-VALUE-2', replayCiphertext: null, deviceLabel: null, createdAt: new Date('2026-11-21T00:00:00Z'), lastUsedAt: new Date('2026-11-25T00:00:00Z'), expiresAt: new Date('2026-12-20T00:00:00Z'), consumedAt: null, revokedAt: null },
       { id: 'as3', userId: A, familyId: 'FAMILY-ID-OLD', tokenHash: 'TOKEN-HASH-VALUE-3', replayCiphertext: null, deviceLabel: 'Old laptop', createdAt: new Date('2026-10-01T00:00:00Z'), lastUsedAt: null, expiresAt: new Date('2026-10-31T00:00:00Z'), consumedAt: null, revokedAt: new Date('2026-10-02T00:00:00Z') },
       { id: 'as4', userId: B, familyId: 'FAMILY-ID-B', tokenHash: 'TOKEN-HASH-B', replayCiphertext: null, deviceLabel: 'B-PRIVATE-DEVICE', createdAt: at, lastUsedAt: null, expiresAt: new Date('2026-12-30T00:00:00Z'), consumedAt: null, revokedAt: null }],
-    authChallenge: [{ id: 'ch1', userId: A, codeHash: 'CODE-HASH-VALUE' }]
+    authChallenge: empty ? [] : [
+      { id: 'ch1', userId: A, purpose: 'verify_email', createdAt: at, codeHash: 'CODE-HASH-VALUE' },
+      { id: 'ch2', userId: B, purpose: 'B-PRIVATE-CHALLENGE', createdAt: at }
+    ]
   };
   const matches = (row, where = {}) => Object.entries(where).every(([k, v]) => k === 'session' ? rows.chatSession.some(s => s.id === row.sessionId && s.userId === v.userId) : row[k] === v);
   const project = (row, select) => Object.fromEntries(Object.keys(select).map(k => [k, row[k] ?? null]));
@@ -56,6 +59,21 @@ function fakeDb({ empty = false, bigNote = 0 } = {}) {
   db.$transaction = async (fn, opts) => { calls.push({ name: '$transaction', opts }); return fn(db); };
   return { db, calls, rows };
 }
+
+test('export never includes links to another account while retaining owned links', async () => {
+  const { db, rows } = fakeDb();
+  const run = rows.recommendationRun[0];
+  run.items[0].activitySessionId = 'a1';
+  const own = await buildUserExport(db, A);
+  assert.equal(own.document.recommendations[0].items[0].activitySessionId, 'a1');
+  run.items[0].activitySessionId = 'foreign-activity';
+  run.moodCheckinId = 'm2';
+  rows.masterUserActivity[0].sessionId = 'foreign-chat';
+  const { document } = await buildUserExport(db, A);
+  assert.equal(document.recommendations[0].items[0].activitySessionId, null);
+  assert.equal(document.recommendations[0].moodCheckinId, null);
+  assert.equal(document.activityLog[0].chatSessionId, null);
+});
 
 function appFor(db, userId = A, opts = {}) {
   const app = express(); const events = [];
@@ -100,7 +118,11 @@ test('ownership: every query is scoped to the requester and other users never ap
     assert.ok(scoped, `${c.name} query not owner-scoped`);
     if (c.name === 'message') assert.deepEqual(c.where.session, { userId: A });
   }
-  assert.ok(!calls.some(c => c.name === 'authChallenge'), 'challenge codes must never be read');
+  assert.deepEqual(JSON.parse(r.text).authChallenges?.map(row => row.purpose), ['verify_email']);
+  for (const c of calls.filter(c => c.name === 'authChallenge')) {
+    assert.deepEqual(Object.keys(c.select).sort(), ['consumedAt','createdAt','expiresAt','id','invalidatedAt','purpose']);
+  }
+  assert.ok(!r.text.includes('CODE-HASH-VALUE'));
   for (const c of calls.filter(c => c.name === 'authSession'))
     for (const secret of ['tokenHash', 'replayCiphertext', 'replayExpiresAt', 'replacedById']) assert.ok(!c.select[secret], `authSession select includes ${secret}`);
   for (const secret of ['B-PRIVATE', 'b@example.invalid', B, 'Synthetic B', 'Asia/Kolkata']) assert.ok(!r.text.includes(secret), `leaked ${secret}`);

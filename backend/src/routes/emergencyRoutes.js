@@ -13,7 +13,7 @@ import {
   deleteEmergencyContact,
   hasEmergencyContact
 } from '../storage-service/index.js';
-import { isEmailAlertsEnabled, getEmailConfigStatus } from '../utils/nodemailerHelper.js';
+import { isEmailAlertsEnabled, getEmailConfigStatus } from '../utils/mailHelper.js';
 import { requireSelfParam, requireCronSecret } from '../middleware/auth.js';
 import { validate, sensitiveWriteLimiter } from '../middleware/security.js';
 import { emergencyContactBody } from '../middleware/schemas.js';

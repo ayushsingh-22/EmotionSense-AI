@@ -4,7 +4,7 @@ import safeLog from '../utils/logger.js';
  * Handles all database operations for emotion insights, daily journals, and weekly summaries
  * UPDATED: Now uses unified emotion service for consistency, and Prisma/Neon for storage.
  *
- * SCHEMA NOTE: the original Supabase schema had dedicated `journal_entries` and
+ * SCHEMA NOTE: the original database schema had dedicated `journal_entries` and
  * `weekly_insights` tables. The finalized Neon/Prisma schema (prisma/schema.prisma)
  * does not include them - they were consolidated into `DailyEmotionSummary` and
  * `WeeklyEmotionSummary`. This file stores/reads through those models and

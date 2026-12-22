@@ -8,6 +8,62 @@ import { createFakeEmail, createResendEmail } from '../src/auth/emailService.js'
 import { readAuthConfig } from '../src/auth/authConfig.js';
 import { createAuthServices } from '../src/auth/index.js';
 import { assertSafeTestDatabase, DEV } from './devDbGuard.js';
+import bcrypt from 'bcryptjs';
+import express from 'express';
+import request from 'supertest';
+import { randomBytes } from 'node:crypto';
+import { createBackendAuthRouter } from '../src/routes/backendAuthRoutes.js';
+
+test('legacy login upgrades bcrypt cost without applying the new password minimum', async () => {
+  const password = randomBytes(5).toString('hex');
+  const passwords = createPasswordService({ cost: 5 });
+  assert.equal(passwords.check(password), 'PASSWORD_TOO_SHORT');
+  const user = { id: 'legacy', emailVerifiedAt: new Date(), passwordHash: await bcrypt.hash(password, 4) };
+  const prisma = { user: {
+    findUnique: async () => user,
+    updateMany: async ({where, data}) => {
+      if (where.id !== user.id || where.passwordHash !== user.passwordHash) return { count: 0 };
+      user.passwordHash = data.passwordHash;
+      return { count: 1 };
+    }
+  } };
+  const sessions = { create: async ({expectedPasswordHash}) => expectedPasswordHash === user.passwordHash ? {} : null };
+  const app = express().use(express.json(), createBackendAuthRouter({ prisma, services: { passwords, sessions } }).router);
+  const login = value => request(app).post('/login').send({ email: 'phase2a-test-legacy@example.test', password: value });
+  assert.equal((await login(password + 'x')).status, 401);
+  assert.equal(bcrypt.getRounds(user.passwordHash), 4);
+  assert.equal((await login(password)).status, 200);
+  assert.equal(bcrypt.getRounds(user.passwordHash), 5);
+  assert.equal((await passwords.verify(password, user.passwordHash)).valid, true);
+  await assert.rejects(passwords.hash(password));
+});
+
+test('register, resend and forgot share a timing floor and generic acknowledgement even at the account cap', async () => {
+  const body = { email: 'phase2a-test-ack@example.test', password: randomBytes(16).toString('hex') + 'B!', isAdult: true };
+  const run = async (path, state) => {
+    const user = { id: 'fixture', email: body.email, emailVerifiedAt: path === 'forgot-password' ? new Date() : null };
+    const prisma = { user: {
+      findUnique: async () => state === 'unknown' ? null : user,
+      create: async () => {
+        if (state === 'unknown') return user;
+        throw Object.assign(new Error(), { code: 'P2002' });
+      }
+    } };
+    const services = {
+      passwords: createPasswordService({ cost: 4 }),
+      challenges: { issue: async () => state === 'limited' ? null : { code: 'fixture' } },
+      email: { send: async () => {} }
+    };
+    const app = express().use(express.json(), createBackendAuthRouter({ prisma, services }).router);
+    const start = performance.now();
+    const response = await request(app).post('/' + path).send(body);
+    assert.ok(performance.now() - start >= 1490);
+    assert.equal(response.status, 202);
+    assert.deepEqual(response.body, { message: 'If eligible, instructions will be sent.' });
+  };
+  await Promise.all(['register','resend-verification','forgot-password'].flatMap(
+    path => ['known','unknown','limited'].map(state => run(path, state))));
+});
 
 // Serializable in-memory Prisma-shaped fake: no network, real email, or database.
 function database() {

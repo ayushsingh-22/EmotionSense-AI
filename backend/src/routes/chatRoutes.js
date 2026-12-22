@@ -8,6 +8,8 @@ import safeLog from '../utils/logger.js';
 import express from 'express';
 import multer from 'multer';
 import path from 'path';
+import { randomUUID } from 'node:crypto';
+import { mkdir, open, unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'url';
 import { asyncHandler, ApiError } from '../middleware/errorHandler.js';
 import { analyzeTextEmotion } from '../text-service/index.js';
@@ -34,7 +36,7 @@ import {
   isLanguageSupported
 } from '../utils/translationHelper.js';
 import { textToSpeech } from '../utils/voiceHelper.js';
-import { sendEmergencyAlert } from '../utils/nodemailerHelper.js';
+import { sendEmergencyAlert } from '../utils/mailHelper.js';
 import { detectRiskLevel, shouldTriggerEmergencyAlert } from '../utils/safetyHelper.js';
 import config from '../config/index.js';
 import { bindUserId } from '../middleware/auth.js';
@@ -53,6 +55,21 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+async function transcribeUpload(file) {
+  const { speechToTextGroq } = await import('../voice-service/index.js');
+  const dir = path.join(__dirname, '../../temp/audio');
+  await mkdir(dir, { recursive: true });
+  const extension = { 'audio/wav': '.wav', 'audio/mp3': '.mp3', 'audio/mpeg': '.mp3', 'audio/ogg': '.ogg' }[file.mimetype] || '.webm';
+  const filename = path.join(dir, randomUUID() + extension);
+  const handle = await open(filename, 'wx', 0o600);
+  try {
+    try { await handle.writeFile(file.buffer); } finally { await handle.close(); }
+    return await speechToTextGroq(filename);
+  } finally {
+    await unlink(filename);
+  }
+}
 
 // Configure multer for audio file uploads
 const storage = multer.memoryStorage();
@@ -78,7 +95,7 @@ const router = express.Router();
  * after multer on multipart routes), so req.userId is the verified id.
  */
 const requireOwnedSession = asyncHandler(async (req, res, next) => {
-  const sessionId = req.body?.sessionId;
+  const sessionId = req.params.sessionId ?? req.body?.sessionId;
   if (sessionId && !(await userOwnsChatSession(req.userId, sessionId))) {
     return res.status(404).json({ success: false, error: 'Session not found' });
   }
@@ -205,7 +222,7 @@ router.post('/message', validate({ body: chatMessageBody }), requireOwnedSession
           if (shouldTriggerEmergencyAlert(emotionResult.emotion, riskAnalysis.riskLevel)) {
             safeLog.log(`📧 Attempting to send emergency alert via email...`);
             
-            // Fetch user profile from Supabase to get accurate user information
+            // Fetch user profile from database to get accurate user information
             const userProfile = await getUserProfile(userId);
             
             // Prepare user data for emergency alert
@@ -217,7 +234,7 @@ router.post('/message', validate({ body: chatMessageBody }), requireOwnedSession
             
 
             
-            // Send email alert via Nodemailer to the emergency contact's email
+            // Send email alert via the email adapter to the emergency contact's email
             alertSent = await sendEmergencyAlert(
               userData,
               emergencyContact,
@@ -797,7 +814,7 @@ router.get('/sessions', asyncHandler(async (req, res) => {
  * GET /api/chat/sessions/:sessionId/messages
  * Get all messages for a specific chat session
  */
-router.get('/sessions/:sessionId/messages', validate({ params: sessionIdParams }), asyncHandler(async (req, res) => {
+router.get('/sessions/:sessionId/messages', validate({ params: sessionIdParams }), requireOwnedSession, asyncHandler(async (req, res) => {
   const { sessionId } = req.params;
   const { userId } = req.query;
 
@@ -867,7 +884,7 @@ router.post('/sessions', validate({ body: sessionCreateBody }), asyncHandler(asy
  * PUT /api/chat/sessions/:sessionId/title
  * Update session title
  */
-router.put('/sessions/:sessionId/title', validate({ params: sessionIdParams, body: sessionTitleBody }), asyncHandler(async (req, res) => {
+router.put('/sessions/:sessionId/title', validate({ params: sessionIdParams, body: sessionTitleBody }), requireOwnedSession, asyncHandler(async (req, res) => {
   const { sessionId } = req.params;
   const { userId, title } = req.body;
 
@@ -900,7 +917,7 @@ router.put('/sessions/:sessionId/title', validate({ params: sessionIdParams, bod
  * DELETE /api/chat/sessions/:sessionId
  * Delete a chat session and all its messages
  */
-router.delete('/sessions/:sessionId', validate({ params: sessionIdParams }), asyncHandler(async (req, res) => {
+router.delete('/sessions/:sessionId', validate({ params: sessionIdParams }), requireOwnedSession, asyncHandler(async (req, res) => {
   const { sessionId } = req.params;
   const { userId } = req.query;
 
@@ -912,7 +929,7 @@ router.delete('/sessions/:sessionId', validate({ params: sessionIdParams }), asy
   }
 
   try {
-    await deleteChatSession(userId, sessionId);
+    if (!await deleteChatSession(userId, sessionId)) return res.status(404).json({ success: false, error: 'Session not found' });
     
     res.json({
       success: true,
@@ -964,38 +981,7 @@ router.post('/voice', upload.single('audio'), bindUserId, validate({ body: voice
     // Step 1: Transcribe audio using Groq Whisper with automatic language detection
     safeLog.log(`� Transcribing audio with Groq Whisper (auto-detect language)...`);
     
-    // Import voice service for transcription
-    const { speechToTextGroq } = await import('../voice-service/index.js');
-    
-    // Save audio buffer to temporary file for transcription
-    const fs = await import('fs');
-    const tempDir = path.join(__dirname, '../../temp/audio');
-    
-    if (!fs.existsSync(tempDir)) {
-      fs.mkdirSync(tempDir, { recursive: true });
-    }
-
-    const fileExt = path.extname(req.file.originalname) || '.webm';
-    const tempFilePath = path.join(tempDir, `voice-${Date.now()}${fileExt}`);
-    
-    
-    // Write buffer to file for Groq Whisper
-    fs.writeFileSync(tempFilePath, req.file.buffer);
-    
-    const tempFileStats = fs.statSync(tempFilePath);
-    safeLog.log(`✅ Temp file written: ${tempFilePath} (${tempFileStats.size} bytes)`);
-    
-    // Transcribe with Groq Whisper (detects language automatically)
-    const transcriptionResult = await speechToTextGroq(tempFilePath);
-    
-    // Clean up temp file and any converted WAV files
-    try {
-      fs.unlinkSync(tempFilePath);
-      safeLog.log(`🧹 Cleaned up temp file: ${tempFilePath}`);
-    } catch (cleanupError) {
-      safeLog.warn('⚠️ Failed to cleanup temp file:', cleanupError.message);
-    }
-    
+    const transcriptionResult = await transcribeUpload(req.file);
     const transcript = transcriptionResult.transcript;
     const whisperLanguage = transcriptionResult.language || 'en'; // Whisper returns language code
     
@@ -1353,27 +1339,7 @@ router.post('/voice/stream', upload.single('audio'), bindUserId, validate({ body
   try {
     // Step 1: Transcribe audio using Groq Whisper with automatic language detection
     safeLog.log(`🌐 [stream] Transcribing audio with Groq Whisper (auto-detect language)...`);
-    const { speechToTextGroq } = await import('../voice-service/index.js');
-    const fs = await import('fs');
-    const tempDir = path.join(__dirname, '../../temp/audio');
-
-    if (!fs.existsSync(tempDir)) {
-      fs.mkdirSync(tempDir, { recursive: true });
-    }
-
-    const fileExt = path.extname(req.file.originalname) || '.webm';
-    const tempFilePath = path.join(tempDir, `voice-${Date.now()}${fileExt}`);
-    fs.writeFileSync(tempFilePath, req.file.buffer);
-
-    const transcriptionResult = await speechToTextGroq(tempFilePath);
-
-    try {
-      fs.unlinkSync(tempFilePath);
-      safeLog.log(`🧹 [stream] Cleaned up temp file: ${tempFilePath}`);
-    } catch (cleanupError) {
-      safeLog.warn('⚠️ [stream] Failed to cleanup temp file:', cleanupError.message);
-    }
-
+    const transcriptionResult = await transcribeUpload(req.file);
     const transcript = transcriptionResult.transcript;
     const whisperLanguage = transcriptionResult.language || 'en';
 
@@ -1794,7 +1760,7 @@ function getLanguageCodeForTTS(language) {
 
 /**
  * POST /api/chat/transcribe
- * Transcribe audio using Whisper API (Groq or OpenAI)
+ * Transcribe audio using Whisper API (Groq)
  * Supports cross-browser audio recording with MediaRecorder
  * 
  * Request: multipart/form-data
@@ -1816,37 +1782,8 @@ router.post('/transcribe', upload.single('audio'), bindUserId, asyncHandler(asyn
 
 
   try {
-    // Import voice service for Groq Whisper
-    const { speechToTextGroq } = await import('../voice-service/index.js');
-    
-    // Save audio buffer to temporary file
-    const fs = await import('fs');
-    const tempDir = path.join(__dirname, '../../temp/audio');
-    
-    // Ensure temp directory exists
-    if (!fs.existsSync(tempDir)) {
-      fs.mkdirSync(tempDir, { recursive: true });
-    }
-
-    // Create temporary file with original extension
-    const fileExt = path.extname(req.file.originalname) || '.webm';
-    const tempFilePath = path.join(tempDir, `transcribe-${Date.now()}${fileExt}`);
-    
-    // Write buffer to file
-    fs.writeFileSync(tempFilePath, req.file.buffer);
-    safeLog.log(`💾 Saved to temp file: ${tempFilePath}`);
-
-    // Transcribe using Groq Whisper
-    const transcriptionResult = await speechToTextGroq(tempFilePath);
-
-    // Clean up temp file
-    try {
-      fs.unlinkSync(tempFilePath);
-      safeLog.log(`🗑️ Cleaned up temp file`);
-    } catch (cleanupError) {
-      safeLog.warn('⚠️ Failed to cleanup temp file:', cleanupError.message);
-    }
-
+    const transcriptionResult = await transcribeUpload(req.file);
+    if (transcriptionResult.error) throw new Error('Speech transcription failed');
     // Return transcription result
     res.json({
       success: true,

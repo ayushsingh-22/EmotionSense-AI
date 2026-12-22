@@ -14,7 +14,7 @@ import logger from '../utils/logger.js';
 import * as unifiedEmotion from '../storage-service/unifiedEmotionService.js';
 import { getGeminiModelList, getGroqChatModel } from '../utils/modelCatalog.js';
 
-// NOTE ON SCHEMA GAP: the original Supabase schema had a dedicated
+// NOTE ON SCHEMA GAP: the original database schema had a dedicated
 // `journal_entries` table. The finalized Neon/Prisma schema
 // (prisma/schema.prisma) does not include that table - it was
 // consolidated into `DailyEmotionSummary` (see storage-service/index.js's

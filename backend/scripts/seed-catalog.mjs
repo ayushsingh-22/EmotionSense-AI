@@ -1,9 +1,9 @@
-﻿// Seed content/catalog.json into a database. Dry run unless --apply; never deletes.
+﻿// Seed the target catalogue into a database. Dry run unless --apply; never deletes.
 //
 //   node scripts/seed-catalog.mjs --target=development [--apply]
 //   node scripts/seed-catalog.mjs --target=production --approve-production --env-file=PATH [--apply]
 //
-// Development seeds every item (test-only items are drafts there). Production
+// Development links its four items to owned starter assets. Production
 // seeds only the production subset, after: the production guard, local file
 // validation, static env checks, a HEAD check that every referenced file is live
 // at PUBLIC_MEDIA_BASE_URL, and a live database identity check.
@@ -15,7 +15,7 @@ import { PrismaClient } from '@prisma/client';
 import { strictPgConfig } from '../src/lib/pgStrictTls.js';
 import { validateCatalog } from '../src/wellbeing/catalog.js';
 import { validMediaBaseUrl } from '../src/wellbeing/mediaBaseUrl.js';
-import { syncCatalog, assertDevelopmentTarget, parseSeedArgs, assertProductionTarget, assertDatabaseIdentity, checkDeployedMedia, DEVELOPMENT_DB, PRODUCTION_DB } from '../src/wellbeing/catalogSeed.js';
+import { linkStarterAssets, syncCatalog, assertDevelopmentTarget, parseSeedArgs, assertProductionTarget, assertDatabaseIdentity, checkDeployedMedia, DEVELOPMENT_DB, PRODUCTION_DB } from '../src/wellbeing/catalogSeed.js';
 import { assertProductionCatalog, productionCatalogSubset } from '../src/wellbeing/catalogProductionGuard.js';
 
 const generic = () => { console.error('Catalog operation failed; check input and target configuration.'); process.exit(1); };
@@ -46,13 +46,11 @@ if (options.target === 'production') {
 } else {
   env = dotenv.parse(fs.readFileSync('.env.test'));
   assertDevelopmentTarget(process.argv.slice(2), env);
-  // Test-only drafts reference untracked files; skip them when absent (e.g. a fresh clone).
-  const present = a => fs.existsSync(path.join(mediaRoot, ...a.path.slice('/media/'.length).split('/')));
-  const excludedIds = new Set(productionCatalogSubset(full).excluded.map(x => x.id));
-  const skipped = full.items.filter(x => excludedIds.has(x.id) && !(present(x.audio) && present(x.image)));
-  for (const x of skipped) console.log(`SKIP test-only draft ${x.id}: media files not present locally`);
-  catalog = { ...full, items: full.items.filter(x => !skipped.includes(x)) };
+  catalog = JSON.parse(fs.readFileSync(path.join(root, 'content', 'catalog.development.json'), 'utf8'));
   validateCatalog(catalog, mediaRoot);
+  validateCatalog(full, mediaRoot);
+  assertProductionCatalog(full);
+  catalog = linkStarterAssets(catalog, full);
   expected = DEVELOPMENT_DB;
 }
 
@@ -66,8 +64,8 @@ try {
 process.env.DATABASE_URL = env.DATABASE_URL; process.env.DIRECT_URL = env.DIRECT_URL;
 const db = new PrismaClient();
 try {
-  const rows = await db.$queryRaw`select current_setting('neon.branch_id',true) AS branch, current_setting('neon.project_id',true) AS project`;
-  if (rows[0]?.branch !== expected.branch || rows[0]?.project !== expected.project) refuse('pooled database identity does not match the approved target');
+  const rows = await db.$queryRaw`select current_setting('neon.branch_id',true) AS branch, current_setting('neon.endpoint_id',true) AS endpoint, current_setting('neon.project_id',true) AS project`;
+  if (rows[0]?.endpoint !== expected.endpoint || rows[0]?.branch !== expected.branch || rows[0]?.project !== expected.project) refuse('pooled database identity does not match the approved target');
   console.log(`Target verified: ${options.target} (${expected.branch}). ${options.apply ? 'APPLYING changes.' : 'Dry run: no writes.'}`);
   const result = await syncCatalog(db, catalog, { apply: options.apply, report: console.log });
   console.log(`${result.applied ? 'Applied' : 'Dry run'}: ${result.items} reviewed items; no deletions`);

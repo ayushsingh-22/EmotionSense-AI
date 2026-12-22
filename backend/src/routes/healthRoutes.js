@@ -6,7 +6,7 @@
 import { requireCronSecret } from '../middleware/auth.js';
 import express from 'express';
 import config from '../config/index.js';
-import { getEmailConfigStatus } from '../utils/nodemailerHelper.js';
+import { getEmailConfigStatus } from '../utils/mailHelper.js';
 
 const router = express.Router();
 

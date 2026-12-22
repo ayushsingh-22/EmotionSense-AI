@@ -1,20 +1,21 @@
+import starter from '../../content/catalog.json';
+import { supportFor, eligibleActivity, groundingReason } from '../../contracts/recommendationSafety.mjs';
 import type { AxiosAdapter, InternalAxiosRequestConfig } from "axios";
 import type { ChatMessageResult } from "@/types";
-import type { SuggestionRun } from "./recommendations";
 import type { Activity, Content, Journal, Mood } from "./wellbeing";
 import { demoKey, demoUser, inDemo } from "./demoSession";
 
 const catalogue = [
-  ["db31005e-4e35-5f2d-a72d-bb2d4f9c8f4f", "Soft Rain", "soft-rain", "sleep", 600, ["sleep", "relax"]],
-  ["b353aa11-ee31-5ad8-8a4a-a8d65f0f7d76", "4-7-8 Breathing", "breathing-4-7-8", "breathing", 304, ["anxiety", "relax"]],
-  ["c2337ac3-ebb8-51c8-91ad-2a5cbadb51d1", "Box Breathing", "box-breathing", "breathing", 300, ["stress", "focus"]],
-  ["chime", "Gentle Chime", "gentle-chime", "meditation", 300, ["mindfulness", "relax"]],
-  ["pink", "Pink Noise", "pink-noise", "audio", 600, ["sleep", "stress"]],
-  ["brown", "Brown Noise", "brown-noise", "audio", 600, ["focus", "relax"]],
+  ["db31005e-4e35-5f2d-a72d-bb2d4f9c8f4f", "Soft Rain", "soft-rain", "sleep", ["sleep", "relax"]],
+  ["b353aa11-ee31-5ad8-8a4a-a8d65f0f7d76", "4-7-8 Breathing", "breathing-4-7-8", "breathing", ["anxiety", "relax"]],
+  ["c2337ac3-ebb8-51c8-91ad-2a5cbadb51d1", "Box Breathing", "box-breathing", "breathing", ["stress", "focus"]],
+  ["chime", "Gentle Chime", "gentle-chime", "meditation", ["mindfulness", "relax"]],
+  ["pink", "Pink Noise", "pink-noise", "audio", ["sleep", "stress"]],
+  ["brown", "Brown Noise", "brown-noise", "audio", ["focus", "relax"]],
 ] as const;
 
-const activities: (Content & { audio: string })[] = catalogue.map(([id, title, file, type, durationSeconds, tags]) => ({
-  id, title, type, durationSeconds, needTags: [...tags], language: "en", hasAudio: true,
+const activities: (Content & { audio: string })[] = catalogue.map(([id, title, file, type, tags]) => ({
+  id, title, type, durationSeconds: starter.items.find(item => item.audio.path === "/media/audio/" + file + "-v1.mp3")!.durationSeconds, needTags: [...tags], language: "en", hasAudio: true,
   description: type === "breathing" ? "Follow the tones at your own pace." : "Listen at a comfortable volume.",
   imageUrl: "/media/images/" + file + "-v1.webp", audio: "/media/audio/" + file + "-v1.mp3",
 }));
@@ -23,7 +24,7 @@ const now = () => new Date().toISOString();
 const uid = () => crypto.randomUUID();
 type Conversation = { id: string; session_title: string; created_at: string; updated_at: string; preview: string };
 type Message = { id: string; session_id: string; content: string; role: string; created_at: string };
-type Run = SuggestionRun & { id: string; createdAt: string; selectedPosition: number | null };
+type Run = { id: string; createdAt: string; selectedPosition: number | null; items: { contentItemId: string; position: number }[] };
 
 function seed() {
   const createdAt = now();
@@ -54,10 +55,21 @@ function seed() {
 
 type State = ReturnType<typeof seed>;
 
+function historyLinks({ id, createdAt, selectedPosition, items }: Run): Run {
+  return { id, createdAt, selectedPosition, items: items.map(({ contentItemId, position }) => ({ contentItemId, position })) };
+}
+
 function read(): State {
   const raw = inDemo() && sessionStorage.getItem(demoKey);
   if (!raw) throw new Error("Demo ended");
-  if (raw !== "{}") return JSON.parse(raw);
+  if (raw !== "{}") {
+    const state: State = JSON.parse(raw);
+    if (state.runs.some(row => 'support' in row)) {
+      state.runs = state.runs.map(historyLinks);
+      save(state);
+    }
+    return state;
+  }
   const state = seed();
   save(state);
   return state;
@@ -116,29 +128,32 @@ function handle(state: State, config: InternalAxiosRequestConfig) {
       return ok(start(state, body.contentItemId));
     case "/api/me/recommendations": {
       if (method === "delete") { state.runs = []; return ok(null); }
-      if (method === "get") return ok(state.runs.slice(0, Number(params.limit || 10)));
+      if (method === "get") return ok(state.runs.slice(0, Number(params.limit || 10)).map(row => ({
+        ...row, personalized: false, items: row.items.map(link => {
+          const item = activities.find(activity => activity.id === link.contentItemId);
+          return { ...link, title: item?.title, type: item?.type, durationSeconds: item?.durationSeconds };
+        })
+      })));
       const runId = uid();
-      const support = body.distress ? { title: "Support is available",
-        body: ["This demo cannot contact anyone. These phone links place real calls."],
-        contacts: [{ label: "Tele-MANAS", tel: "14416" }, { label: "Emergency", tel: "112" }] } : null;
+      const support = supportFor(body);
       const needs: Record<string, string> = {
-        anxious: "anxiety", stressed: "stress", overwhelmed: "stress", tired: "sleep",
+        anxious: "anxiety", stressed: "stress", tired: "sleep",
         happy: "mindfulness", hopeful: "focus", neutral: "focus", calm: "relax",
       };
-      const need = needs[body.feeling] || "relax";
+      const need = support ? "relax" : needs[body.feeling] || "relax";
       const rank = (item: Content) =>
         Number(item.needTags.includes(need)) * 3 +
         Number(state.preferences.activityTypes.includes(item.type)) * 2 +
         Number(body.energy === "low" && item.type !== "breathing");
       const items = activities
-        .filter(item => (!support || item.type === "breathing") && (!body.minutes || Number(item.durationSeconds) <= body.minutes * 60))
+        .filter(item => eligibleActivity(item, Boolean(support)) && (!body.minutes || Number(item.durationSeconds) <= body.minutes * 60))
         .sort((a, b) => rank(b) - rank(a))
         .slice(0, 3).map((item, index) => ({ ...item, position: index + 1, contentItemId: item.id,
-          reasonCodes: [], reason: state.preferences.activityTypes.includes(item.type)
+          reasonCodes: support ? ["grounding"] : [], reason: support ? groundingReason(item.type) : state.preferences.activityTypes.includes(item.type)
             ? "One of your preferred activity types." : item.description || item.title }));
-      const run = { runId, id: runId, items, support, rulesVersion: "demo", personalized: false,
+      const run = { runId, id: runId, support, items, rulesVersion: "demo", personalized: false,
         emptyReason: null, selectedPosition: null, createdAt: now() };
-      state.runs.unshift(run);
+      state.runs.unshift(historyLinks(run));
       return ok(run);
     }
     case "/api/chat/sessions": {

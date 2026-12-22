@@ -241,13 +241,14 @@ describe('ownership / IDOR (user A attacking user B)', { skip: !hasDb && 'DATABA
     assert.ok(!JSON.stringify(list.body).includes(sessionB.id));
     assert.ok(!JSON.stringify(list.body).includes('B secret message'));
     const msgs = await request(app).get(`/api/chat/sessions/${sessionB.id}/messages`).set(bearer(tokA));
+    assert.equal(msgs.status, 404);
     assert.ok(!JSON.stringify(msgs.body).includes('B secret message'));
   });
 
   test("chat: A cannot rename or delete B's session", async () => {
     const put = await request(app).put(`/api/chat/sessions/${sessionB.id}/title`).set(bearer(tokA)).send({ title: 'pwned' });
-    assert.ok(put.status >= 400);
-    await request(app).delete(`/api/chat/sessions/${sessionB.id}`).set(bearer(tokA));
+    assert.equal(put.status, 404);
+    await request(app).delete(`/api/chat/sessions/${sessionB.id}`).set(bearer(tokA)).expect(404);
     const still = await prisma.chatSession.findUnique({ where: { id: sessionB.id } });
     assert.equal(still.sessionTitle, 'B private chat');
     assert.equal(await prisma.message.count({ where: { sessionId: sessionB.id } }), 1);
@@ -258,6 +259,24 @@ describe('ownership / IDOR (user A attacking user B)', { skip: !hasDb && 'DATABA
       await request(app).post(path).set(bearer(tokA)).send({ message: 'inject', sessionId: sessionB.id }).expect(404);
     }
     assert.equal(await prisma.message.count({ where: { sessionId: sessionB.id } }), 1);
+  });
+
+  test('chat: session deletion removes messages and unified history and prevents resume', async () => {
+    const session = await prisma.chatSession.create({ data: { userId: A.id, sessionTitle: 'Temporary' } });
+    const row = { userId: A.id, sessionId: session.id, role: 'user', content: 'Temporary' };
+    const { saveChatMessage } = await import('../src/storage-service/index.js');
+    await saveChatMessage(A.id, session.id, row.role, row.content);
+    assert.equal(await prisma.masterUserActivity.count({ where: { sessionId: session.id } }), 1);
+    const base = '/api/chat/sessions/' + session.id;
+    await request(app).get(base + '/messages').set(bearer(tokA)).expect(200);
+    await request(app).delete(base).set(bearer(tokA)).expect(200);
+    assert.equal(await prisma.message.count({ where: { sessionId: session.id } }), 0);
+    assert.equal(await prisma.masterUserActivity.count({ where: { sessionId: session.id } }), 0);
+    // An older orphaned history row must not resurrect a deleted session.
+    await prisma.masterUserActivity.create({ data: { ...row, activityType: 'chat_message', source: 'test', localDate: '2026-01-01' } });
+    await request(app).get(base + '/messages').set(bearer(tokA)).expect(404);
+    const list = await request(app).get('/api/chat/sessions').set(bearer(tokA)).expect(200);
+    assert.ok(!list.text.includes(session.id));
   });
 
   test("chat: B can still use B's own data (positive control)", async () => {

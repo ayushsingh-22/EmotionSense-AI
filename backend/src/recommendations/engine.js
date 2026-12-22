@@ -7,7 +7,7 @@ export const RULES_VERSION = 'rules-v1';
 export const MOODS = Object.freeze(['calm', 'happy', 'sad', 'anxious', 'angry', 'tired', 'stressed', 'neutral', 'hopeful', 'overwhelmed']);
 export const ENERGY = Object.freeze(['low', 'medium', 'high']);
 export const MINUTES = Object.freeze([5, 10, 20]);
-export const MIN_RECOMMENDABLE_SECONDS = 60; // shorter items (e.g. Gentle Chime) stay Library-only
+export { MIN_RECOMMENDABLE_SECONDS } from '../../../contracts/recommendationSafety.mjs';
 export const MAX_ITEMS = 3;
 
 export const FEELING_NEEDS = Object.freeze({
@@ -36,7 +36,7 @@ const WEIGHTS = Object.freeze({
   basic: { N: 0.45, T: 0.25, D: 0.15, P: 0.15 }
 });
 const DIVERSITY_PENALTY = 0.15;
-const DISTRESS_TYPES = new Set(['breathing', 'meditation']);
+import { eligibleActivity, needsSupport } from '../../../contracts/recommendationSafety.mjs';
 const EPS = 1e-9;
 
 /** Local hour and date (YYYY-MM-DD) in an IANA timezone; UTC on any invalid zone. */
@@ -98,7 +98,7 @@ export function repeatPenalty(sessions, contentItemId, now) {
 export function recommend(input, ctx) {
   const { hour, date } = localParts(ctx.now, ctx.timeZone);
   const tod = timeOfDay(hour);
-  const distress = input.distress === true;
+  const distress = needsSupport(input);
   const needs = input.feeling ? FEELING_NEEDS[input.feeling] : DISTRESS_NEEDS;
   const prefs = Array.isArray(ctx.activityTypes) ? ctx.activityTypes : [];
   const personalized = ctx.personalized === true;
@@ -106,8 +106,7 @@ export function recommend(input, ctx) {
 
   const scored = [];
   for (const item of ctx.catalog) {
-    if (!item.hasAudio || !Number.isInteger(item.durationSeconds) || item.durationSeconds < MIN_RECOMMENDABLE_SECONDS) continue;
-    if (distress && !DISTRESS_TYPES.has(item.type)) continue;
+    if (!eligibleActivity(item, distress)) continue;
     const minutes = item.durationSeconds / 60;
     let D;
     if (input.minutes == null) D = minutes <= 20 ? 1 : 0.7;

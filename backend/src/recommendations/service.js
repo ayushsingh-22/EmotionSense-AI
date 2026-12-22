@@ -5,7 +5,7 @@ import { Prisma } from '@prisma/client';
 import { mediaUrl } from '../routes/catalogRoutes.js';
 import { currentConsent } from '../wellbeing/consents.js';
 import { recommend, RULES_VERSION, MOODS, ENERGY, MINUTES } from './engine.js';
-import { reasonText, needsSupport, SUPPORT_BLOCK } from './reasons.js';
+import { reasonText, supportFor } from './reasons.js';
 import { encodeContext, decodeContext } from './contextCode.js';
 
 const DAY = 86400000;
@@ -60,16 +60,17 @@ export async function createRecommendationRun(db, userId, input, { now = new Dat
   const catalog = await loadCatalog(db);
   const history = personalized ? await loadHistory(db, userId, now) : { feedback: [], sessions: [], moodCheckinId: null };
   const result = recommend(input, { now, userId, timeZone, catalog, activityTypes: pref?.preferredActivityTypes ?? [], personalized, feedback: history.feedback, sessions: history.sessions });
-  const contextCode = encodeContext({ timeOfDay: result.timeOfDay, minutes: input.minutes, personalized, feeling: input.feeling, energy: input.energy });
+  const support = supportFor(input);
+  const contextCode = encodeContext({ timeOfDay: result.timeOfDay, minutes: input.minutes, personalized, feeling: support ? null : input.feeling, energy: input.energy });
   const run = await db.recommendationRun.create({
     data: { userId, moodCheckinId: personalized ? history.moodCheckinId : null, rulesVersion: RULES_VERSION, contextCode,
-      items: { create: result.items.map(i => ({ contentItemId: i.contentItemId, position: i.position, score: i.score, reasonCode: i.reasonCodes.join('+') })) } },
+      items: { create: result.items.map(i => ({ contentItemId: i.contentItemId, position: i.position, score: i.score, reasonCode: support ? null : i.reasonCodes.join('+') })) } },
     select: { id: true, createdAt: true }
   });
   const textCtx = { feeling: input.feeling, minutes: input.minutes, timeOfDay: result.timeOfDay };
   return {
     runId: run.id, rulesVersion: RULES_VERSION, personalized,
-    support: needsSupport(input) ? { title: SUPPORT_BLOCK.title, body: [...SUPPORT_BLOCK.body], contacts: SUPPORT_BLOCK.contacts.map(c => ({ ...c })) } : null, // reviewStatus is internal only, never sent
+    support,
     items: result.items.map(i => ({ position: i.position, contentItemId: i.contentItemId, title: i.item.title, type: i.item.type, durationSeconds: i.item.durationSeconds,
       imageUrl: i.item.imageUrl, hasAudio: i.item.hasAudio, reasonCodes: i.reasonCodes, reason: reasonText(i.reasonCodes, { ...textCtx, type: i.item.type }) })),
     emptyReason: result.items.length ? null : 'NO_MATCHING_ACTIVITY'

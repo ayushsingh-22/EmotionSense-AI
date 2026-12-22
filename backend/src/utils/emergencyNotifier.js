@@ -2,7 +2,7 @@ import safeLog from './logger.js';
 /**
  * Emergency Notifier Utility
  * Coordinates emergency alert triggering when high-risk messages are detected
- * Handles email sending, Supabase logging, and error handling
+ * Handles email sending, database logging, and error handling
  */
 
 import { sendEmergencyAlert, isMailConfigured } from '../config/mailConfig.js';
@@ -53,9 +53,9 @@ export const detectRiskLevel = (messageText) => {
 /**
  * Trigger emergency notification workflow
  * 1. Verify emergency alerts are enabled
- * 2. Fetch emergency contact from Supabase
- * 3. Send alert email via Nodemailer
- * 4. Log the alert event to Supabase
+ * 2. Fetch emergency contact from database
+ * 3. Send alert email via the email adapter
+ * 4. Log the alert event to database
  *
  * @param {string} userId - User ID (UUID)
  * @param {string} userName - User's full name
@@ -90,7 +90,7 @@ export const triggerEmergencyNotification = async (
 
     // Step 2: Check if email is configured
     if (!isMailConfigured()) {
-      safeLog.warn('⚠️ Email/Nodemailer not configured - cannot send alert');
+      safeLog.warn('⚠️ Email provider not configured - cannot send alert');
       result.error = 'Email not configured';
     }
 
@@ -125,7 +125,7 @@ export const triggerEmergencyNotification = async (
       }
     }
 
-    // Step 5: Log the incident to Supabase for audit trail
+    // Step 5: Log the incident to database for audit trail
     try {
       safeLog.log(`📝 Logging safety alert for user: ${userId}`);
 
@@ -139,9 +139,9 @@ export const triggerEmergencyNotification = async (
 
       if (loggedAlert) {
         result.logged = true;
-        safeLog.log(`✅ Safety alert logged to Supabase`);
+        safeLog.log(`✅ Safety alert logged to database`);
       } else {
-        safeLog.warn('⚠️ Failed to log alert to Supabase');
+        safeLog.warn('⚠️ Failed to log alert to database');
       }
     } catch (logError) {
       safeLog.error('Emergency operation failed');

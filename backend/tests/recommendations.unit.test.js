@@ -176,7 +176,7 @@ test('consent granted: history is read, feeling/energy stored in context_code; d
   const data = await createRecommendationRun(db, 'u1', parseRecommendationInput({ feeling: 'overwhelmed', energy: 'high', distress: true }), { now: IST_22 });
   for (const history of ['activityFeedback', 'activitySession', 'moodCheckin']) assert.ok(touched.some(t => t.startsWith(history)), `${history} not read with consent`);
   assert.equal(data.personalized, true);
-  assert.equal(created[0].contextCode, 'v1|tod=late_evening|t=none|f=overwhelmed|e=high|c=1');
+  assert.equal(created[0].contextCode, 'v1|tod=late_evening|t=none|f=none|e=high|c=1');
   assert.deepEqual(Object.keys(data.support).sort(), ['body', 'contacts', 'title']);
   assert.ok(!/reviewStatus|PENDING_SAFETY_REVIEW/.test(JSON.stringify(data)), 'internal review marker never sent');
   assert.ok(!JSON.stringify(created).includes('distress'));
@@ -220,4 +220,28 @@ test('routes: validation before any database access; DELETE rejects a body', asy
   assert.equal((await request(app).get('/recommendations').query({ cursor: 'forged.sig' })).status, 400);
   assert.equal((await request(app).delete('/recommendations').send({ all: true })).status, 400);
   assert.equal(touched, 0, 'no database access for rejected requests');
+});
+
+for (const [label, input, expected] of [
+  ['flag', { distress: true }, true],
+  ['feeling', { feeling: 'overwhelmed' }, true],
+  ['both', { distress: true, feeling: 'overwhelmed' }, true],
+  ['neither', { feeling: 'calm' }, false]
+]) test('combined recommendation safety: ' + label, async () => {
+  await withMedia(async () => {
+    const {db, created} = fakeDb({ consent: true });
+    const data = await createRecommendationRun(db, 'u1', parseRecommendationInput(input), { now: IST_22 });
+    assert.equal(Boolean(data.support), expected);
+    assert.ok(data.items.length > 0);
+    assert.ok(Object.keys(data).indexOf('support') < Object.keys(data).indexOf('items'));
+    for (const item of data.items) {
+      assert.ok(item.durationSeconds >= 60 && item.reason);
+      assert.equal(item.reasonCodes.includes('grounding'), expected);
+      if (expected) {
+        assert.ok(['breathing','meditation'].includes(item.type));
+        assert.match(item.reason, /^A short, (steady breathing guide|quiet pause)/);
+      }
+    }
+    assert.doesNotMatch(JSON.stringify(created), /distress|overwhelmed|grounding/);
+  });
 });

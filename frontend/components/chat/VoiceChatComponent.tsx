@@ -53,7 +53,6 @@ const VoiceChatComponent = React.memo<VoiceChatProps>(({
   const [continuousMode, setContinuousMode] = useState(false);
 
   const handleError = useCallback((err: unknown, fallbackMessage: string) => {
-    console.error(fallbackMessage, err);
     const message = err instanceof Error ? err.message : fallbackMessage;
     setError(message);
     onError?.(message);
@@ -190,14 +189,13 @@ const VoiceChatComponent = React.memo<VoiceChatProps>(({
       };
 
       bargeInRafRef.current = requestAnimationFrame(tick);
-    } catch (err) {
+    } catch {
       // Barge-in is a UX enhancement, not a hard requirement.
-      console.error('Failed to start barge-in monitor:', err);
     }
   }, [stopBargeInMonitor]);
 
   // Cleanup function
-  const cleanup = () => {
+  const cleanup = useCallback(() => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       mediaRecorderRef.current.stop();
     }
@@ -215,13 +213,13 @@ const VoiceChatComponent = React.memo<VoiceChatProps>(({
     }
     stopVoiceActivityDetection();
     stopBargeInMonitor();
-  };
+  }, [stopBargeInMonitor, stopVoiceActivityDetection]);
 
   // Effects
   useEffect(() => {
     setIsMounted(true);
     return cleanup;
-  }, []);
+  }, [cleanup]);
 
   // Fires only once all queued audio (every sentence chunk, or the single
   // fallback clip) has finished playing and the backend has confirmed no
@@ -264,8 +262,7 @@ const VoiceChatComponent = React.memo<VoiceChatProps>(({
         onAllAudioFinished();
       };
 
-      audio.onerror = (e) => {
-        console.error('Audio playback error:', e);
+      audio.onerror = () => {
         setIsPlayingAudio(false);
         audioRef.current = null;
         toast({
@@ -323,14 +320,12 @@ const VoiceChatComponent = React.memo<VoiceChatProps>(({
     };
 
     audio.onerror = () => {
-      console.error('[Voice diagnostic]', {stage:'audio_playback'});
       audioRef.current = null;
       nextChunkIndexRef.current = nextIndex + 1;
       playNextQueuedChunk();
     };
 
     audio.play().catch(() => {
-      console.error('[Voice diagnostic]', {stage:'audio_playback'});
       audioRef.current = null;
       nextChunkIndexRef.current = nextIndex + 1;
       playNextQueuedChunk();
@@ -396,10 +391,9 @@ const VoiceChatComponent = React.memo<VoiceChatProps>(({
       };
 
       vadRafRef.current = requestAnimationFrame(tick);
-    } catch (err) {
+    } catch {
       // VAD is a UX enhancement, not a hard requirement — if AudioContext
       // fails (unsupported browser, etc.) fall back to manual tap-to-stop.
-      console.error('Failed to start voice activity detection:', err);
     }
   }, []);
 
@@ -441,12 +435,10 @@ const VoiceChatComponent = React.memo<VoiceChatProps>(({
       mediaRecorder.ondataavailable = (event: BlobEvent) => {
         if (event.data.size > 0) {
           audioChunksRef.current.push(event.data);
-          console.log('🎙️ Audio chunk recorded:', event.data.size, 'bytes');
         }
       };
       
-      mediaRecorder.onerror = (event: Event) => {
-        console.error('MediaRecorder error:', event);
+      mediaRecorder.onerror = () => {
         setError('Recording error occurred');
         setIsListening(false);
       };
@@ -485,7 +477,6 @@ const VoiceChatComponent = React.memo<VoiceChatProps>(({
   // Voice message submission - memoized
   const submitVoiceMessage = useCallback(async () => {
     if (disabled || isProcessing || (!inDemo() && audioChunksRef.current.length === 0)) {
-      console.log('Cannot submit: disabled:', disabled, 'processing:', isProcessing, 'chunks:', audioChunksRef.current.length);
       return;
     }
     
@@ -564,7 +555,6 @@ const VoiceChatComponent = React.memo<VoiceChatProps>(({
         },
       });
     } catch (err) {
-      console.error('[Voice diagnostic]', {stage:'voice_request_failed'});
       const errorMessage = err instanceof Error ? err.message : 'Failed to submit voice message';
 
       setError(errorMessage);
@@ -622,10 +612,8 @@ const VoiceChatComponent = React.memo<VoiceChatProps>(({
               setIsListening(false);
             }
             
-            console.log('🎙️ Recording stopped and processed');
             resolve();
           } catch (error) {
-            console.error('Error processing stopped recording:', error);
             setError('Failed to process recording');
             setIsListening(false);
             setIsProcessing(false);
@@ -633,8 +621,7 @@ const VoiceChatComponent = React.memo<VoiceChatProps>(({
           }
         };
 
-        mediaRecorder.onerror = (event) => {
-          console.error('MediaRecorder error during stop:', event);
+        mediaRecorder.onerror = () => {
           cleanup();
           setError('Recording error occurred');
           setIsListening(false);
@@ -651,7 +638,6 @@ const VoiceChatComponent = React.memo<VoiceChatProps>(({
         }
       });
     } catch (error) {
-      console.error('Error stopping recording:', error);
       setError('Failed to stop recording');
       setIsListening(false);
       setIsProcessing(false);

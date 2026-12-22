@@ -21,7 +21,8 @@ export function loader(mocks = {}, globals = {}) {
       if (name in mocks) return mocks[name];
       if (name.startsWith('@/') || name.startsWith('.')) {
         const target = resolveFile(name.startsWith('@/') ? path.join(root, name.slice(2)) : path.resolve(path.dirname(file), name));
-        if (!target) throw new Error(`cannot resolve ${name} from ${file}`);
+        if (target?.endsWith('.json')) return JSON.parse(fs.readFileSync(target, 'utf8'));
+          if (!target) throw new Error(`cannot resolve ${name} from ${file}`);
         return load(target);
       }
       return nodeRequire(name);

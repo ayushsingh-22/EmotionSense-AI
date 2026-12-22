@@ -41,6 +41,34 @@ test('alert sender requires enabled current contact and latest consent before pr
   assert.equal(await send(user,contact),false);assert.equal(calls,0);granted=true;enabled=false;assert.equal(await send(user,contact),false);assert.equal(calls,0);enabled=true;assert.equal(await send(user,contact),true);assert.equal(calls,1);
 });
 
+test('a retry cannot combine a stale recipient with a replacement consent', async () => {
+  let attempts = 0, locked = false, locks = 0;
+  const db = {
+    $transaction: async fn => {
+      locked = true;
+      locks = 0;
+      try { return await fn(db); } finally { locked = false; }
+    },
+    $queryRaw: async () => { locks++; return []; },
+    emergencyContact: { findUnique: async () => ({
+      notifyEnabled: true,
+      // An unlocked read raced with the replacement. A locked reader sees the committed address.
+      contactEmail: attempts && locked && locks === 2 ? 'new.invalid' : 'old.invalid'
+    }) },
+    userConsent: { findFirst: async () => ({ granted: true }) },
+    alertLog: { create: async () => ({ id: 'event' }), updateMany: async () => ({ count: 1 }) }
+  };
+  const send = createGuardedEmergencySender({ db, sleep: async () => {}, email: {
+    send: async () => {
+      assert.equal(locked, false);
+      if (++attempts === 1) throw new Error('temporary');
+      return { accepted: true };
+    }
+  } });
+  assert.equal(await send({ id: 'u' }, { contact_email: 'old.invalid' }), false);
+  assert.equal(attempts, 1);
+});
+
 test('withdrawal between retries prevents additional provider calls',async()=>{let granted=true,calls=0;const db={emergencyContact:{findUnique:async()=>({notifyEnabled:true,contactEmail:'contact.invalid'})},userConsent:{findFirst:async()=>({granted})},alertLog:{create:async()=>({id:'event'}),updateMany:async()=>({count:1})},$queryRaw:async()=>[]};db.$transaction=async fn=>fn(db);const send=createGuardedEmergencySender({db,sleep:async()=>{},email:{send:async()=>{calls++;granted=false;throw Error('temporary')}}});assert.equal(await send({id:'u'},{contact_email:'contact.invalid'}),false);assert.equal(calls,1)});
 
 test('provider call occurs after dispatch transaction ends',async()=>{let active=false;const db={emergencyContact:{findUnique:async()=>({notifyEnabled:true,contactEmail:'contact.invalid'})},userConsent:{findFirst:async()=>({granted:true})},alertLog:{create:async()=>({id:'event'}),updateMany:async()=>({count:1})},$queryRaw:async()=>[]};db.$transaction=async fn=>{active=true;try{return await fn(db)}finally{active=false}};const send=createGuardedEmergencySender({db,email:{send:async()=>{assert.equal(active,false);return {accepted:true}}}});assert.equal(await send({id:'u'},{contact_email:'contact.invalid'}),true)});

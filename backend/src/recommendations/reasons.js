@@ -1,3 +1,4 @@
+import { groundingReason } from '../../../contracts/recommendationSafety.mjs';
 // Reason text and the distress support block (docs/PHASE_3_PLAN.md §5–6).
 // Reason text is composed at response time from the request; stored rows keep only codes.
 
@@ -13,7 +14,7 @@ function phrase(code, ctx, lead) {
     case 'preference': return lead ? 'Matches the activities you prefer' : 'it matches the activities you prefer';
     case 'helped_before': return lead ? 'You said this helped last time' : 'you said it helped last time';
     case 'gentle_default': return lead ? 'A gentle option for any moment' : 'it is a gentle option for any moment';
-    case 'grounding': return lead ? (ctx.type === 'breathing' ? 'A short, steady breathing guide' : 'A short, quiet pause') : 'it is short and steady';
+    case 'grounding': return lead ? groundingReason(ctx.type) : 'it is short and steady';
     default: return null;
   }
 }
@@ -29,21 +30,4 @@ export function reasonText(codes, ctx) {
 // Words that would make a medical or outcome claim, or "fix" someone. Checked by unit tests.
 export const BANNED_REASON_WORDS = [/\bcures?\b/i, /\btreat(s|ment)?\b/i, /\bfix(es)?\b/i, /\bheal(s|ing)?\b/i, /\breduces?\b/i, /\bguarantee/i, /\bwill help\b/i, /\btherap/i, /\bdiagnos/i, /\bcalm down\b/i, /\bjust\b/i, /\bshould\b/i, /\bcheer up\b/i];
 
-// PENDING SAFETY REVIEW (decision D6): reviewed by someone qualified in mental-health
-// communication before launch. Never collapsible, always rendered above suggestions,
-// never points to the AI chat.
-export const SUPPORT_BLOCK = Object.freeze({
-  reviewStatus: 'PENDING_SAFETY_REVIEW',
-  title: "You don't have to go through this alone.",
-  body: [
-    "It sounds like things feel like a lot right now. If you're in India, you can call Tele-MANAS on 14416 (or 1-800-891-4416) to talk to a trained counsellor. If you or someone else is in immediate danger, please call 112.",
-    'It can also help to reach out to someone you trust and let them know how you are feeling.',
-    'If it helps, here are a few gentle things you could try while you reach out.'
-  ],
-  contacts: Object.freeze([
-    Object.freeze({ label: 'Tele-MANAS', tel: '14416' }),
-    Object.freeze({ label: 'Tele-MANAS (alternate)', tel: '1-800-891-4416' }),
-    Object.freeze({ label: 'Emergency', tel: '112' })
-  ])
-});
-export const needsSupport = input => input.distress === true || input.feeling === 'overwhelmed';
+export { SUPPORT_BLOCK, needsSupport, supportFor } from '../../../contracts/recommendationSafety.mjs';

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { validateNewPassword, passwordChecklist, PASSWORD_MIN_LENGTH, NAME_MAX_LENGTH } from '@/lib/passwordPolicy';
+import { PasswordChecklist } from '@/components/auth/PasswordChecklist';
+import { validateNewPassword, PASSWORD_MIN_LENGTH, NAME_MAX_LENGTH } from '@/lib/passwordPolicy';
 import { REGISTER_ERROR_MESSAGES } from '@/lib/registerContract';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -160,17 +161,13 @@ export default function SignUpPage() {
                   )}
                 </Button>
               </div>
-              <ul id="password-rules" aria-live="polite" className="space-y-1 text-sm">
-                {passwordChecklist(password, { email, fullName }).map((rule) => (
-                  <li key={rule.id} data-rule={rule.id} data-ok={rule.ok} className={rule.ok ? 'text-green-700 dark:text-green-400' : 'text-muted-foreground'}>
-                    <span aria-hidden="true">{rule.ok ? '✓' : '○'}</span> {rule.label}
-                    <span className="sr-only">{rule.ok ? ' (met)' : ' (not met yet)'}</span>
-                  </li>
-                ))}
-              </ul>
+              <PasswordChecklist password={password} email={email} fullName={fullName} />
             </div>
 
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" required checked={isAdult} onChange={(e) => setIsAdult(e.target.checked)} disabled={isLoading} /> I am 18 or older</label>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <label className="flex items-center gap-2"><input type="checkbox" required checked={isAdult} onChange={(e) => setIsAdult(e.target.checked)} disabled={isLoading} /> I am 18 or older</label>
+              <Link href="/privacy" className="text-primary underline">Privacy</Link>
+            </div>
             <Button 
               type="submit" 
               className="w-full min-h-12 text-base"

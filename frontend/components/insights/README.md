@@ -2,7 +2,7 @@
 
 ## Overview
 
-This directory contains the redesigned Emotion Insights UI components for EmotionSense AI. The components provide a premium, interactive, and emotionally engaging experience for viewing emotional data.
+This directory contains the redesigned Emotion Insights UI components for MindHaven. The components provide a premium, interactive, and emotionally engaging experience for viewing emotional data.
 
 ## Design Philosophy
 
@@ -382,4 +382,4 @@ Potential additions (not implemented):
 
 **Last Updated**: November 15, 2025
 **Version**: 2.0.0
-**Maintainer**: EmotionSense AI Team
+**Maintainer**: MindHaven Team

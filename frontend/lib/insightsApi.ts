@@ -140,8 +140,7 @@ export async function getDailyInsights(
 
     const response = await api.get(`${API_URL}/api/insights/daily?${params}`);
     return response.data.data.insights || [];
-  } catch (error) {
-    console.error('Error fetching daily insights:', error);
+  } catch {
     return [];
   }
 }
@@ -159,8 +158,7 @@ export async function getWeeklyInsights(
       timeout: 60000, // generous timeout — the backend can fall through several LLM models before succeeding
     });
     return response.data.data.insights || [];
-  } catch (error) {
-    console.error('Error fetching weekly insights:', error);
+  } catch {
     return [];
   }
 }
@@ -181,8 +179,7 @@ export async function getMonthlyInsights(
     });
     const response = await api.get(`${API_URL}/api/insights/monthly?${params}`);
     return response.data.data.insights || [];
-  } catch (error) {
-    console.error('Error fetching monthly insights:', error);
+  } catch {
     return [];
   }
 }
@@ -198,8 +195,7 @@ export async function getEmotionTimeline(
     const params = new URLSearchParams({ userId });
     const response = await api.get(`${API_URL}/api/insights/timeline/${date}?${params}`);
     return response.data.data || null;
-  } catch (error) {
-    console.error('Error fetching emotion timeline:', error);
+  } catch {
     return null;
   }
 }
@@ -212,21 +208,13 @@ export async function getUserStats(userId: string): Promise<UserStats> {
     const params = new URLSearchParams({ userId });
     const response = await api.get(`${API_URL}/api/insights/stats?${params}`);
     
-    // DEBUG: Log the entire response to understand structure
-    console.log('🔍 getUserStats response:', {
-      status: response.status,
-      data: response.data,
-      headers: response.headers
-    });
-    
     return response.data.data || {
       trackedDays: 0,
       firstChatDate: null,
       totalEmotions: 0,
       emotionDistribution: {}
     };
-  } catch (error) {
-    console.error('Error fetching user stats:', error);
+  } catch {
     return {
       trackedDays: 0,
       firstChatDate: null,
@@ -251,8 +239,7 @@ export async function getKeyMoments(
 
     const response = await api.get(`${API_URL}/api/insights/moments?${params}`);
     return response.data.data.moments || [];
-  } catch (error) {
-    console.error('Error fetching key moments:', error);
+  } catch {
     return [];
   }
 }

@@ -1,3 +1,4 @@
+import { validateNewPassword } from '../../../contracts/passwordPolicy.mjs';
 import { lockConsent } from '../wellbeing/consents.js';
 import safeLog from '../utils/logger.js';
 import express from 'express';
@@ -78,6 +79,9 @@ export function createBackendAuthRouter({ prisma, services }) {
       safeLog.warn({event:'auth register rejected',route:'/api/auth/register',method:'POST',status:400,code:rejection,requestId:req.id});
       return res.status(400).json({error:'Invalid request',code:rejection});
     }
+    if (!validateNewPassword(password, { email: address, fullName: typeof name === 'string' ? name : '' }).ok) {
+      return res.status(400).json({error:'Invalid request'});
+    }
     const passwordHash=await passwords.hash(password);
     let user;
     try { user=await prisma.user.create({data:{email:address,passwordHash,fullName:typeof name==='string'&&name.trim()?name:null}}); }
@@ -97,7 +101,15 @@ export function createBackendAuthRouter({ prisma, services }) {
     if(!user || !checked.valid) return invalid(res);
     if(!user.emailVerifiedAt) return res.status(403).json({error:'Email verification required'});
     let currentHash=user.passwordHash;
-    if(checked.needsRehash){const hash=await passwords.hash(password);const changed=await prisma.user.updateMany({where:{id:user.id,passwordHash:user.passwordHash},data:{passwordHash:hash}});if(changed.count!==1)return invalid(res);currentHash=hash}
+    if (checked.needsRehash) {
+      const { hash } = await passwords.rehashIfNeeded(password, user.passwordHash);
+      if (!hash) return invalid(res);
+      const changed = await prisma.user.updateMany({
+        where: { id: user.id, passwordHash: user.passwordHash }, data: { passwordHash: hash }
+      });
+      if (changed.count !== 1) return invalid(res);
+      currentHash = hash;
+    }
     const pair=await sessions.create({userId:user.id,expectedPasswordHash:currentHash,deviceLabel:typeof req.body?.deviceLabel==='string'?req.body.deviceLabel.slice(0,100):null});
     return pair?res.json({...pair,user:{id:user.id,name:user.fullName}}):invalid(res);
   }));
@@ -107,19 +119,22 @@ export function createBackendAuthRouter({ prisma, services }) {
   router.get('/me',auth,fail(async(req,res)=>{const user=await prisma.user.findUnique({where:{id:req.userId},select:{id:true,fullName:true,emailVerifiedAt:true}});return user?res.json({user}):invalid(res)}));
   router.post('/reset-password',fail(async(req,res)=>{
     const user=await userFor(req), password=req.body?.password;
-    try { passwords.validate(password); } catch { return res.status(400).json({error:'Invalid request'}); }
+    // Keep the response identical for unknown accounts, stored-name matches and invalid codes.
+    const address = normalize(req.body?.email);
+    if (!validateNewPassword(password, { email: address }).ok) return res.status(400).json({error:'Invalid request'});
     const hash=await passwords.hash(password);
+    if (!validateNewPassword(password, user ?? {}).ok) return res.status(400).json({error:'Invalid request'});
     const ok=user && await challenges.consume({userId:user.id,purpose:'reset_password',code:req.body?.otp},async(tx,now)=>{
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`auth-user:${user.id}`}, 0))::text AS locked`;
       await tx.user.update({where:{id:user.id},data:{passwordHash:hash}});
       await tx.authSession.updateMany({where:{userId:user.id},data:{revokedAt:now,replayCiphertext:null,replayExpiresAt:null}});
     });
-    return ok?res.json({success:true}):res.status(400).json({error:'Invalid or expired code'});
+    return ok?res.json({success:true}):res.status(400).json({error:'Invalid request'});
   }));
   router.post('/change-password',auth,fail(async(req,res)=>{
     const user=await prisma.user.findUnique({where:{id:req.userId}});
     if(!(await passwords.verify(req.body?.currentPassword,user?.passwordHash)).valid) return invalid(res);
-    try { passwords.validate(req.body?.newPassword); } catch { return res.status(400).json({error:'Invalid request'}); }
+    if (!validateNewPassword(req.body?.newPassword, user).ok) return res.status(400).json({error:'Invalid request'});
     const hash=await passwords.hash(req.body.newPassword);
     const changed=await prisma.$transaction(async tx=>{await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`auth-user:${req.userId}`}, 0))::text AS locked`;const updated=await tx.user.updateMany({where:{id:req.userId,passwordHash:user.passwordHash},data:{passwordHash:hash}});if(!updated.count)return false;await tx.authSession.updateMany({where:{userId:req.userId},data:{revokedAt:new Date(),replayCiphertext:null,replayExpiresAt:null}});return true},transactionOptions);
     return changed?res.json({success:true}):invalid(res);

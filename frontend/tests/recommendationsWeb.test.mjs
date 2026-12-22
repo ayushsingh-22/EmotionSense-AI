@@ -71,12 +71,18 @@ test('client: every failure has a specific visible message (offline, 429, 503, 4
   assert.match(m.suggestionErrorMessage(e(500), 'clear'), /Something went wrong/);
 });
 
-test('client: suggestions hand-off uses sessionStorage (never the URL) and expires after 24 h', () => {
+test('client: suggestions hand-off uses sessionStorage (never the URL) and expires after 30 minutes', () => {
   const m = loader({ './wellbeing': { request: async () => ({}) } })('lib/recommendations.ts');
-  const store = new Map(); const storage = { setItem: (k, v) => store.set(k, v), getItem: k => store.get(k) ?? null };
+  const store = new Map(); const storage = { setItem: (k, v) => store.set(k, v), getItem: k => store.get(k) ?? null, removeItem: k => store.delete(k) };
   m.storeSuggestions(runOf(), storage);
   assert.equal(m.readSuggestions(storage).runId, runOf().runId);
-  assert.equal(m.readSuggestions(storage, Date.now() + 25 * 3600000), null);
+  assert.match(m.SUGGESTIONS_KEY, /-v\d+$/);
+  assert.equal(store.size, 1);
+  assert.doesNotMatch(store.get(m.SUGGESTIONS_KEY), /anxious/);
+  const now = JSON.parse(store.get(m.SUGGESTIONS_KEY)).savedAt;
+  assert.ok(m.readSuggestions(storage, now + 1799999));
+  assert.equal(m.readSuggestions(storage, now + 1800000), null);
+  assert.equal(store.size, 0);
   assert.equal(m.readSuggestions({ getItem: () => '{bad json' }), null);
   const card = fs.readFileSync(new URL('../components/recommendations/RightNowCard.tsx', import.meta.url), 'utf8');
   assert.match(card, /router\.push\((['"])\/suggestions\1\)/); assert.doesNotMatch(card, /\/suggestions\?/);
@@ -176,4 +182,125 @@ test('settings: clear suggestion history with confirmation, and the consent text
   assert.match(consent, /mood check-ins, the activities you do and the feedback you give/);
   const home = fs.readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8');
   assert.match(home, /<RightNowCard \/>/);
+});
+
+import * as safety from '../../contracts/recommendationSafety.mjs';
+for (const [label, input, expected] of [
+  ['flag', { distress: true }, true],
+  ['feeling', { feeling: 'overwhelmed' }, true],
+  ['both', { distress: true, feeling: 'overwhelmed' }, true],
+  ['neither', { feeling: 'calm' }, false]
+]) test('combined recommendation safety: ' + label, async () => {
+  let stored = '{}';
+  const { demoAdapter } = loader({
+    './demoSession': { inDemo: () => true, demoKey: 'fixture', demoUser: { id: 'fixture' } },
+    '../../contracts/recommendationSafety.mjs': safety,
+    '../../content/catalog.json': JSON.parse(fs.readFileSync('../content/catalog.json','utf8'))
+  }, { crypto, location: { origin: 'http://localhost' }, sessionStorage: {
+    getItem: () => stored, setItem: (_, value) => { stored = value; }
+  } })('lib/demoApi.ts');
+  const data = (await demoAdapter({ method: 'post', url: '/api/me/recommendations', data: input })).data.data;
+  assert.equal(Boolean(data.support), expected);
+  assert.ok(data.items.length > 0);
+  assert.ok(Object.keys(data).indexOf('support') < Object.keys(data).indexOf('items'));
+  for (const item of data.items) {
+    assert.ok(item.durationSeconds >= 60 && item.reason);
+    assert.equal(item.reasonCodes.includes('grounding'), expected);
+    if (expected) {
+      assert.ok(['breathing','meditation'].includes(item.type));
+      assert.match(item.reason, /^A short, (steady breathing guide|quiet pause)/);
+    }
+  }
+  if (expected) {
+    const flag = (await demoAdapter({ method: 'post', url: '/api/me/recommendations', data: { distress: true } })).data.data;
+    assert.deepEqual(data.items.map(i => i.contentItemId), flag.items.map(i => i.contentItemId));
+  }
+  const client = loader({ './wellbeing': {} })('lib/recommendations.ts');
+  let handoff;
+  const storage = { setItem: (_, v) => { handoff = v; }, getItem: () => handoff };
+  client.storeSuggestions(data, storage);
+  const saved = JSON.parse(handoff);
+  assert.deepEqual(Object.keys(saved).sort(), ['items','runId','savedAt','support']);
+  assert.deepEqual(saved.support, JSON.parse(JSON.stringify(data.support)));
+  for (const card of saved.items) assert.deepEqual(Object.keys(card).sort(), ['contentItemId','durationSeconds','reason','title','type']);
+  assert.doesNotMatch(handoff, /"(?:feeling|energy|minutes|distress|freeText|reasonCodes|imageUrl)"|overwhelmed/i);
+  const reload = loader({ './wellbeing': {} })('lib/recommendations.ts').readSuggestions(storage);
+  assert.equal(Boolean(reload.support), expected);
+  assert.equal(reload.items.length, data.items.length);
+  const out = html(view(), { run: client.readSuggestions(storage) });
+  const support = out.indexOf('data-section="support"');
+  assert.equal(support >= 0, expected);
+  if (expected) assert.ok(support < out.indexOf('data-section="suggestion"'));
+  for (const row of JSON.parse(stored).runs) {
+    assert.deepEqual(Object.keys(row).sort(), ['createdAt','id','items','selectedPosition']);
+    for (const link of row.items) assert.deepEqual(Object.keys(link).sort(), ['contentItemId','position']);
+  }
+  assert.doesNotMatch(stored, /distress|overwhelmed|grounding|14416/);
+  const catalog = (await demoAdapter({ method: 'get', url: '/api/content' })).data.data;
+  assert.equal(catalog.find(i => i.title === 'Gentle Chime').durationSeconds, 15);
+});
+
+test('failed tab writes never replace support with an older ordinary result', () => {
+  const m = loader({ './wellbeing': {} })('lib/recommendations.ts');
+  const storage = { setItem() { throw new Error('disabled'); }, getItem: () => JSON.stringify({ run: runOf(), savedAt: Date.now() }) };
+  const run = runOf({ runId: 'new', support: SUPPORT });
+  m.storeSuggestions(run, storage);
+  assert.equal(m.readSuggestions(storage)?.runId, 'new');
+  assert.equal(m.readSuggestions(storage, Date.now() + 25 * 3600000), null);
+});
+
+test('only presentation survives reload, new requests clear it before sending, and sign-out invalidates pending responses', async () => {
+  const tab = new Map();
+  const sessionStorage = { setItem: (k,v) => tab.set(k,v), getItem: k => tab.get(k), removeItem: k => tab.delete(k) };
+  let resolve;
+  const load = loader({ './wellbeing': { request: () => {
+    assert.equal(tab.size, 0);
+    return new Promise(done => { resolve = done; });
+  } } }, { sessionStorage, localStorage: new Proxy({}, { get() { assert.fail('unexpected persistent access'); } }) });
+  const m = load('lib/recommendations.ts');
+  const cache = load('lib/suggestionCache.ts');
+  const extra = { feeling: 'overwhelmed', distress: true, energy: 'low', minutes: 5, freeText: 'private text' };
+  m.storeSuggestions(runOf({ ...extra, support: { ...SUPPORT, ...extra, contacts: SUPPORT.contacts.map(c => ({ ...c, ...extra })) },
+    items: [item(1, { ...extra, reasonCodes: ['fits_time'], reason: 'Fits in the 5 minutes you have' })] }));
+  assert.equal(tab.size, 1);
+  assert.doesNotMatch(tab.get(m.SUGGESTIONS_KEY), /"feeling"|"energy"|minutes|distress|overwhelmed|private text|freeText/i);
+  const pending = m.recommendations.create({ distress: true });
+  cache.clearSuggestions();
+  resolve({ data: runOf() });
+  await assert.rejects(pending);
+  assert.equal(m.readSuggestions(), null);
+});
+
+test('access endpoint and API 401s erase the presentation, including a repeated 401', async () => {
+  let rejection;
+  let saved;
+  const sessionStorage = { setItem: (_,v) => { saved = v; }, getItem: () => saved, removeItem: () => { saved = null; } };
+  const load = loader({
+    axios: { create: () => ({ interceptors: { request: { use() {} }, response: { use(_, fn) { rejection = fn; } } } }) },
+    './performance': { PerformanceMonitor: { end() {} } }, './voiceConsent': {}, '@/lib/demoSession': { inDemo: () => false }
+  }, { sessionStorage, navigator: { locks: { request: (_, fn) => fn() } }, fetch: async () => ({ status: 401 }), Event,
+    window: { dispatchEvent() {} } });
+  const cache = load('lib/suggestionCache.ts');
+  const api = load('lib/api.ts');
+  for (const fail of [() => api.getBackendAuthToken(), () => rejection({ response: { status: 401 }, config: { _retried: true } })]) {
+    cache.storeSuggestions(runOf());
+    assert.ok(saved);
+    await assert.rejects(fail());
+    assert.equal(saved, null);
+  }
+});
+
+test('reload resolves personalization in memory and raw same-origin 401 clears the result', async () => {
+  const tab = new Map();
+  const sessionStorage = { setItem: (k,v) => tab.set(k,v), getItem: k => tab.get(k), removeItem: k => tab.delete(k) };
+  const window = { location: { origin: 'https://example.invalid' }, fetch: async () => ({ status: 401 }) };
+  loader({}, { sessionStorage })('lib/suggestionCache.ts').storeSuggestions(runOf({ personalized: true }));
+  const cache = loader({}, { sessionStorage, window })('lib/suggestionCache.ts');
+  const cleanup = cache.observeUnauthorized();
+  await cache.restorePresentation(async () => [{ id: runOf().runId, personalized: true }]);
+  assert.equal(cache.readSuggestions().personalized, true);
+  assert.doesNotMatch(tab.get(cache.SUGGESTIONS_KEY), /personalized/);
+  await window.fetch('/api/access-token');
+  assert.equal(tab.size, 0);
+  cleanup();
 });
