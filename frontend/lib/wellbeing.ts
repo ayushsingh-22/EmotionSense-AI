@@ -13,15 +13,15 @@ export type Activity = {id:string;status:string;contentItemId:string};
 export type Page<T> = {data:T[];nextCursor:string|null};
 type Envelope<T> = {data:T};
 
-// Only safe reads and explicitly idempotent operations may be replayed.
+// Only explicitly opted-in GET requests may be replayed.
 export async function request<T>(config:AxiosRequestConfig, retrySafe=false, onRetry?:()=>void):Promise<T> {
-  return retryOnce(async()=>(await api.request<T>(config)).data,retrySafe,()=>{if(onRetry)onRetry();else if(typeof window!=='undefined')window.dispatchEvent(new Event('mindhaven:service-retrying'))});
+  return retryOnce(async()=>(await api.request<T>(config)).data,retrySafe && (config.method ?? 'GET').toUpperCase() === 'GET',()=>{if(onRetry)onRetry();else if(typeof window!=='undefined')window.dispatchEvent(new Event('mindhaven:service-retrying'))});
 }
 export const wellbeing={
  preferences:(onRetry?:()=>void)=>request<Envelope<Preferences>>({url:'/api/me/preferences'},true,onRetry),
- savePreferences:(data:Preferences,onRetry?:()=>void)=>request<Envelope<Preferences>>({url:'/api/me/preferences',method:'PUT',data},true,onRetry),
+ savePreferences:(data:Preferences,onRetry?:()=>void)=>request<Envelope<Preferences>>({url:'/api/me/preferences',method:'PUT',data},false,onRetry),
  consents:(onRetry?:()=>void)=>request<Envelope<Consent[]>>({url:'/api/me/consents'},true,onRetry),
- consent:async(purpose:'voice_processing'|'personalized_recommendations',granted:boolean,onRetry?:()=>void)=>{const result=await request<Envelope<Consent>>({url:'/api/me/consents',method:'POST',data:{purpose,granted,noticeVersion:purpose==='voice_processing'?'voice-processing-v1':'wellbeing-v1'}},true,onRetry);announceConsentChange();return result},
+ consent:async(purpose:'voice_processing'|'personalized_recommendations',granted:boolean,onRetry?:()=>void)=>{const result=await request<Envelope<Consent>>({url:'/api/me/consents',method:'POST',data:{purpose,granted,noticeVersion:purpose==='voice_processing'?'voice-processing-v1':'wellbeing-v1'}},false,onRetry);announceConsentChange();return result},
  moods:(params:Record<string,string>,onRetry?:()=>void)=>request<Page<Mood>>({url:'/api/me/mood-checkins',params},true,onRetry),
  addMood:(data:Record<string,unknown>,onRetry?:()=>void)=>request<Envelope<Mood>>({url:'/api/me/mood-checkins',method:'POST',data},false,onRetry),
  journals:(params:Record<string,string>,onRetry?:()=>void)=>request<Page<Journal>>({url:'/api/me/journals',params},true,onRetry),
@@ -30,10 +30,10 @@ export const wellbeing={
  deleteJournal:(id:string)=>request<void>({url:`/api/me/journals/${id}`,method:'DELETE'}),
  content:(params:Record<string,string>,onRetry?:()=>void)=>request<Page<Content>>({url:'/api/content',params},true,onRetry),
  item:(id:string)=>request<Envelope<Content>>({url:`/api/content/${id}`},true),
- playback:(id:string)=>request<Envelope<{url:string}>>({url:`/api/content/${id}/playback`,method:'POST',data:{}},true),
+ playback:(id:string)=>request<Envelope<{url:string}>>({url:`/api/content/${id}/playback`,method:'POST',data:{}},false),
  start:(id:string)=>request<Envelope<Activity>>({url:'/api/me/activity-sessions',method:'POST',data:{contentItemId:id}}),
- finish:(id:string,status:'completed'|'abandoned')=>request<Envelope<Activity>>({url:`/api/me/activity-sessions/${id}`,method:'PATCH',data:{status}},true),
- feedback:(id:string,data:Record<string,unknown>)=>request({url:`/api/me/activity-sessions/${id}/feedback`,method:'POST',data},true),
+ finish:(id:string,status:'completed'|'abandoned')=>request<Envelope<Activity>>({url:`/api/me/activity-sessions/${id}`,method:'PATCH',data:{status}},false),
+ feedback:(id:string,data:Record<string,unknown>)=>request({url:`/api/me/activity-sessions/${id}/feedback`,method:'POST',data},false),
 };
 export function userMessage(error:unknown){const e=error as {response?:{status?:number}};return e.response?.status===401?'Please log in to continue.':e.response?.status===503?'Service waking up, please try again.':!e.response?'Not saved yet. Check your connection.':'Something went wrong. Please try again.'}
 export const bytes=(s:string)=>new TextEncoder().encode(s).length;

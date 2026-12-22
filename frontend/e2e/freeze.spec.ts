@@ -49,6 +49,13 @@ if (output) for (const signedIn of [false, true]) {
         expect.soft(url.pathname).toBe("/talk");
         expect.soft(url.searchParams.get("sessionId")).toBe("phase2a-test-freeze");
       }
+      const protectedRoutes = ['/talk','/library','/reflect','/journal','/journal/calendar','/mood','/insights','/suggestions','/you','/profile','/settings','/setup/emergency-contact','/auth/change-password'];
+      if (!signedIn && protectedRoutes.includes(url.pathname)) {
+        const link = page.locator('main a[href*="returnTo="]').first();
+        await expect.soft(link, slug).toHaveAttribute('href', /auth\/login\?returnTo=/);
+        const href = await link.getAttribute('href', { timeout: 1000 }).catch(() => null);
+        expect.soft(new URL(href || '/', url.origin).searchParams.get('returnTo'), slug).toBe(url.pathname + url.search);
+      }
       await page.screenshot({ path: join(dir, slug + ".png"), fullPage: true, animations: "disabled" });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       const { violations } = await new AxeBuilder({ page }).analyze();

@@ -125,7 +125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       return {};
     } catch (error) {
-      console.error('Log in error:', error);
+      console.error('Log in failed.');
       return { error: error instanceof Error ? error.message : 'Failed to log in.' };
     }
   };
@@ -160,7 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         description: 'You have been successfully signed out.',
       });
     } catch (error) {
-      console.error('Sign out error:', error);
+      console.error('Sign out failed.');
       toast({
         title: 'Error',
         description: 'Failed to sign out. Please try again.',
@@ -199,7 +199,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       return {};
     } catch (error) {
-      console.error('Delete account error:', error);
+      console.error('Delete account failed.');
       return { error: error instanceof Error ? error.message : 'Failed to delete account.' };
     }
   };

@@ -65,8 +65,11 @@ export const getBackendAuthToken = async (forceRefresh = false): Promise<string>
         if (!res.ok) throw new Error(`Not authenticated (${res.status})`);
         const data = (await res.json()) as { token: string };
         const payload=JSON.parse(atob(data.token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
-        if(typeof payload.exp!=='number') throw new Error('Invalid access token');
-        cachedToken = { token: data.token, expiresAt: payload.exp * 1000 };
+        const expiresAt = payload.exp * 1000;
+        if (typeof payload.exp !== 'number' || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+          throw new Error('Invalid access token');
+        }
+        cachedToken = { token: data.token, expiresAt };
         return data.token;
       })
       ;
