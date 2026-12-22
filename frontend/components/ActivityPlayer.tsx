@@ -48,7 +48,7 @@ export function ActivityPlayer({ content, startSession, sessionError, startLabel
   const [loop, setLoop] = useState(defaultLoop(content.type));
   const [before, setBefore] = useState(''), [after, setAfter] = useState(''), [sending, setSending] = useState(false);
   const active = useRef<string | null>(null), finished = useRef<string | null>(null), audio = useRef<HTMLAudioElement | null>(null);
-  const access = useRef<string | null>(null), tracker = useRef(createPlayTracker()), length = useRef(Number.NaN);
+  const tracker = useRef(createPlayTracker()), length = useRef(Number.NaN);
   const [playing, setPlaying] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -75,9 +75,9 @@ export function ActivityPlayer({ content, startSession, sessionError, startLabel
   useEffect(() => () => { const id = active.current; if (id) { active.current = null; void wellbeing.finish(id, tracker.current.stopOutcome(length.current)).catch(() => {}); } }, []);
   useEffect(() => {
     const onPageHide = () => {
-      const id = active.current; if (!id || !access.current) return; active.current = null;
+      const id = active.current; if (!id) return; active.current = null;
       const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
-      void fetch(`${base}/api/me/activity-sessions/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access.current}` }, body: JSON.stringify({ status: tracker.current.stopOutcome(length.current) }), keepalive: true }).catch(() => {});
+      void getBackendAuthToken().then(token => fetch(`${base}/api/me/activity-sessions/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ status: tracker.current.stopOutcome(length.current) }), keepalive: true })).catch(() => {});
     };
     window.addEventListener('pagehide', onPageHide); return () => window.removeEventListener('pagehide', onPageHide);
   }, []);
@@ -95,7 +95,6 @@ export function ActivityPlayer({ content, startSession, sessionError, startLabel
     setPhase('starting'); setError(''); setNotice('');
     try {
       const started = await startActivity({ hasAudio: content.hasAudio, resolve: async () => (await wellbeing.playback(content.id)).data.url, startSession, sessionError });
-      access.current = await getBackendAuthToken().catch(() => null);
       if (!mounted.current) {
         await wellbeing.finish(started.sessionId, 'abandoned');
         return;

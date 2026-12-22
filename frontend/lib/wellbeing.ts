@@ -15,7 +15,7 @@ type Envelope<T> = {data:T};
 
 // Only explicitly opted-in GET requests may be replayed.
 export async function request<T>(config:AxiosRequestConfig, retrySafe=false, onRetry?:()=>void):Promise<T> {
-  return retryOnce(async()=>(await api.request<T>(config)).data,retrySafe && (config.method ?? 'GET').toUpperCase() === 'GET',()=>{if(onRetry)onRetry();else if(typeof window!=='undefined')window.dispatchEvent(new Event('mindhaven:service-retrying'))});
+  return retryOnce(async()=>(await api.request<T>({ ...config, managedRetry: retrySafe } as AxiosRequestConfig)).data,retrySafe && (config.method ?? 'GET').toUpperCase() === 'GET',()=>{if(onRetry)onRetry();else if(typeof window!=='undefined')window.dispatchEvent(new Event('mindhaven:service-retrying'))});
 }
 export const wellbeing={
  preferences:(onRetry?:()=>void)=>request<Envelope<Preferences>>({url:'/api/me/preferences'},true,onRetry),

@@ -25,6 +25,10 @@ Production is never used for testing. Integration tests may create and clean up 
 
    The normal server requires Firebase. POST /api/auth/bootstrap accepts a verified password-provider bearer token, name and boolean isAdult. GET /api/auth/me resolves the verified Neon profile. Existing incomplete profiles receive PROFILE_REQUIRED. Missing or invalid credentials return 401, verification or profile gates return 403 and dependency outages return 503. Legacy login and account handlers stay mounted behind a closed gate through F5. Only isolated tests invoke the old router for session regression and pre-F3 deletion coverage. Export still checks the old password after bearer verification until F3. Do not deploy F1 alone.
 
+### Firebase website verification
+
+Run `node scripts/run-dev-integration.mjs --web-only` from backend after installing both projects and Playwright Chromium. Leave port 4387 free. This test starts a private Next development server, the backend and a loopback Firebase Auth emulator under the same guarded runner. It uses two isolated Chromium contexts with outbound requests restricted to these three local origins. Browser output, traces, email action URLs and credentials must stay out of logs. It checks registration, unverified login, verification, profile completion, return paths, reload, transient failure handling, sign-out, reset and fresh login. Synthetic Neon rows are deleted by the exact test address. The browser harness is separate from the database-only integration suites.
+
 ### Development import rehearsal
 
 From backend use a separate, isolated local Auth emulator with no public traffic. Set NODE_ENV to development, FIREBASE_PROJECT_ID to demo-mindhaven and FIREBASE_AUTH_EMULATOR_HOST to the numeric loopback host and port without a scheme. Leave FIREBASE_SERVICE_ACCOUNT_JSON unset. The CLI reads only the database settings above from .env.test. Run `node scripts/firebase-import.mjs` for counts only. Resolve conflicts or invalid hashes before any write. The emulator alone cannot prove live bcrypt sign-in compatibility.

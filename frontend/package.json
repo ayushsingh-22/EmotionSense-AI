@@ -29,11 +29,11 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
+    "firebase": "^13.5.1",
     "framer-motion": "^12.23.24",
     "jose": "^5.9.6",
     "lucide-react": "^0.546.0",
     "next": "^16.4.6",
-    "next-auth": "^4.24.11",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -67,6 +67,5 @@
     "postcss-nesting": "^13.0.2",
     "tailwindcss": "^3.4.1",
     "typescript": "^5"
-    
   }
 }

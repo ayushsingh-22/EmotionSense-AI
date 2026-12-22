@@ -151,18 +151,16 @@ Leave each variable unset to use the default shown. Keyword lists are comma-sepa
 | Name | Feature and format |
 | --- | --- |
 | `NODE_ENV` | `production`; production mode (normally platform supplied) |
-| `NEXTAUTH_URL` | canonical HTTPS website origin, e.g. `https://<site-host>`; session cookies and same-origin checks |
-| `NEXT_PUBLIC_API_URL` | public HTTPS backend origin, e.g. `https://<backend-host>`; browser and server auth calls |
-| `NEXTAUTH_SECRET` | SECRET; fresh random secret; NextAuth cookie encryption |
+| `NEXT_PUBLIC_API_URL` | Public HTTPS backend origin for the browser |
+| `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID` | Firebase web app configuration, available at build time |
+| `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | Remaining public web app config fields. No messaging or storage SDK is initialized. |
 
-## Optional tuning on Vercel
-
-Leave unset to use the defaults: `AUTH_RL_LOGIN_IP_PER_15MIN` = 30, `AUTH_RL_LOGIN_ACCOUNT_PER_15MIN` = 8, `AUTH_RL_REGISTER_IP_PER_HOUR` = 5, and `AUTH_RL_REGISTER_EMAIL_PER_HOUR` = 3. They are positive integers.
+The website no longer reads NEXTAUTH_URL or NEXTAUTH_SECRET to authenticate. AUTH_RL_LOGIN_IP_PER_15MIN, AUTH_RL_LOGIN_ACCOUNT_PER_15MIN, AUTH_RL_REGISTER_IP_PER_HOUR and AUTH_RL_REGISTER_EMAIL_PER_HOUR belong to the retired bridge. Keep legacy deployment settings until coordinated cutover and rollback review.
 
 ## Must be off or absent in production
 
 - Render: `EXPOSE_ERROR_DETAILS` unset or `false`; set `NODE_ENV=production`.
-- Vercel: `AUTH_TEST_FORCE_REFRESH` unset or `false`; set `NODE_ENV=production`.
+- On Vercel omit NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL and AUTH_TEST_FORCE_REFRESH. Keep NODE_ENV set to production.
 
 ## Render proxy trust
 

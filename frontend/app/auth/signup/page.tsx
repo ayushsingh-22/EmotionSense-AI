@@ -37,7 +37,7 @@ export default function SignUpPage() {
     e.preventDefault();
     setError('');
 
-    if (!fullName || !email || !password) {
+    if (!fullName.trim() || !email || !password) {
       setError('Please fill in all fields');
       return;
     }
@@ -71,13 +71,12 @@ export default function SignUpPage() {
       const result = await signUp(email, password, fullName, isAdult);
       
       if (!result.error) {
-        toast({ title: 'Check your email', description: 'If eligible, a verification code will be sent.' });
+        toast({ title: 'Check your email', description: 'If eligible, a verification link will be sent.' });
         router.push('/auth/verify-email');
       } else {
         setError(result.error || 'Failed to create account. Please try again.');
       }
-    } catch (error) {
-      console.error('Unexpected error during signup:', error);
+    } catch {
       setError('An unexpected error occurred. Please try again.');
     } finally {
       setIsLoading(false);

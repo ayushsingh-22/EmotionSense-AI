@@ -271,11 +271,12 @@ test('only presentation survives reload, new requests clear it before sending, a
   assert.equal(m.readSuggestions(), null);
 });
 
-test('access endpoint and API 401s erase the presentation, including a repeated 401', async () => {
+test('missing Firebase session and API 401s erase the presentation, including a repeated 401', async () => {
   let rejection;
   let saved;
   const sessionStorage = { setItem: (_,v) => { saved = v; }, getItem: () => saved, removeItem: () => { saved = null; } };
   const load = loader({
+    './firebaseClient': { currentIdToken: async () => null },
     axios: { create: () => ({ interceptors: { request: { use() {} }, response: { use(_, fn) { rejection = fn; } } } }) },
     './performance': { PerformanceMonitor: { end() {} } }, './voiceConsent': {}, '@/lib/demoSession': { inDemo: () => false }
   }, { sessionStorage, navigator: { locks: { request: (_, fn) => fn() } }, fetch: async () => ({ status: 401 }), Event,
@@ -300,7 +301,7 @@ test('reload resolves personalization in memory and raw same-origin 401 clears t
   await cache.restorePresentation(async () => [{ id: runOf().runId, personalized: true }]);
   assert.equal(cache.readSuggestions().personalized, true);
   assert.doesNotMatch(tab.get(cache.SUGGESTIONS_KEY), /personalized/);
-  await window.fetch('/api/access-token');
+  await window.fetch('/api/auth/me');
   assert.equal(tab.size, 0);
   cleanup();
 });

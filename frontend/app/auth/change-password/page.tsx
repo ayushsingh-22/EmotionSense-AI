@@ -1,14 +1,13 @@
 'use client';
 import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { signOut } from 'next-auth/react';
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
-import { authRequest } from '@/lib/publicAuth';
-import { clearBackendToken } from '@/lib/api';
+import { authMessage, browserAuth } from '@/lib/firebaseClient';
 import { PasswordChecklist } from '@/components/auth/PasswordChecklist';
 import { validateNewPassword, PASSWORD_MIN_LENGTH } from '@/lib/passwordPolicy';
 export default function ChangePasswordPage() {
-  const { demo, user } = useAuth();
+  const { demo, user, signOut } = useAuth();
   const [currentPassword, setCurrent] = useState(''),
     [newPassword, setNew] = useState(''),
     [message, setMessage] = useState(''),
@@ -30,18 +29,14 @@ export default function ChangePasswordPage() {
     }
     setBusy(true);
     try {
-      if (!navigator.locks) throw new Error('Secure session coordination is unavailable');
-      await navigator.locks.request('mindhaven-access-token', async () => {
-        const response = await fetch('/api/access-token', { credentials: 'same-origin', cache: 'no-store' });
-        if (!response.ok) throw new Error('Unable to change password.');
-        const { token } = await response.json();
-        await authRequest('change-password', { currentPassword, newPassword }, token);
-        clearBackendToken();
-        await signOut({ redirect: false });
-      });
+      const identity = browserAuth().currentUser;
+      if (!identity?.email) throw new Error();
+      await reauthenticateWithCredential(identity, EmailAuthProvider.credential(identity.email, currentPassword));
+      await updatePassword(identity, newPassword);
+      await signOut();
       router.push('/auth/login');
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Unable to change password.');
+      setMessage(authMessage(err));
     } finally {
       setBusy(false);
     }

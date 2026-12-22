@@ -68,9 +68,10 @@ const suites = {
   '--wellbeing-only': ['api', 'wellbeing']
 };
 const option = process.argv[2];
-if (process.argv.length > 3 || (option && !Object.hasOwn(suites, option))) throw Error('Unknown test option');
-const selected = option ? suites[option] : [...new Set([...Object.values(suites).flat(), 'backendAuth'])];
-const files = selected.map(name => 'tests/' + name + '.integration.' + (name === 'voiceIsolation' ? 'mjs' : 'test.js'));
+const webOnly = option === '--web-only';
+if (process.argv.length > 3 || (option && !webOnly && !Object.hasOwn(suites, option))) throw Error('Unknown test option');
+const selected = webOnly ? ['firebaseWeb'] : option ? suites[option] : [...new Set([...Object.values(suites).flat(), 'backendAuth'])];
+const files = selected.map(name => 'tests/' + name + '.integration.' + (['voiceIsolation', 'firebaseWeb'].includes(name) ? 'mjs' : 'test.js'));
 
 // Bind an ephemeral loopback port in this process. The emulator and all of
 // its accounts disappear on exit. Never inherit an external emulator target.
