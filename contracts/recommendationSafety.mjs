@@ -17,6 +17,8 @@ export const SUPPORT_BLOCK = Object.freeze({
 });
 export const needsSupport = input => input.distress === true || input.feeling === 'overwhelmed';
 
+export const groundingReason = type => type === 'breathing' ? 'A short, steady breathing guide' : 'A short, quiet pause';
+
 export function supportFor(input) {
   if (!needsSupport(input)) return null;
   const { title, body, contacts } = SUPPORT_BLOCK;

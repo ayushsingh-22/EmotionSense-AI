@@ -1,3 +1,4 @@
+import { clearSuggestions } from './suggestionCache';
 // Demo mode is fixed for this document's lifetime. Switching modes reloads
 // the app so pending requests and React state cannot cross account boundaries.
 export const demoEnabled = process.env.NODE_ENV === 'development';
@@ -15,6 +16,7 @@ const demoDocument = (() => {
 
 export function beginDemo() {
   if (!demoEnabled) return;
+  clearSuggestions();
   sessionStorage.setItem(demoKey, '{}');
   window.location.reload();
 }

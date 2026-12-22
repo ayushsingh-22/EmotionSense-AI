@@ -36,7 +36,7 @@ const WEIGHTS = Object.freeze({
   basic: { N: 0.45, T: 0.25, D: 0.15, P: 0.15 }
 });
 const DIVERSITY_PENALTY = 0.15;
-import { eligibleActivity } from '../../../contracts/recommendationSafety.mjs';
+import { eligibleActivity, needsSupport } from '../../../contracts/recommendationSafety.mjs';
 const EPS = 1e-9;
 
 /** Local hour and date (YYYY-MM-DD) in an IANA timezone; UTC on any invalid zone. */
@@ -98,7 +98,7 @@ export function repeatPenalty(sessions, contentItemId, now) {
 export function recommend(input, ctx) {
   const { hour, date } = localParts(ctx.now, ctx.timeZone);
   const tod = timeOfDay(hour);
-  const distress = input.distress === true;
+  const distress = needsSupport(input);
   const needs = input.feeling ? FEELING_NEEDS[input.feeling] : DISTRESS_NEEDS;
   const prefs = Array.isArray(ctx.activityTypes) ? ctx.activityTypes : [];
   const personalized = ctx.personalized === true;

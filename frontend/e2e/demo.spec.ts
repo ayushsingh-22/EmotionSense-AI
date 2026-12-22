@@ -28,7 +28,15 @@ test("demo keeps changes in the tab, blocks backend calls and clears on exit", a
     await expect(first.getByRole("heading")).toHaveText(SUPPORT_BLOCK.title);
     await expect(first.getByRole("heading")).toBeFocused();
     await expect(first.getByRole("link")).toHaveCount(SUPPORT_BLOCK.contacts.length);
+    await expect(page.locator('[data-section="suggestion"]')).toHaveCount(2);
+    await expect(page.getByRole('heading', { name: 'Two short breathing resets' })).toBeVisible();
+    await page.reload();
+    await expect(first).toHaveAttribute("data-section", "support");
+    await expect(first.getByRole("heading")).toBeFocused();
     await expect(first.locator('a[href="/talk"]')).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('mindhaven-suggestions-v1'))).toBeNull();
+    await page.getByRole('link', { name: 'Back to Home' }).click();
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('mindhaven-suggestions-v1') === null)).toBe(true);
   }
   const other = await context.newPage();
   await other.goto("/talk");
@@ -106,8 +114,10 @@ test("demo keeps changes in the tab, blocks backend calls and clears on exit", a
   await page.getByText("What to expect").first().click();
   await page.getByRole("button", { name: "Start", exact: true }).first().click();
   await expect(page.getByRole("button", { name: "Stop activity" })).toBeVisible();
+  expect(await page.evaluate(() => !!sessionStorage.getItem('mindhaven-suggestions-v1'))).toBe(true);
   await exit.click();
   await expect(page.getByRole("button", { name: "Try demo" })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('mindhaven-suggestions-v1'))).toBeNull();
   await page.goto("/auth/login");
   await page.getByRole("button", { name: "Try demo" }).click();
   await expect(exit).toBeVisible();

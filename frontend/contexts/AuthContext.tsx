@@ -1,5 +1,8 @@
 'use client';
 
+import { recommendations } from '@/lib/recommendations';
+import { clearSuggestions, readSuggestions, observeUnauthorized, restorePresentation } from '@/lib/suggestionCache';
+import { usePathname } from 'next/navigation';
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { useSession, signIn as nextAuthSignIn, signOut as nextAuthSignOut } from 'next-auth/react';
 import { demoUser, exitDemo, inDemo } from '@/lib/demoSession';
@@ -38,11 +41,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();
 
   const demo = React.useSyncExternalStore(subscribeDemo, inDemo, () => false);
-  const loading = !demo && status === 'loading';
+  const [restored, setRestored] = useState(false);
+  const loading = !demo && (status === 'loading' || (status === 'authenticated' && !restored));
+  useEffect(observeUnauthorized, []);
   // Stable reference: only recompute when the underlying id/email/name
   // actually change, not on every re-render — otherwise anything depending on
   // `user` by reference (e.g. ChatContext's session-init effect) re-fires on
   // every unrelated re-render, since session?.user is a fresh object each time.
+  const pathname = usePathname();
+  const previousPath = React.useRef(pathname);
+  useEffect(() => {
+    if (previousPath.current === '/suggestions' && pathname === '/') clearSuggestions();
+    previousPath.current = pathname;
+  }, [pathname]);
+
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem('mindhaven-suggestions');
+      sessionStorage.removeItem('mindhaven-demo-suggestions');
+    } catch { /* disabled */ }
+    if (demo) readSuggestions();
+    else if (status === 'unauthenticated') clearSuggestions();
+    else if (status === 'authenticated') {
+      void restorePresentation(async () => (await recommendations.recent(10)).data).finally(() => setRestored(true));
+    }
+  }, [demo, status]);
+
   const sessionUserId = session?.user?.id;
   const sessionUserEmail = session?.user?.email ?? null;
   const sessionUserName = session?.user?.name;
@@ -91,6 +115,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: message };
       }
 
+      clearSuggestions();
       clearBackendToken();
       setLoginRequired(false);
       toast({
@@ -117,6 +142,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Sign out
   const signOut = async () => {
+    clearSuggestions();
     if (demo) return exitDemo();
     try {
       if (!navigator.locks) throw new Error('Unable to coordinate sign out.');

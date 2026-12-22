@@ -1,3 +1,4 @@
+import { clearSuggestions } from './suggestionCache';
 import { inDemo } from '@/lib/demoSession';
 import axios from 'axios';
 import { requestVoiceConsent } from './voiceConsent';
@@ -56,6 +57,7 @@ export const getBackendAuthToken = async (forceRefresh = false): Promise<string>
     const obtain = () => fetch('/api/access-token', { credentials: 'same-origin', cache: 'no-store' })
       .then(async (res) => {
         if (res.status === 401) {
+          clearSuggestions();
           clearBackendToken();
           window.dispatchEvent(new Event(backendLoginRequiredEvent));
           throw new LoginRequiredError();
@@ -118,6 +120,7 @@ api.interceptors.response.use(
       original._voiceConsentRetried=true;
       if(await requestVoiceConsent()) return api.request(original);
     }
+    if (error.response?.status === 401) clearSuggestions();
     if (error.response?.status === 401 && original && !original._retried) {
       original._retried = true;
       clearBackendToken();
@@ -213,6 +216,7 @@ export const sendChatMessageStream = async (
     body: JSON.stringify({ message, userId, sessionId, includeAudio, memoryLength: 10 }),
   });
 
+  if (response.status === 401) clearSuggestions();
   if (!response.ok || !response.body) {
     callbacks.onError(`Request failed with status ${response.status}`);
     return;
@@ -339,6 +343,7 @@ export const sendVoiceMessageStream = async (
   try{response=await send()}catch{throw new Error('Voice connection failed')}
   if(response.status===403){const body=await response.clone().json().catch(()=>null);if(body?.error?.code==='CONSENT_REQUIRED' && await requestVoiceConsent()){try{response=await send()}catch{throw new Error('Voice connection failed')}}}
 
+  if (response.status === 401) clearSuggestions();
   if (!response.ok || !response.body) {
     callbacks.onError(`Request failed with status ${response.status}`);
     return;

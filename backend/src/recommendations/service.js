@@ -60,16 +60,17 @@ export async function createRecommendationRun(db, userId, input, { now = new Dat
   const catalog = await loadCatalog(db);
   const history = personalized ? await loadHistory(db, userId, now) : { feedback: [], sessions: [], moodCheckinId: null };
   const result = recommend(input, { now, userId, timeZone, catalog, activityTypes: pref?.preferredActivityTypes ?? [], personalized, feedback: history.feedback, sessions: history.sessions });
-  const contextCode = encodeContext({ timeOfDay: result.timeOfDay, minutes: input.minutes, personalized, feeling: input.feeling, energy: input.energy });
+  const support = supportFor(input);
+  const contextCode = encodeContext({ timeOfDay: result.timeOfDay, minutes: input.minutes, personalized, feeling: support ? null : input.feeling, energy: input.energy });
   const run = await db.recommendationRun.create({
     data: { userId, moodCheckinId: personalized ? history.moodCheckinId : null, rulesVersion: RULES_VERSION, contextCode,
-      items: { create: result.items.map(i => ({ contentItemId: i.contentItemId, position: i.position, score: i.score, reasonCode: i.reasonCodes.join('+') })) } },
+      items: { create: result.items.map(i => ({ contentItemId: i.contentItemId, position: i.position, score: i.score, reasonCode: support ? null : i.reasonCodes.join('+') })) } },
     select: { id: true, createdAt: true }
   });
   const textCtx = { feeling: input.feeling, minutes: input.minutes, timeOfDay: result.timeOfDay };
   return {
     runId: run.id, rulesVersion: RULES_VERSION, personalized,
-    support: supportFor(input),
+    support,
     items: result.items.map(i => ({ position: i.position, contentItemId: i.contentItemId, title: i.item.title, type: i.item.type, durationSeconds: i.item.durationSeconds,
       imageUrl: i.item.imageUrl, hasAudio: i.item.hasAudio, reasonCodes: i.reasonCodes, reason: reasonText(i.reasonCodes, { ...textCtx, type: i.item.type }) })),
     emptyReason: result.items.length ? null : 'NO_MATCHING_ACTIVITY'

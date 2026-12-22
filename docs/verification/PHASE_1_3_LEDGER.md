@@ -72,7 +72,7 @@ Status FIXED-PASS. Reviewer FAIL on Santiago midnight DST then PASS on 12/12 foc
 
 ## S7 Catalog and media
 
-Status FIXED-PASS on approved retry. Independent review FAIL ? PASS. Focused 20/20, backend unit 302/302, development integration 2/2, Library Playwright 4/4. Scoped users/sessions/challenges 0/0/0 and content/media fixtures 0/0.
+Status FIXED-PASS on approved retry. Commit 9e1659b. Independent review FAIL then PASS. Focused 20/20, backend unit 302/302, development integration 2/2, Library Playwright 4/4. Scoped users/sessions/challenges 0/0/0 and content/media fixtures 0/0.
 
 Removed four test drafts from the main catalogue and three unused images. Both auxiliary catalogues now use owned assets. No retired image references remain. The first seed attempt rolled back on duplicate paths. catalogSeed.js now resolves starter identities by path pair. After guarded dry run, applied only four status and audio/image link updates in development. Repeat dry run 12 unchanged. No deletions. CI guard six eligible, zero excluded. Local Library used the real development API response with synthetic session. Browser screenshots show the four new covers. Development item duration labels remain unchanged by instruction, while the linked assets carry their real lengths.
 
@@ -110,11 +110,28 @@ Status BLOCKED. Hard stop 5. Independent reviewer FAIL and separate reproduction
 
 - With the six published items, fixed time 2026-12-22T10:00:00Z and Asia/Kolkata, explicit distress with or without a feeling returned two breathing items with grounding reasons. Feeling overwhelmed alone returned support but also a sleep item and ordinary reasons. `contracts/recommendationSafety.mjs:18` recognizes both triggers. `backend/src/recommendations/engine.js:101` and `frontend/lib/demoApi.ts:133` restrict eligibility only for the explicit flag. Demo line 12 treats the 15-second chime as 300 seconds. The existing tests checked the trigger and eligible types separately.
 - Reviewed support-first rendering, no internal review flag in responses, no history reads without consent, conditional context storage, rotation, diversity, reason checks, transactionally linked selection, deletion scope, retention and production demo exclusion. Do not mark S11 passed on the existing tests.
-- S12–S15 unrun. S7 is the earliest unresolved section. Resolve the draft asset gap and the narrow freeze exception before resuming dependent work.
+- S12–S15 unrun. This initial stop was superseded by the approved retry below.
 
 ## UI findings (deferred)
 
-- S11 hard stop 5. Correcting the eligibility rules reduces three visible suggestions to two and changes the existing heading through `frontend/components/recommendations/SuggestionsView.tsx:14–26,53`. Permit only this data-driven change to suggestions, retain the support block and wording, and add tests covering both triggers and actual demo durations before rerunning.
+- S11 initial finding, now approved. Correcting the eligibility rules reduces three visible suggestions to two and changes the existing heading through `frontend/components/recommendations/SuggestionsView.tsx:14–26,53`. Permit only this data-driven change to suggestions, retain the support block and wording, and add tests covering both triggers and actual demo durations before rerunning.
 
 
 - S0 expanded axe scan, signed-in `/journal/calendar` at both widths. Grid at `frontend/components/journal/JournalCalendar.tsx:175` lacks the required child roles in both themes (aria-required-children). Light theme also reports one color-contrast violation per width. Review the calendar semantics and foreground contrast when the freeze is lifted. No markup or styles edited.
+
+## S11 approved retry ? BLOCKED
+
+Hard stop 5. Independent review FAIL. No S11 commit. S3 follow-up already committed in 3a07352. No S12 or S13 work. S14, S15 and release checkpoint pending.
+
+- Combined flag, overwhelmed, both and neither tests. Backend recommendation unit 19/23 to 23/23, full backend 306/306. Guarded recommendation integration 12/12 including four combined cases (initially 1/4). Scoped users/sessions/challenges 0/0/0.
+- Pending changes in contracts/recommendationSafety.mjs, backend/src/recommendations/{engine,reasons,service}.js and frontend/lib/demoApi.ts align eligibility, grounding, storage in DB and demo history, and actual starter durations. Fixed demo order after reviewer feedback. Browser handoff is separate from history.
+- Reviewer found stale results when storage fails and loss of support on reload. With transient support and opaque ID only in storage, web 17/17 after failed-write fix. Expanded frontend/e2e/demo.spec.ts confirmed two cards and support first, then 0/4 after reload at 360 and 1280 in both themes. frontend/app/suggestions/page.tsx:17?21 fell through to ordinary recent history. This exceeds the exception. No component edits.
+- Reverted the transient-only handoff in frontend/lib/recommendations.ts, retained the failed-write fallback. Playwright including reload 4/4. Web 14/17 after rollback. Three red tests in frontend/tests/recommendationsWeb.test.mjs correctly detect support content in tab storage. Resolve whether ephemeral tab storage of display data is permitted or require an alternative reload policy. No support input should be logged or persisted. Do not release pending changes.
+
+## S11 Option A follow-up
+
+Status FIXED-PASS. Independent review FAIL then PASS after removing duplicate demo presentation storage, covering raw 401 responses and restoring ordinary run personalization from recent metadata. Supersedes the prior S11 stops. Backend units 306/306, guarded recommendation integration 12/12, scoped users/sessions/challenges 0/0/0. Web focused 12/17 before new cache, 15/20 before review fixes, 20/20 final. Demo Playwright 4/4 including support first and focused across reload, home and logout cleanup. TypeScript and Next build passed including 2/2 production bundle checks.
+
+- Shared safety trigger and grounding across backend and demo, real starter durations, no trigger feeling or grounding codes saved in run history. Combined tests cover flag, overwhelmed, both and neither. Approved populated suggestions change to two breathing cards and the existing heading. No view, copy or style edits.
+- frontend/lib/suggestionCache.ts, recommendations.ts, api.ts, demoSession.ts, demoApi.ts and contexts/AuthContext.tsx. One versioned tab key, explicit projection, 30-minute expiry and removal on new request, Home, session end and 401. Demo history retains links only. Generated reasons echoing inputs use the existing neutral reason on reload. Offline ordinary results without history metadata default to the non-personalized presentation. Support restoration does not depend on history.
+- Tests in frontend/tests/recommendationsWeb.test.mjs, frontend/e2e/demo.spec.ts and backend/tests/recommendations*.test.js. Test loader supports catalogue JSON. Backend changes in src/recommendations/{engine,reasons,service}.js and contracts/recommendationSafety.mjs.

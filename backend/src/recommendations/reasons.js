@@ -1,3 +1,4 @@
+import { groundingReason } from '../../../contracts/recommendationSafety.mjs';
 // Reason text and the distress support block (docs/PHASE_3_PLAN.md §5–6).
 // Reason text is composed at response time from the request; stored rows keep only codes.
 
@@ -13,7 +14,7 @@ function phrase(code, ctx, lead) {
     case 'preference': return lead ? 'Matches the activities you prefer' : 'it matches the activities you prefer';
     case 'helped_before': return lead ? 'You said this helped last time' : 'you said it helped last time';
     case 'gentle_default': return lead ? 'A gentle option for any moment' : 'it is a gentle option for any moment';
-    case 'grounding': return lead ? (ctx.type === 'breathing' ? 'A short, steady breathing guide' : 'A short, quiet pause') : 'it is short and steady';
+    case 'grounding': return lead ? groundingReason(ctx.type) : 'it is short and steady';
     default: return null;
   }
 }
