@@ -15,8 +15,19 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+// Survives the user cascade until the provider confirms identity deletion.
+model FirebaseDeletionJob {
+  firebaseUid   String   @id @map("firebase_uid")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  nextAttemptAt DateTime @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  attempts      Int      @default(0)
+
+  @@map("firebase_deletion_jobs")
+}
+
 model User {
   id              String    @id @default(uuid())
+  firebaseUid     String?   @unique @map("firebase_uid")
   email           String    @unique
   // Nullable until registration provides a password hash.
   passwordHash    String?   @map("password_hash")

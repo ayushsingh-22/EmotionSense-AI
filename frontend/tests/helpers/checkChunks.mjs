@@ -8,6 +8,9 @@ export function checkChunks(dir) {
   if (!files.length) throw new Error('No JavaScript chunks in ' + dir);
   for (const file of files) {
     const contents = readFileSync(join(dir, file), 'utf8');
+    if (/FIREBASE_SERVICE_ACCOUNT_JSON|BEGIN (?:RSA )?PRIVATE KEY|demo-mindhaven|127\.0\.0\.1:9099/.test(contents)) {
+      throw new Error('Unsafe Firebase configuration in ' + file);
+    }
     if (forbidden.test(file + '\n' + contents)) throw new Error('Demo code in ' + file);
   }
   return files.length;

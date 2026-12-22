@@ -3,7 +3,6 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { Suspense } from "react";
 import { ThemeProvider } from "@/components/theme-provider";
-import { SessionProviderWrapper } from "@/components/providers/SessionProviderWrapper";
 import { AccessibilityProvider } from "@/components/providers/AccessibilityProvider";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ChatProvider } from "@/contexts/ChatContext";
@@ -29,7 +28,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className={lora.variable + " " + nunito.variable + " " + commissioner.variable} suppressHydrationWarning>
       <body>
         <ThemeProvider>
-          <SessionProviderWrapper>
             <AuthProvider>
               <AccessibilityProvider>
                 <ChatProvider>
@@ -45,7 +43,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 </ChatProvider>
               </AccessibilityProvider>
             </AuthProvider>
-          </SessionProviderWrapper>
         </ThemeProvider>
       </body>
     </html>

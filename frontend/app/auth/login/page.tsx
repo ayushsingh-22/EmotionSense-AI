@@ -16,7 +16,10 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const { signIn, user } = useAuth();
+  const { signIn, user, status, completeProfile, signOut } = useAuth();
+  const [error, setError] = useState('');
+  const [name, setName] = useState('');
+  const [adult, setAdult] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -26,6 +29,7 @@ export default function LoginPage() {
         ? new URL(returnTo ?? '/', window.location.origin)
         : new URL(window.location.origin);
       const safe = destination.origin === window.location.origin &&
+        !!returnTo?.startsWith('/') && !returnTo.startsWith('//') && !returnTo.includes('\\') &&
         !destination.pathname.startsWith('//') && destination.pathname !== '/auth/login';
       router.replace(safe ? destination.pathname + destination.search + destination.hash : '/');
     }
@@ -35,12 +39,12 @@ export default function LoginPage() {
     e.preventDefault();
     if (!email || !password) return;
 
+    setError('');
     setIsLoading(true);
     const { error } = await signIn(email, password);
     if (error === 'EmailNotVerified') {
-      sessionStorage.setItem('mindhaven-verification-email', email);
-      router.push('/auth/verify-email');
-    }
+      router.push('/auth/verify-email' + window.location.search);
+    } else if (error) setError(error);
     setIsLoading(false);
   };
 
@@ -49,12 +53,28 @@ export default function LoginPage() {
       <Card className="w-full max-w-md overflow-hidden border">
         <div className="auth-landscape" aria-hidden="true" />
         <CardHeader className="pb-5 text-center">
-          <h1 className="text-3xl font-semibold">Log in</h1>
+          <h1 className="text-3xl font-semibold">{status === 'incomplete' ? 'Complete your profile' : 'Log in'}</h1>
           <CardDescription className="text-body-md">
             Welcome back to MindHaven.
           </CardDescription>
         </CardHeader>
         <CardContent className="pb-8">
+          {status === 'incomplete' ? (
+            <form className="space-y-4" onSubmit={async event => {
+              event.preventDefault();
+              if (!adult || !name.trim()) return;
+              setError('');
+              const result = await completeProfile(name, adult);
+              if (result.error) setError(result.error);
+            }}>
+              <Label htmlFor="name">Full name</Label>
+              <Input id="name" className="h-12 rounded-2xl focus:border-primary" required maxLength={100} value={name} onChange={e => setName(e.target.value)} />
+              <label className="flex items-center gap-2"><input type="checkbox" required checked={adult} onChange={e => setAdult(e.target.checked)} /> I am 18 or older</label>
+              <Link href="/privacy" className="text-primary hover:underline">Privacy</Link>
+              <Button type="submit" className="w-full min-h-12 text-base" disabled={!adult || !name.trim()}>Continue</Button>
+              <button type="button" className="underline" onClick={() => void signOut()}>Use another account</button>
+            </form>
+          ) : <>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-3">
               <Label htmlFor="email" className="text-sm font-medium">Email</Label>
@@ -104,7 +124,7 @@ export default function LoginPage() {
             <Button 
               type="submit" 
               className="w-full min-h-12 text-base"
-              disabled={isLoading || !email || !password}
+              disabled={isLoading || status === 'loading' || !email || !password}
             >
               {isLoading ? 'Logging in…' : 'Log in'}
             </Button>
@@ -120,6 +140,8 @@ export default function LoginPage() {
               </Link>
             </p>
           </div>
+          </>}
+          {(error || status === 'unavailable') && <p role="alert" className="mt-4">{error || 'Service unavailable. Please try again.'}</p>}
         </CardContent>
       </Card>
     </div>

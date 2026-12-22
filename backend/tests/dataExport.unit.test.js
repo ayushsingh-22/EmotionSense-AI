@@ -75,11 +75,14 @@ test('export never includes links to another account while retaining owned links
   assert.equal(document.activityLog[0].chatSessionId, null);
 });
 
+const accountMetadata = async () => ({
+  createdAt: '2026-01-01T00:00:00.000Z', lastSignInAt: null, uid: 'must-not-export'
+});
 function appFor(db, userId = A, opts = {}) {
   const app = express(); const events = [];
   app.use(express.json());
   app.use((req, _res, next) => { req.userId = userId; req.id = '00000000-0000-4000-8000-000000000000'; next(); });
-  app.use('/api/me/export', createExportRouter({ db, passwords, log: { info: e => events.push(e) }, clock: () => new Date('2026-11-26T08:00:00Z'), ...opts }));
+  app.use('/api/me/export', createExportRouter({ db, accountMetadata, log: { info: e => events.push(e) }, clock: () => new Date('2026-11-26T08:00:00Z'), ...opts }));
   return { app, events };
 }
 
@@ -87,7 +90,7 @@ const allKeys = (v, out = []) => { if (v && typeof v === 'object') for (const [k
 
 test('successful export: headers, filename, sections and readme', async () => {
   const { db } = fakeDb(); const { app, events } = appFor(db);
-  const r = await request(app).post('/api/me/export').send({ password: PASSWORD });
+  const r = await request(app).post('/api/me/export').send({});
   assert.equal(r.status, 200);
   assert.equal(r.headers['cache-control'], 'no-store');
   assert.match(r.headers['content-type'], /^application\/json/);
@@ -111,7 +114,7 @@ test('successful export: headers, filename, sections and readme', async () => {
 
 test('ownership: every query is scoped to the requester and other users never appear', async () => {
   const { db, calls } = fakeDb(); const { app } = appFor(db);
-  const r = await request(app).post('/api/me/export').send({ password: PASSWORD });
+  const r = await request(app).post('/api/me/export').send({});
   assert.equal(r.status, 200);
   for (const c of calls.filter(c => c.name !== '$transaction')) {
     const scoped = c.name === 'user' ? c.where.id === A : c.where.userId === A;
@@ -123,8 +126,7 @@ test('ownership: every query is scoped to the requester and other users never ap
     assert.deepEqual(Object.keys(c.select).sort(), ['consumedAt','createdAt','expiresAt','id','invalidatedAt','purpose']);
   }
   assert.ok(!r.text.includes('CODE-HASH-VALUE'));
-  for (const c of calls.filter(c => c.name === 'authSession'))
-    for (const secret of ['tokenHash', 'replayCiphertext', 'replayExpiresAt', 'replacedById']) assert.ok(!c.select[secret], `authSession select includes ${secret}`);
+  assert.equal(calls.some(c => c.name === 'authSession'), false);
   for (const secret of ['B-PRIVATE', 'b@example.invalid', B, 'Synthetic B', 'Asia/Kolkata']) assert.ok(!r.text.includes(secret), `leaked ${secret}`);
   assert.equal(calls.find(c => c.name === '$transaction').opts.isolationLevel, 'RepeatableRead');
 });
@@ -135,72 +137,71 @@ test('crafted requests: extra fields or query parameters are rejected, never use
     const r = await request(app).post('/api/me/export').send(body);
     assert.equal(r.status, 400); assert.equal(r.body.error.code, 'INVALID_REQUEST');
   }
-  const q = await request(app).post('/api/me/export').query({ userId: B }).send({ password: PASSWORD });
+  const q = await request(app).post('/api/me/export').query({ userId: B }).send({});
   assert.equal(q.status, 400);
   assert.equal(calls.length, 0, 'no DB access on rejected requests');
-  // B's own password cannot export A's data, and A's token with B's password fails.
+  // Reject legacy credential payloads.
   const w = await request(app).post('/api/me/export').send({ password: 'other-user-password-123' });
-  assert.equal(w.status, 401);
+  assert.equal(w.status, 400);
 });
 
 test('excluded fields never appear (key search over the whole document)', async () => {
   const { db } = fakeDb(); const { app } = appFor(db);
-  const r = await request(app).post('/api/me/export').send({ password: PASSWORD });
+  const r = await request(app).post('/api/me/export').send({});
   const doc = JSON.parse(r.text);
   const keys = allKeys(doc).map(k => k.toLowerCase().replace(/[^a-z0-9]/g, ''));
   for (const banned of ['passwordhash', 'password', 'tokenhash', 'token', 'refreshtoken', 'accesstoken', 'codehash', 'replayciphertext', 'familyid', 'userid', 'apikey', 'secret', 'emergencycontactid', 'audiourl', 'messageexcerpt', 'messagetext', 'sessionid'])
     assert.ok(!keys.includes(banned), `key ${banned} present`);
   assert.deepEqual(findForbiddenKeys(doc), []);
   for (const value of [HASH, OTHER_HASH, 'TOKEN-HASH-VALUE', 'CODE-HASH-VALUE', 'eyJabc.def.ghi', '/audio/secret.mp3', 'PRIVATE-EXCERPT', 'PRIVATE-TEXT', 'leak'])
-    assert.ok(!r.text.includes(value), `value leaked: ${value}`);
+    assert.ok(!r.text.includes(value), 'secret value leaked');
   assert.deepEqual(doc.chat.sessions[0].messages[0].metadata, { model: 'x', nested: { ok: 1 } });
 });
 
-test('wrong, missing or malformed password returns the change-password generic error', async () => {
-  const { db } = fakeDb(); const { app, events } = appFor(db);
-  for (const body of [{ password: 'wrong-password-value' }, {}, { password: 42 }, { password: 'x'.repeat(200) }]) {
-    const r = await request(app).post('/api/me/export').send(body);
-    assert.equal(r.status, 401);
-    assert.deepEqual(r.body, { success: false, error: 'Invalid credentials or session', code: 'UNAUTHENTICATED' });
-    assert.equal(r.headers['content-disposition'], undefined);
-  }
-  assert.ok(events.every(e => e.event === 'data export denied' && e.code === 'UNAUTHENTICATED'));
+test('stale Firebase auth cannot export', async () => {
+  const { db } = fakeDb();
+  const { app, events } = appFor(db, A, { accountMetadata: async () => null });
+  const r = await request(app).post('/api/me/export').send({});
+  assert.equal(r.status, 403);
+  assert.equal(r.body.error.code, 'REAUTH_REQUIRED');
+  assert.equal(r.headers['content-disposition'], undefined);
+  assert.ok(events.every(e => e.event === 'data export denied' && e.code === 'REAUTH_REQUIRED'));
 });
 
-test('account with no password hash or deleted account cannot export', async () => {
+test('Firebase-only accounts can export but deleted accounts cannot', async () => {
   const { db, rows } = fakeDb(); rows.user[0].passwordHash = null;
-  assert.equal((await request(appFor(db).app).post('/api/me/export').send({ password: PASSWORD })).status, 401);
-  assert.equal((await request(appFor(fakeDb().db, 'missing-user').app).post('/api/me/export').send({ password: PASSWORD })).status, 401);
+  assert.equal((await request(appFor(db).app).post('/api/me/export').send({})).status, 200);
+  assert.equal((await request(appFor(fakeDb().db, 'missing-user').app).post('/api/me/export').send({})).status, 401);
 });
 
 test('rate limit: 3 successful exports per user per day; failures do not consume the quota', async () => {
   const { db } = fakeDb(); const { app, events } = appFor(db);
-  assert.equal((await request(app).post('/api/me/export').send({ password: 'wrong-password-value' })).status, 401);
-  for (let i = 0; i < 3; i++) assert.equal((await request(app).post('/api/me/export').send({ password: PASSWORD })).status, 200);
-  const r = await request(app).post('/api/me/export').send({ password: PASSWORD });
+  assert.equal((await request(app).post('/api/me/export').send({ password: 'wrong-password-value' })).status, 400);
+  for (let i = 0; i < 3; i++) assert.equal((await request(app).post('/api/me/export').send({})).status, 200);
+  const r = await request(app).post('/api/me/export').send({});
   assert.equal(r.status, 429); assert.equal(r.body.error.code, 'RATE_LIMITED');
   assert.ok(Number(r.headers['retry-after']) > 3600, 'retry after roughly a day');
   assert.equal(events.at(-1).event, 'data export rate limited');
 });
 
 test('rate limit is keyed per user on one router', async () => {
-  const { db } = fakeDb(); const router = createExportRouter({ db, passwords, log: { info() {} } });
+  const { db } = fakeDb(); const router = createExportRouter({ db, accountMetadata, log: { info() {} } });
   let who = A; const app = express(); app.use(express.json()); app.use((req, _r, n) => { req.userId = who; n(); }); app.use('/x', router);
-  for (let i = 0; i < 3; i++) assert.equal((await request(app).post('/x').send({ password: PASSWORD })).status, 200);
-  assert.equal((await request(app).post('/x').send({ password: PASSWORD })).status, 429);
+  for (let i = 0; i < 3; i++) assert.equal((await request(app).post('/x').send({})).status, 200);
+  assert.equal((await request(app).post('/x').send({})).status, 429);
   who = B;
-  assert.equal((await request(app).post('/x').send({ password: 'other-user-password-123' })).status, 200);
+  assert.equal((await request(app).post('/x').send({})).status, 200);
 });
 
 test('repeated failures are limited to 5 per hour', async () => {
   const { db } = fakeDb(); const { app } = appFor(db);
-  for (let i = 0; i < 5; i++) assert.equal((await request(app).post('/api/me/export').send({ password: 'wrong-password-value' })).status, 401);
-  assert.equal((await request(app).post('/api/me/export').send({ password: PASSWORD })).status, 429);
+  for (let i = 0; i < 5; i++) assert.equal((await request(app).post('/api/me/export').send({ password: 'wrong-password-value' })).status, 400);
+  assert.equal((await request(app).post('/api/me/export').send({})).status, 429);
 });
 
 test('size cap: oversized data returns 413 with a clear error, never a truncated file', async () => {
   const { db } = fakeDb({ bigNote: 4096 }); const { app, events } = appFor(db, A, { maxBytes: 2048 });
-  const r = await request(app).post('/api/me/export').send({ password: PASSWORD });
+  const r = await request(app).post('/api/me/export').send({});
   assert.equal(r.status, 413); assert.equal(r.body.error.code, 'EXPORT_TOO_LARGE');
   assert.match(r.body.error.message, /export limit/);
   assert.equal(r.headers['content-disposition'], undefined);
@@ -213,7 +214,7 @@ test('size cap: oversized data returns 413 with a clear error, never a truncated
 
 test('account with no data exports empty sections', async () => {
   const { db } = fakeDb({ empty: true }); const { app } = appFor(db);
-  const r = await request(app).post('/api/me/export').send({ password: PASSWORD });
+  const r = await request(app).post('/api/me/export').send({});
   assert.equal(r.status, 200);
   const doc = JSON.parse(r.text);
   assert.equal(doc.preferences, null); assert.equal(doc.emergencyContact, null);
@@ -223,7 +224,7 @@ test('account with no data exports empty sections', async () => {
 
 test('database outage returns 503 without detail', async () => {
   const { db } = fakeDb(); db.$transaction = async () => { throw Object.assign(new Error('connection to secret-host failed'), { code: 'P1001' }); };
-  const r = await request(appFor(db).app).post('/api/me/export').send({ password: PASSWORD });
+  const r = await request(appFor(db).app).post('/api/me/export').send({});
   assert.equal(r.status, 503); assert.ok(!r.text.includes('secret-host')); assert.equal(r.headers['retry-after'], '5');
 });
 
@@ -242,20 +243,20 @@ test('privacy logger passes export audit events and strips anything else', async
   assert.deepEqual(JSON.parse(lines[0]), { level: 'info', event: 'data export completed', route: '/api/me/export', requestId: '00000000-0000-4000-8000-000000000000' });
 });
 
-test('missing password verifier fails closed with 503 and no data', async () => {
+test('missing Firebase metadata resolver fails closed with 503 and no data', async () => {
   const { db } = fakeDb();
   const app = express(); app.use(express.json()); app.use((req, _r, n) => { req.userId = A; n(); });
-  app.use('/x', createExportRouter({ db, passwords: {}, log: { info() {} } }));
-  const r = await request(app).post('/x').send({ password: PASSWORD });
+  app.use('/x', createExportRouter({ db, accountMetadata: undefined, log: { info() {} } }));
+  const r = await request(app).post('/x').send({});
   assert.equal(r.status, 503); assert.ok(!r.text.includes('a@example.invalid'));
 });
 
-test('activity log, recommendations and sign-in history are included without secrets', async () => {
+test('activity log, recommendations and Firebase account timestamps are included without secrets', async () => {
   const { db } = fakeDb(); const { app } = appFor(db);
-  const r = await request(app).post('/api/me/export').send({ password: PASSWORD });
+  const r = await request(app).post('/api/me/export').send({});
   assert.equal(r.status, 200);
   const doc = JSON.parse(r.text);
-  for (const s of ['activityLog', 'recommendations', 'loginSessions']) assert.equal(typeof doc.readme.sections[s], 'string', s);
+  for (const s of ['activityLog', 'recommendations', 'firebaseAccount']) assert.equal(typeof doc.readme.sections[s], 'string', s);
   assert.deepEqual(doc.activityLog.map(x => x.content), ['A activity']);
   assert.equal(doc.activityLog[0].chatSessionId, 's1');
   assert.deepEqual(doc.activityLog[0].emotionData, { emotion: 'joy' });
@@ -264,10 +265,8 @@ test('activity log, recommendations and sign-in history are included without sec
   assert.equal(doc.recommendations[0].contextCode, undefined, 'raw context_code is decoded, not exported');
   assert.deepEqual(doc.recommendations[0].context, { timeOfDay: null, minutes: null });
   assert.equal(doc.recommendations[0].personalized, false);
-  // Two rotations of one family collapse to one sign-in; the revoked older family is inactive.
-  assert.equal(doc.loginSessions.length, 2);
-  const [old, current] = doc.loginSessions;
-  assert.deepEqual(old, { deviceLabel: 'Old laptop', startedAt: '2026-10-01T00:00:00.000Z', lastUsedAt: null, expiresAt: '2026-10-31T00:00:00.000Z', revokedAt: '2026-10-02T00:00:00.000Z', active: false });
-  assert.deepEqual(current, { deviceLabel: 'Synthetic phone', startedAt: '2026-11-20T00:00:00.000Z', lastUsedAt: '2026-11-25T00:00:00.000Z', expiresAt: '2026-12-20T00:00:00.000Z', revokedAt: null, active: true });
+  assert.equal(doc.loginSessions, undefined);
+  assert.deepEqual(doc.firebaseAccount, { createdAt: '2026-01-01T00:00:00.000Z', lastSignInAt: null });
+  assert.ok(!r.text.includes('must-not-export'));
   for (const v of ['FAMILY-ID', 'TOKEN-HASH', 'REPLAY-VALUE', 'B-PRIVATE-ACTIVITY', 'B-PRIVATE-RULES', 'B-PRIVATE-DEVICE']) assert.ok(!r.text.includes(v), `leaked ${v}`);
 });

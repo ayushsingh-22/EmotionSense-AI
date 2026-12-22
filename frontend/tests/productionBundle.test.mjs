@@ -46,6 +46,10 @@ test('static guard scans immutable client assets outside static/chunks', async t
   mkdirSync(immutable, { recursive: true });
   writeFileSync(join(immutable, 'app.js'), 'export default 1');
   await check();
+  for (const marker of ['FIREBASE_SERVICE_ACCOUNT_JSON', 'demo-mindhaven', '127.0.0.1:9099', 'BEGIN PRIVATE KEY']) {
+    writeFileSync(join(immutable, 'page.js'), marker);
+    await assert.rejects(check(), /Unsafe Firebase configuration/);
+  }
   writeFileSync(join(immutable, 'page.js'), 'export const demoReply = 1');
   await assert.rejects(check(), /Demo code/);
 });

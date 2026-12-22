@@ -82,16 +82,11 @@ export default function ProfilePage() {
       setIsDeletingData(true);
 
       const { error } = await deleteAllData(password);
-      if (error) throw new Error(error);
+      if (error) { toast({ title: 'Error', description: error, variant: 'destructive' }); return; }
 
-      toast({
-        title: 'Data deleted',
-        description: 'Your account and all its data have been permanently deleted.',
-      });
       setDeleteDataDialogOpen(false);
       router.push('/');
     } catch (error) {
-      console.error('Error deleting data:', error);
       toast({
         title: 'Error',
         description: 'Failed to delete data. Please try again.',
@@ -109,11 +104,10 @@ export default function ProfilePage() {
       setIsDeletingAccount(true);
 
       const { error } = await deleteAccount(password);
-      if (error) throw new Error(error);
+      if (error) { toast({ title: 'Error', description: error, variant: 'destructive' }); return; }
 
       router.push('/');
     } catch (error) {
-      console.error('Error deleting account:', error);
       toast({
         title: 'Error',
         description: 'Failed to delete account. Please try again.',

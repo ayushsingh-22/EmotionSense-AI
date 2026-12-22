@@ -1,236 +1,217 @@
 'use client';
 
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import { createUserWithEmailAndPassword, onIdTokenChanged, signInWithEmailAndPassword, signOut as firebaseSignOut, type User } from 'firebase/auth';
+import { browserAuth, authMessage, errorCode, sendVerification, unavailable } from '@/lib/firebaseClient';
+import { accountAction, confirmIdentity } from '@/lib/accountAuth';
+import { api, backendLoginRequiredEvent } from '@/lib/api';
 import { recommendations } from '@/lib/recommendations';
 import { clearSuggestions, readSuggestions, observeUnauthorized, restorePresentation } from '@/lib/suggestionCache';
-import { usePathname } from 'next/navigation';
-import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
-import { useSession, signIn as nextAuthSignIn, signOut as nextAuthSignOut } from 'next-auth/react';
 import { demoUser, exitDemo, inDemo } from '@/lib/demoSession';
 import type { UserProfile } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { api, backendLoginRequiredEvent, clearBackendToken, isRecoverableApiError, LoginRequiredError } from '@/lib/api';
-import { registerErrorMessage } from '@/lib/registerContract';
 
-interface AuthUser {
-  id: string;
-  email: string | null;
-  name?: string | null;
-}
-
+type AuthUser = { id: string; email: string | null; name?: string | null };
+type Result = Promise<{ error?: string }>;
+type Status = 'loading' | 'signedOut' | 'unverified' | 'incomplete' | 'unavailable' | 'ready';
 interface AuthContextType {
   demo: boolean;
   user: AuthUser | null;
-  session: ReturnType<typeof useSession>['data'];
   profile: UserProfile | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<{ error?: string }>;
-  signUp: (email: string, password: string, fullName: string, isAdult: boolean) => Promise<{ error?: string }>;
+  status: Status;
+  signIn: (email: string, password: string) => Result;
+  signUp: (email: string, password: string, fullName: string, isAdult: boolean) => Result;
+  completeProfile: (name: string, isAdult: boolean) => Result;
   signOut: () => Promise<void>;
   updateProfile: (updates: Partial<UserProfile>) => Promise<void>;
-  deleteAccount: (password: string) => Promise<{ error?: string }>;
-  deleteAllData: (password: string) => Promise<{ error?: string }>;
+  deleteAccount: (password: string) => Result;
+  deleteAllData: (password: string) => Result;
 }
 
-const subscribeDemo = () => () => {};
+const subscribeStatic = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const { data: session, status } = useSession();
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const demo = useSyncExternalStore(subscribeStatic, inDemo, serverSnapshot);
+  const [status, setStatus] = useState<Status>('loading');
+  const [account, setAccount] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [loginRequired, setLoginRequired] = useState(false);
+  const user = demo ? demoUser : account;
+  const generation = useRef(0);
+  const current = useRef<User | null>(null);
+  const draft = useRef<{ uid: string; name: string; isAdult: boolean } | null>(null);
   const { toast } = useToast();
-
-  const demo = React.useSyncExternalStore(subscribeDemo, inDemo, () => false);
-  const [restored, setRestored] = useState(false);
-  const loading = !demo && (status === 'loading' || (status === 'authenticated' && !restored));
-  useEffect(observeUnauthorized, []);
-  // Stable reference: only recompute when the underlying id/email/name
-  // actually change, not on every re-render — otherwise anything depending on
-  // `user` by reference (e.g. ChatContext's session-init effect) re-fires on
-  // every unrelated re-render, since session?.user is a fresh object each time.
   const pathname = usePathname();
-  const previousPath = React.useRef(pathname);
+  const previousPath = useRef(pathname);
+  useEffect(observeUnauthorized, []);
   useEffect(() => {
     if (previousPath.current === '/suggestions' && pathname === '/') clearSuggestions();
     previousPath.current = pathname;
   }, [pathname]);
 
+  function reset() {
+    generation.current++;
+    current.current = null;
+    setAccount(null);
+    setProfile(null);
+    clearSuggestions();
+    setStatus('signedOut');
+  }
+
+  async function resolveIdentity(identity: User | null, details?: { name: string; isAdult: boolean }) {
+    if (!identity) return reset();
+    if (current.current && current.current !== identity) reset();
+    current.current = identity;
+    const version = ++generation.current;
+    const active = () => version === generation.current && browserAuth().currentUser === identity;
+    if (!identity.emailVerified) {
+      setStatus('unverified');
+      return;
+    }
+    setStatus('loading');
+    try {
+      const pending = details ?? (draft.current?.uid === identity.uid ? draft.current : null);
+      const response = pending
+        ? await api.post('/api/auth/bootstrap', { name: pending.name, isAdult: pending.isAdult })
+        : await api.get('/api/auth/me');
+      if (!active()) return;
+      const row = response.data.user;
+      if (!row?.id) throw Error(unavailable);
+      draft.current = null;
+      await restorePresentation(async () => (await recommendations.recent(10)).data);
+      if (!active()) return;
+      setAccount({ id: row.id, email: identity.email, name: row.fullName });
+      setStatus('ready');
+    } catch (err) {
+      if (!active()) return;
+      const response = (err as { response?: { status?: number; data?: { code?: string } } }).response;
+      if (response?.data?.code === 'PROFILE_REQUIRED') {
+        setStatus('incomplete');
+        return 'Unable to complete your profile. Please try again.';
+      }
+      if (response?.status === 401) reset();
+      else setStatus('unavailable');
+    }
+  }
+
   useEffect(() => {
     try {
       sessionStorage.removeItem('mindhaven-suggestions');
       sessionStorage.removeItem('mindhaven-demo-suggestions');
-    } catch { /* disabled */ }
-    if (demo) readSuggestions();
-    else if (status === 'unauthenticated') clearSuggestions();
-    else if (status === 'authenticated') {
-      void restorePresentation(async () => (await recommendations.recent(10)).data).finally(() => setRestored(true));
-    }
-  }, [demo, status]);
-
-  const sessionUserId = session?.user?.id;
-  const sessionUserEmail = session?.user?.email ?? null;
-  const sessionUserName = session?.user?.name;
-  const user: AuthUser | null = useMemo(() => {
-    if (demo) return demoUser;
-    if (!sessionUserId || loginRequired) return null;
-    return { id: sessionUserId, email: sessionUserEmail, name: sessionUserName };
-  }, [demo, sessionUserId, sessionUserEmail, sessionUserName, loginRequired]);
-
-  useEffect(() => {
-    const requireLogin = () => setLoginRequired(true);
-    window.addEventListener(backendLoginRequiredEvent, requireLogin);
-    return () => window.removeEventListener(backendLoginRequiredEvent, requireLogin);
-  }, []);
-
-  const fetchProfile = useCallback(async () => {
+    } catch { /* storage disabled */ }
+    if (demo) { readSuggestions(); return; }
     try {
-      const { data } = await api.get('/api/profile');
-      setProfile(data);
-    } catch (error) {
-      if (!(error instanceof LoginRequiredError) && !isRecoverableApiError(error)) console.error('Unable to load the profile.');
-    }
-  }, []);
-
-  useEffect(() => {
-    if (user) {
-      fetchProfile();
-    } else {
-      setProfile(null);
-    }
-  }, [user?.id, fetchProfile]);
-
-  // Log in
-  const signIn = async (email: string, password: string) => {
-    try {
-      const result = await nextAuthSignIn('credentials', {
-        email,
-        password,
-        redirect: false,
+      const auth = browserAuth();
+      const invalid = () => {
+        reset();
+        void firebaseSignOut(auth).catch(() => setStatus('unavailable'));
+      };
+      window.addEventListener(backendLoginRequiredEvent, invalid);
+      const unsubscribe = onIdTokenChanged(auth, identity => {
+        if (identity && identity === current.current) return;
+        void resolveIdentity(identity);
       });
+      return () => {
+        generation.current++;
+        current.current = null;
+        unsubscribe();
+        window.removeEventListener(backendLoginRequiredEvent, invalid);
+      };
+    } catch { setStatus('unavailable'); }
+  }, [demo]);
 
-      if (!result || result.error) {
-        if (result?.error === 'EmailNotVerified') return { error: 'EmailNotVerified' };
-        const message = result?.error === 'ServiceUnavailable' ? 'Service unavailable. Please try again.' : 'Invalid email or password.';
-        toast({ title: 'Authentication Error', description: message, variant: 'destructive' });
-        return { error: message };
-      }
+  useEffect(() => {
+    let active = true;
+    if (user) void api.get('/api/profile').then(({ data }) => {
+      if (active) setProfile(data);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [user?.id]);
 
+  async function signIn(email: string, password: string) {
+    try {
       clearSuggestions();
-      clearBackendToken();
-      setLoginRequired(false);
-      toast({
-        title: 'Welcome back!',
-        description: 'You have successfully logged in.',
-      });
+      const { user: identity } = await signInWithEmailAndPassword(browserAuth(), email.trim(), password);
+      if (!identity.emailVerified) return { error: 'EmailNotVerified' };
+      return {};
+    } catch (error) { return { error: authMessage(error) }; }
+  }
 
+  async function signUp(email: string, password: string, fullName: string, isAdult: boolean) {
+    if (!isAdult || !fullName.trim()) return { error: 'Please complete your profile.' };
+    try {
+      const { user: identity } = await createUserWithEmailAndPassword(browserAuth(), email.trim(), password);
+      draft.current = { uid: identity.uid, name: fullName.trim(), isAdult };
+      await sendVerification(identity, true);
       return {};
     } catch (error) {
-      console.error('Log in failed.');
-      return { error: error instanceof Error ? error.message : 'Failed to log in.' };
+      if (errorCode(error) === 'auth/email-already-in-use') {
+        await sendVerification(null, true);
+        return {};
+      }
+      return { error: authMessage(error) };
     }
-  };
+  }
 
-  // Registration always returns a neutral acknowledgement; verification follows.
-  const signUp = async (email: string, password: string, fullName: string, isAdult: boolean) => {
-    try {
-      const response=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password,fullName,isAdult}),cache:'no-store'});
-      if(!response.ok){let code:unknown;try{code=(await response.json())?.code}catch{code=undefined}return {error: registerErrorMessage(response.status,code)};}
-      sessionStorage.setItem('mindhaven-verification-email',email);
-      return {};
-    } catch { return {error:'Service unavailable. Please try again.'}; }
-  };
+  async function completeProfile(name: string, isAdult: boolean) {
+    const identity = browserAuth().currentUser;
+    if (!identity?.emailVerified) return { error: 'Please log in to continue.' };
+    const error = await resolveIdentity(identity, { name: name.trim(), isAdult });
+    return { error: error || undefined };
+  }
 
-  // Sign out
-  const signOut = async () => {
-    clearSuggestions();
+  async function signOut() {
     if (demo) return exitDemo();
+    draft.current = null;
+    reset();
     try {
-      if (!navigator.locks) throw new Error('Unable to coordinate sign out.');
-      await navigator.locks.request('mindhaven-access-token', async () => {
-        const current=await fetch('/api/access-token',{credentials:'same-origin',cache:'no-store'});
-        if(!current.ok) throw new Error('Unable to sign out. Please try again.');
-        const {token}=await current.json();
-        const response=await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
-        if(!response.ok) throw new Error('Unable to sign out. Please try again.');
-        clearBackendToken();setProfile(null);
-        await nextAuthSignOut({redirect:false});
-      });
-      toast({
-        title: 'Signed out',
-        description: 'You have been successfully signed out.',
-      });
-    } catch (error) {
-      console.error('Sign out failed.');
-      toast({
-        title: 'Error',
-        description: 'Failed to sign out. Please try again.',
-        variant: 'destructive',
-      });
+      await firebaseSignOut(browserAuth());
+      toast({ title: 'Signed out', description: 'You have been successfully signed out.' });
+    } catch {
+      toast({ title: 'Error', description: 'Failed to sign out. Please try again.', variant: 'destructive' });
     }
-  };
+  }
 
-  // Update profile
-  const updateProfile = async (updates: Partial<UserProfile>) => {
+  async function updateProfile(updates: Partial<UserProfile>) {
     if (!user || !profile) throw new Error('Profile unavailable');
-
+    const version = generation.current;
     const { data } = await api.patch('/api/profile', updates);
+    if (version !== generation.current) return;
     setProfile(data);
     toast({ title: 'Profile updated', description: 'Your name has been saved.' });
-  };
+  }
 
-  // Deleting the account cascades (via database foreign keys on every
-  // relation to User) through all of the user's chat sessions, messages,
-  // emergency contact, safety alerts, emotion analyses, journals, etc. — so
-  // deleteAccount and deleteAllData both collapse into the same API call.
-  const deleteAccount = async (password: string): Promise<{ error?: string }> => {
-    if (!user) return { error: 'No user logged in' };
+  async function deleteAccount(password: string) {
     if (demo) { exitDemo(); return {}; }
-
     try {
-      await api.delete('/api/auth/account', { data: { password } });
-      clearBackendToken();
-      setProfile(null);
-      await nextAuthSignOut({ redirect: false });
-
-      toast({
-        title: 'Account deleted',
-        description: 'Your account has been permanently deleted.',
-      });
-
+      const identity = await confirmIdentity(password);
+      const { pending } = await accountAction('account', identity);
+      draft.current = null;
+      reset();
+      await firebaseSignOut(browserAuth()).catch(() => {});
+      toast(pending
+        ? { title: 'Data deleted', description: 'Your data has been removed. We?ll finish deleting your sign-in account automatically.' }
+        : { title: 'Account deleted', description: 'Your account and all its data have been permanently deleted.' });
       return {};
-    } catch (error) {
-      console.error('Delete account failed.');
-      return { error: error instanceof Error ? error.message : 'Failed to delete account.' };
-    }
-  };
+    } catch (error) { return { error: authMessage(error) }; }
+  }
 
-  const deleteAllData = async (password: string): Promise<{ error?: string }> => {
-    // All of the user's data lives on the User row via cascading relations,
-    // so "delete all data" and "delete account" are the same operation here.
-    return deleteAccount(password);
-  };
-
-  const value: AuthContextType = {
-    user,
-    demo,
-    session: demo ? null : session,
-    profile,
-    loading,
-    signIn,
-    signUp,
-    signOut,
-    updateProfile,
-    deleteAccount,
-    deleteAllData,
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{
+    user, demo, profile, status, loading: !demo && status === 'loading',
+    signIn, signUp, completeProfile, signOut, updateProfile, deleteAccount, deleteAllData: deleteAccount,
+  }}>{children}</AuthContext.Provider>;
 }
 
-export function useAuth() {
+export function useAuth(): AuthContextType {
   const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  // A streamed route may hydrate after the provider has already resolved auth.
+  // Match its server snapshot until this particular consumer has hydrated.
+  const hydrated = useSyncExternalStore(subscribeStatic, clientSnapshot, serverSnapshot);
+  if (!context) throw new Error('useAuth must be used within an AuthProvider');
+  if (!hydrated) return { ...context, user: null, profile: null, demo: false, loading: true, status: 'loading' };
   return context;
 }

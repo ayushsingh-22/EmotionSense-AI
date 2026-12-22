@@ -19,6 +19,12 @@ const nextConfig = {
       }
     },
   },
+  async headers() {
+    return [{ source: '/auth/action', headers: [
+      { key: 'Referrer-Policy', value: 'no-referrer' },
+      { key: 'Cache-Control', value: 'private, no-store' },
+    ] }];
+  },
   async redirects() {
     return ["/chat", "/history", "/text", "/voice", "/multimodal"].map(source => ({
       source, destination: "/talk", permanent: false,

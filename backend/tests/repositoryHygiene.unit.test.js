@@ -12,8 +12,9 @@ const files = ['backend/src','backend/scripts','frontend/app','frontend/lib','fr
 
 test('retired backend providers are absent and Groq compatibility paths remain valid', () => {
   const candidates = [...files.filter(f => f.startsWith('backend/')), 'backend/package.json'];
-  assert.deepEqual(candidates.filter(f => /supabase|firebase|appwrite|nodemailer|smtp|openai|migrate-to-master-activity-new/i
+  assert.deepEqual(candidates.filter(f => /supabase|appwrite|nodemailer|smtp|openai|migrate-to-master-activity-new/i
     .test(read(f).replaceAll('https://api.groq.com/openai/v1/', ''))), []);
+  assert.deepEqual(candidates.filter(f => /firebase-admin\/(?!app\b|auth\b)|firebase\/(firestore|database|storage)/i.test(read(f))), []);
 });
 
 test('deployment reference covers environment reads and rate limit settings', () => {

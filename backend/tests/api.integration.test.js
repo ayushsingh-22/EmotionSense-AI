@@ -1,3 +1,4 @@
+import { fixtureToken } from './firebaseFixture.js';
 /**
  * Integration / authorization regression tests against the REAL Express app
  * (all legacy routers) and the DEVELOPMENT Neon database.
@@ -32,9 +33,7 @@ const hasDb = !!process.env.DATABASE_URL;
 const { buildApp } = await import('../src/server.js');
 const prisma = hasDb ? (await import('../src/lib/prisma.js')).default : null;
 const app = buildApp();
-const { createAuthServices } = await import('../src/auth/index.js');
 const { cleanAndAssertNoLeftovers } = await import('./syntheticCleanup.js');
-const services = hasDb ? createAuthServices({prisma}) : null;
 
 const PREFIX = 'phase2a-test-';
 let A; let B; let tokA; let tokB; let sessionB; let activityB;
@@ -42,7 +41,7 @@ const mintToken = async userId => {
   if(!dbApproved) throw new Error('Database guard must pass before creating test sessions');
   let user=await prisma.user.findUnique({where:{id:userId}});
   if(!user) user=await prisma.user.create({data:{id:userId,email:`${PREFIX}${randomUUID()}@example.invalid`,passwordHash:'!'}});
-  return (await services.sessions.create({userId:user.id})).accessToken;
+  return await fixtureToken(prisma, user.id);
 };
 
 /**

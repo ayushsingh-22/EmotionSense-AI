@@ -1,3 +1,4 @@
+import { member } from "./authFixture";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
@@ -19,20 +20,15 @@ if (output) for (const signedIn of [false, true]) {
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.name));
     await page.clock.setFixedTime(new Date("2026-12-22T06:30:00Z"));
-    await page.route("**/api/auth/session", route => route.fulfill({
-      json: signedIn ? { user: { id: "phase2a-test-freeze", name: "Test visitor" } } : {},
-    }));
-    const token = "fixture." + Buffer.from(JSON.stringify({ exp: 1900000000 })).toString("base64url") + ".fixture";
-    await page.route("**/api/access-token", route => route.fulfill({
-      status: signedIn ? 200 : 401, json: signedIn ? { token } : {},
-    }));
+    if (signedIn) await member(page, "phase2a-test-freeze", "Test visitor");
     await page.route("http://localhost:8788/api/**", route => {
-      const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+      const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" };
       if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
       const path = new URL(route.request().url()).pathname;
+      if (path === "/api/auth/me") return route.fallback();
       const json = path.includes("/emergency/check/") ? { hasEmergencyContact: true }
         : path.endsWith("/preferences") ? { data: { language: "en", timezone: "UTC", activityTypes: [], supportModes: [], accessibility: {} } }
-        : path === "/api/profile" ? { full_name: "Test visitor" }
+        : path === "/api/profile" ? { full_name: "Test visitor", email: "Fixture" }
         : path === "/api/journal/list" ? { success: true, data: { journals: [] } }
         : path === "/api/journal/today" ? { success: true, data: null }
         : { data: [], sessions: [], success: true, nextCursor: null };

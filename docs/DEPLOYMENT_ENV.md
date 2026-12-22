@@ -1,5 +1,11 @@
 # Deployment environment
 
+## Firebase identity transition (F1, do not deploy until cutover)
+
+Node 22 or later is required. Set FIREBASE_PROJECT_ID and secret FIREBASE_SERVICE_ACCOUNT_JSON (standard base64 of the entire service account JSON) on the backend only. See [the migration plan](FIREBASE_AUTH_PLAN.md) for the operator procedure. Keep API_JWT_SECRET for signed pagination. Legacy credential handlers remain mounted behind the Firebase router and are unreachable in normal service mode.
+
+FIREBASE_AUTH_EMULATOR_HOST and GCLOUD_PROJECT are isolated test settings. The development integration runner starts an ephemeral loopback Auth emulator and sets these automatically. Never set emulator variables, GOOGLE_APPLICATION_CREDENTIALS or FIREBASE_CONFIG for this service in deployment. Never set service credentials during tests.
+
 Values below are placeholders. Never commit credentials. Secrets are explicitly marked; generate the indicated application secrets fresh and distinct for production.
 
 ## Shared files in the monorepo
@@ -28,7 +34,7 @@ Its development demo also imports the recommendation safety policy.
 | `NODE_ENV` | production; production security and scheduler mode |
 | `DATABASE_URL` | SECRET; pooled PostgreSQL connection, e.g. `postgresql://<pooled-host>/<database>`; backend queries |
 | `DIRECT_URL` | SECRET; direct PostgreSQL connection, e.g. `postgresql://<direct-host>/<database>`; migrations and journal lock |
-| `API_JWT_SECRET` | SECRET; fresh random >= 32 bytes; access JWT signing |
+| `API_JWT_SECRET` | SECRET; fresh random >= 32 bytes; signed pagination and transitional legacy JWT signing |
 | `AUTH_CODE_HMAC_SECRET` | SECRET; fresh random >= 32 bytes, distinct from other secrets; code HMAC |
 | `AUTH_REFRESH_REPLAY_KEY` | SECRET; fresh random 32-byte key encoded as 64 hex characters; refresh retry encryption |
 | `CRON_SECRET` | SECRET; fresh random secret; external nightly trigger and cron endpoints |
@@ -145,18 +151,16 @@ Leave each variable unset to use the default shown. Keyword lists are comma-sepa
 | Name | Feature and format |
 | --- | --- |
 | `NODE_ENV` | `production`; production mode (normally platform supplied) |
-| `NEXTAUTH_URL` | canonical HTTPS website origin, e.g. `https://<site-host>`; session cookies and same-origin checks |
-| `NEXT_PUBLIC_API_URL` | public HTTPS backend origin, e.g. `https://<backend-host>`; browser and server auth calls |
-| `NEXTAUTH_SECRET` | SECRET; fresh random secret; NextAuth cookie encryption |
+| `NEXT_PUBLIC_API_URL` | Public HTTPS backend origin for the browser |
+| `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID` | Firebase web app configuration, available at build time |
+| `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | Remaining public web app config fields. No messaging or storage SDK is initialized. |
 
-## Optional tuning on Vercel
-
-Leave unset to use the defaults: `AUTH_RL_LOGIN_IP_PER_15MIN` = 30, `AUTH_RL_LOGIN_ACCOUNT_PER_15MIN` = 8, `AUTH_RL_REGISTER_IP_PER_HOUR` = 5, and `AUTH_RL_REGISTER_EMAIL_PER_HOUR` = 3. They are positive integers.
+The website no longer reads NEXTAUTH_URL or NEXTAUTH_SECRET to authenticate. AUTH_RL_LOGIN_IP_PER_15MIN, AUTH_RL_LOGIN_ACCOUNT_PER_15MIN, AUTH_RL_REGISTER_IP_PER_HOUR and AUTH_RL_REGISTER_EMAIL_PER_HOUR belong to the retired bridge. Keep legacy deployment settings until coordinated cutover and rollback review.
 
 ## Must be off or absent in production
 
 - Render: `EXPOSE_ERROR_DETAILS` unset or `false`; set `NODE_ENV=production`.
-- Vercel: `AUTH_TEST_FORCE_REFRESH` unset or `false`; set `NODE_ENV=production`.
+- On Vercel omit NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL and AUTH_TEST_FORCE_REFRESH. Keep NODE_ENV set to production.
 
 ## Render proxy trust
 

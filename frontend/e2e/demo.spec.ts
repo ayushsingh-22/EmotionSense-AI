@@ -10,7 +10,6 @@ test("demo keeps changes in the tab, blocks backend calls and clears on exit", a
   page.on("pageerror", error => errors.push(error.message));
   await context.route("**/api/**", route => {
     const url = new URL(route.request().url());
-    if (url.pathname === "/api/auth/session") return route.fulfill({ json: {} });
     if (url.pathname.startsWith("/api/auth/")) return route.continue();
     leaks.push(url.pathname);
     return route.abort();

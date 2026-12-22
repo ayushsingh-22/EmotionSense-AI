@@ -41,3 +41,17 @@ test('recommendation session-link migration: nullable FK with SET NULL and a par
   assert.ok(sql.indexOf("lock_timeout') <> '5s'") < sql.indexOf('ALTER TABLE'), 'transaction guard runs first');
   assert.doesNotMatch(sql, /\bDROP\b|DELETE FROM|TRUNCATE|TEXT NOT NULL|SET NOT NULL/, "no destructive statements or NOT NULL columns");
 });
+test('Firebase UID migration is guarded, nullable, uniquely indexed and additive only', () => {
+  const bytes = fs.readFileSync(path.join(migrations, '20261222120000_firebase_uid', 'migration.sql'));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), 'b8f80fe0ef404c177f12ca6deb9dcfb2cf82d349b1de8d372be4eb3740a081b0');
+  const sql = bytes.toString('utf8');
+  assert.match(sql, /SET LOCAL lock_timeout = '5s';[\s\S]+RAISE EXCEPTION[\s\S]+LOCK TABLE "users" IN ACCESS EXCLUSIVE MODE;[\s\S]+ALTER TABLE "users" ADD COLUMN "firebase_uid" TEXT;/);
+  assert.match(sql, /CREATE UNIQUE INDEX "users_firebase_uid_key" ON "users" \("firebase_uid"\);/);
+  assert.doesNotMatch(sql, /\b(DROP|TRUNCATE|UPDATE|DELETE|INSERT)\b|NOT NULL/i);
+});
+test('approved Firebase deletion queue is additive and independent of user cascades', () => {
+  const bytes = fs.readFileSync(path.join(migrations, '20261223010000_firebase_deletion_jobs', 'migration.sql'));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), '4c8d7011998bea7b5f04608593d14a7ff78f704f9eda103c2905ac57d85224a6');
+  assert.match(bytes.toString(), /RAISE EXCEPTION[\s\S]*CREATE TABLE "firebase_deletion_jobs" \(\s*"firebase_uid" TEXT PRIMARY KEY/);
+  assert.doesNotMatch(bytes.toString(), /\b(DROP|TRUNCATE|ALTER|REFERENCES|DELETE|UPDATE)\b/i);
+});

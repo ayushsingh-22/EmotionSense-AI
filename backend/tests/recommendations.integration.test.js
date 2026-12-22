@@ -1,3 +1,4 @@
+import { fixtureAuth, fixtureToken } from './firebaseFixture.js';
 // Phase 3-1 recommendations against the DEVELOPMENT Neon branch only (guarded).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,20 +8,15 @@ import request from 'supertest';
 import prisma from '../src/lib/prisma.js';
 import { assertSafeTestDatabase } from './devDbGuard.js';
 import { cleanAndAssertNoLeftovers } from './syntheticCleanup.js';
-import { createAuthServices } from '../src/auth/index.js';
-import { createFakeEmail } from '../src/auth/emailService.js';
-import { createBackendAuthRouter } from '../src/routes/backendAuthRoutes.js';
 import { mountRecommendations } from '../src/routes/recommendationRoutes.js';
 import { purgeRecommendationRuns } from '../src/recommendations/service.js';
 import { buildUserExport } from '../src/wellbeing/dataExport.js';
 
 const prefix = 'reco-test-', suffix = '@example.invalid';
 let ready = false, a, b, tokenA, tokenB;
-const services = createAuthServices({ prisma }); services.email = createFakeEmail();
-const auth = createBackendAuthRouter({ prisma, services });
 const savedMedia = process.env.PUBLIC_MEDIA_BASE_URL;
 // Fresh router per call site so the per-user create limit (5/min) never interferes between tests.
-const appFresh = () => { const app = express(), r = express.Router(); app.use(express.json()); mountRecommendations(r, prisma, { log: { info() {} } }); app.use('/api/me', auth.auth, r); return app; };
+const appFresh = () => { const app = express(), r = express.Router(); app.use(express.json()); mountRecommendations(r, prisma, { log: { info() {} } }); app.use('/api/me', fixtureAuth(prisma), r); return app; };
 const as = (app, token) => ({ post: (p, body) => request(app).post(p).set('Authorization', `Bearer ${token}`).send(body), get: (p, q) => request(app).get(p).query(q || {}).set('Authorization', `Bearer ${token}`), del: p => request(app).delete(p).set('Authorization', `Bearer ${token}`) });
 const consent = (userId, granted) => prisma.$executeRaw`INSERT INTO user_consents (id,user_id,purpose,notice_version,granted,source,recorded_at)
   SELECT gen_random_uuid()::text, ${userId}, 'personalized_recommendations', 'wellbeing-v1', ${granted}, 'in_app', GREATEST(clock_timestamp(), COALESCE(MAX(recorded_at) + interval '1 microsecond', clock_timestamp()))
@@ -31,8 +27,8 @@ before(async () => {
   process.env.PUBLIC_MEDIA_BASE_URL = 'https://site.invalid/media/';
   a = await prisma.user.create({ data: { email: prefix + randomUUID() + suffix, passwordHash: '!' } });
   b = await prisma.user.create({ data: { email: prefix + randomUUID() + suffix, passwordHash: '!' } });
-  tokenA = (await services.sessions.create({ userId: a.id })).accessToken;
-  tokenB = (await services.sessions.create({ userId: b.id })).accessToken;
+  tokenA = await fixtureToken(prisma, a.id);
+  tokenB = await fixtureToken(prisma, b.id);
   const published = await prisma.contentItem.count({ where: { status: 'published', durationSeconds: { gte: 60 } } });
   assert.ok(published >= 3, 'development catalog must have at least 3 recommendable published items');
 });
@@ -142,7 +138,7 @@ test('retention purge (scoped to this test\'s users): basic > 30 days and person
 
 test('account deletion cascades runs and items', async () => {
   const extra = await prisma.user.create({ data: { email: prefix + randomUUID() + suffix, passwordHash: '!' } });
-  const token = (await services.sessions.create({ userId: extra.id })).accessToken;
+  const token = await fixtureToken(prisma, extra.id);
   const run = (await as(appFresh(), token).post('/api/me/recommendations', { feeling: 'sad' })).body.data;
   assert.ok(await prisma.recommendationItem.count({ where: { recommendationRunId: run.runId } }) > 0);
   await prisma.user.delete({ where: { id: extra.id } });

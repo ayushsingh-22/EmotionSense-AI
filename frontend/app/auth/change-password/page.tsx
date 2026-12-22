@@ -1,19 +1,31 @@
 'use client';
 import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { signOut } from 'next-auth/react';
+import { updatePassword } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
-import { authRequest } from '@/lib/publicAuth';
-import { clearBackendToken } from '@/lib/api';
+import { accountAction, confirmIdentity } from '@/lib/accountAuth';
+import { authMessage, browserAuth } from '@/lib/firebaseClient';
 import { PasswordChecklist } from '@/components/auth/PasswordChecklist';
 import { validateNewPassword, PASSWORD_MIN_LENGTH } from '@/lib/passwordPolicy';
 export default function ChangePasswordPage() {
-  const { demo, user } = useAuth();
+  const { demo, user, signOut } = useAuth();
   const [currentPassword, setCurrent] = useState(''),
     [newPassword, setNew] = useState(''),
     [message, setMessage] = useState(''),
     [busy, setBusy] = useState(false);
   const router = useRouter();
+  async function logoutAll() {
+    if (busy || demo) return;
+    setBusy(true);
+    try {
+      const identity = browserAuth().currentUser;
+      if (!identity) throw new Error();
+      await accountAction('logout-all', identity);
+      await signOut();
+      router.replace('/auth/login');
+    } catch (err) { setMessage(authMessage(err)); }
+    finally { setBusy(false); }
+  }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (
@@ -30,18 +42,22 @@ export default function ChangePasswordPage() {
     }
     setBusy(true);
     try {
-      if (!navigator.locks) throw new Error('Secure session coordination is unavailable');
-      await navigator.locks.request('mindhaven-access-token', async () => {
-        const response = await fetch('/api/access-token', { credentials: 'same-origin', cache: 'no-store' });
-        if (!response.ok) throw new Error('Unable to change password.');
-        const { token } = await response.json();
-        await authRequest('change-password', { currentPassword, newPassword }, token);
-        clearBackendToken();
-        await signOut({ redirect: false });
-      });
+      const identity = await confirmIdentity(currentPassword);
+      await updatePassword(identity, newPassword);
+      try {
+        // A password change can invalidate the previous refresh token.
+        const renewed = await confirmIdentity(newPassword);
+        await accountAction('logout-all', renewed);
+      } catch {
+        setMessage('Password updated. We could not confirm sign-out on all devices. Log in again and use Sign out on all devices.');
+        setCurrent('');
+        setNew('');
+        return;
+      }
+      await signOut();
       router.push('/auth/login');
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Unable to change password.');
+      setMessage(authMessage(err));
     } finally {
       setBusy(false);
     }
@@ -91,6 +107,7 @@ export default function ChangePasswordPage() {
           Change password
         </button>
       </form>
+      {!demo && <button type="button" className="mt-4 underline" disabled={busy} onClick={logoutAll}>Sign out on all devices</button>}
       {message && <p role="status">{message}</p>}
     </div>
   );

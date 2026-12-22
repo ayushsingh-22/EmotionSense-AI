@@ -26,25 +26,16 @@ test('insights responses and caught authentication errors stay out of console ou
   }
 });
 
-test('API interceptor rejects failed authentication before transport', async () => {
+for (const [reason, currentIdToken] of [
+  ['offline', async () => { throw Error('offline'); }],
+  ['expired', async () => null],
+]) test('API rejects before transport when Firebase is ' + reason, async () => {
   const handlers = [];
   const api = { interceptors: { request: { use(fn) { handlers.push(fn); } }, response: { use() {} } } };
-  loader({ axios: { create: () => api }, './performance': {}, './voiceConsent': {}, '@/lib/demoSession': { inDemo: () => false } },
-    { navigator: { locks: { request: (_, fn) => fn() } }, fetch: async () => ({ status: 503, ok: false }) })('lib/api.ts');
+  loader({ axios: { create: () => api }, './performance': {}, './voiceConsent': {}, '@/lib/demoSession': { inDemo: () => false },
+    './firebaseClient': { currentIdToken } })('lib/api.ts');
   let attached = false;
-  await assert.rejects(handlers[0]({ headers: { set() { attached = true; } } }));
-  assert.equal(attached, false);
-});
-
-test('a newly received expired credential fails before authorization is attached', async () => {
-  const handlers = [];
-  const api = { interceptors: { request: { use(fn) { handlers.push(fn); } }, response: { use() {} } } };
-  const expired = Buffer.from(JSON.stringify({ exp: 1 })).toString('base64url');
-  loader({ axios: { create: () => api }, './performance': {}, './voiceConsent': {}, '@/lib/demoSession': { inDemo: () => false } },
-    { atob, navigator: { locks: { request: (_, fn) => fn() } },
-      fetch: async () => ({ status: 200, ok: true, json: async () => ({ token: ['fixture', expired, 'fixture'].join('.') }) }) })('lib/api.ts');
-  let attached = false;
-  await assert.rejects(handlers[0]({ headers: { set() { attached = true; } } }));
+  await assert.rejects(handlers[0]({ baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080', url: '/api/profile', headers: { set() { attached = true; } } }));
   assert.equal(attached, false);
 });
 

@@ -1,3 +1,4 @@
+import { currentIdToken } from './firebaseClient';
 import { clearSuggestions } from './suggestionCache';
 import { inDemo } from '@/lib/demoSession';
 import axios from 'axios';
@@ -36,51 +37,20 @@ export class LoginRequiredError extends Error {
 
 export const backendLoginRequiredEvent = 'mindhaven:login-required';
 
-// ---- Backend authentication -------------------------------------------------
-// The Express API accepts the short-lived token returned by /api/access-token.
-// The user id is
-// derived from that token server-side; any userId we still send is ignored
-// (and rejected if it differs).
-let cachedToken: { token: string; expiresAt: number } | null = null;
-let inflight: Promise<string> | null = null;
+function loginRequired() {
+  clearSuggestions();
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(backendLoginRequiredEvent));
+}
 
-export const clearBackendToken = () => {
-  cachedToken = null;
-};
-
-export const getBackendAuthToken = async (forceRefresh = false): Promise<string> => {
-  if (process.env.NODE_ENV === 'development' && inDemo()) throw new Error('Demo sessions have no backend access.');
-  if (!forceRefresh && cachedToken && cachedToken.expiresAt - Date.now() > 30_000) {
-    return cachedToken.token;
+export async function getBackendAuthToken(): Promise<string> {
+  if (process.env.NODE_ENV === 'development' && inDemo()) throw new LoginRequiredError();
+  const token = await currentIdToken();
+  if (!token) {
+    loginRequired();
+    throw new LoginRequiredError();
   }
-  if (!inflight) {
-    const obtain = () => fetch('/api/access-token', { credentials: 'same-origin', cache: 'no-store' })
-      .then(async (res) => {
-        if (res.status === 401) {
-          clearSuggestions();
-          clearBackendToken();
-          window.dispatchEvent(new Event(backendLoginRequiredEvent));
-          throw new LoginRequiredError();
-        }
-        if (!res.ok) throw new Error(`Not authenticated (${res.status})`);
-        const data = (await res.json()) as { token: string };
-        const payload=JSON.parse(atob(data.token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
-        const expiresAt = payload.exp * 1000;
-        if (typeof payload.exp !== 'number' || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
-          throw new Error('Invalid access token');
-        }
-        cachedToken = { token: data.token, expiresAt };
-        return data.token;
-      })
-      ;
-    if (typeof navigator === 'undefined' || !navigator.locks) throw new Error('Secure session coordination is unavailable');
-    inflight = Promise.resolve(navigator.locks.request<Promise<string>>('mindhaven-access-token', obtain)).finally(() => {
-        inflight = null;
-      });
-  }
-  if (!inflight) throw new Error('Secure session coordination is unavailable');
-  return inflight;
-};
+  return token;
+}
 
 /** Authorization header for raw fetch() calls to the backend. */
 export const authHeaders = async (): Promise<Record<string, string>> => {
@@ -92,6 +62,9 @@ api.interceptors.request.use(async (config) => {
     config.adapter = (await import('./demoApi')).demoAdapter;
     return config;
   }
+  const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
+  if (config.baseURL !== base || !config.url?.startsWith('/api/') ||
+      new URL(config.url, base).origin !== new URL(base).origin) throw new Error('Unexpected API destination');
   const headers = await authHeaders();
   if (headers.Authorization) config.headers.set('Authorization', headers.Authorization);
   return config;
@@ -118,21 +91,17 @@ api.interceptors.response.use(
   },
   async (error) => {
     if (error instanceof LoginRequiredError) return Promise.reject(error);
-    const original = error.config as (typeof error.config & { _retried?: boolean; _voiceConsentRetried?: boolean }) | undefined;
+    const original = error.config as (typeof error.config & { _retried?: boolean; managedRetry?: boolean; _voiceConsentRetried?: boolean }) | undefined;
     if (error.response?.status===403 && error.response?.data?.error?.code==='CONSENT_REQUIRED' && original && !original._voiceConsentRetried) {
       original._voiceConsentRetried=true;
       if(await requestVoiceConsent()) return api.request(original);
     }
-    if (error.response?.status === 401) clearSuggestions();
-    if (error.response?.status === 401 && original && !original._retried) {
+    if (error.response?.status === 401) loginRequired();
+    if (error.response?.status === 503 && original?.method?.toLowerCase() === 'get' &&
+        !original.managedRetry && !original._retried) {
       original._retried = true;
-      clearBackendToken();
-      try {
-        original.headers.set('Authorization', `Bearer ${await getBackendAuthToken(true)}`);
-        return api.request(original);
-      } catch {
-        /* fall through to the original error */
-      }
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      if (!original.signal?.aborted) return api.request(original);
     }
     const requestId = `${error.config?.method?.toUpperCase()}-${error.config?.url}`;
     PerformanceMonitor.end(requestId);
@@ -219,7 +188,7 @@ export const sendChatMessageStream = async (
     body: JSON.stringify({ message, userId, sessionId, includeAudio, memoryLength: 10 }),
   });
 
-  if (response.status === 401) clearSuggestions();
+  if (response.status === 401) loginRequired();
   if (!response.ok || !response.body) {
     callbacks.onError(`Request failed with status ${response.status}`);
     return;
@@ -346,7 +315,7 @@ export const sendVoiceMessageStream = async (
   try{response=await send()}catch{throw new Error('Voice connection failed')}
   if(response.status===403){const body=await response.clone().json().catch(()=>null);if(body?.error?.code==='CONSENT_REQUIRED' && await requestVoiceConsent()){try{response=await send()}catch{throw new Error('Voice connection failed')}}}
 
-  if (response.status === 401) clearSuggestions();
+  if (response.status === 401) loginRequired();
   if (!response.ok || !response.body) {
     callbacks.onError(`Request failed with status ${response.status}`);
     return;
