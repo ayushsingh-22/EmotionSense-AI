@@ -9,10 +9,12 @@ const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const nextConfig = {
   devIndicators: false,
   compiler: {
-    // Check the compiler output before deployment adapters package static assets.
+    // Check the compiler output before deployment adapters package static assets. Client JS is scanned across all of
+    // static/: with immutable assets (enabled by the Vercel adapter) Turbopack writes it to static/immutable/, not
+    // static/chunks/.
     async runAfterProductionCompile({ distDir }) {
-      for (const side of ['static', 'server']) {
-        const count = checkChunks(path.join(distDir, side, 'chunks'));
+      for (const [side, dir] of [['static', 'static'], ['server', path.join('server', 'chunks')]]) {
+        const count = checkChunks(path.join(distDir, dir));
         console.log(`Bundle check passed for ${count} ${side} chunks`);
       }
     },

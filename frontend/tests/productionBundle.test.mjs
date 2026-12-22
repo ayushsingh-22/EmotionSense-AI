@@ -34,3 +34,18 @@ for (const side of ['static', 'server']) {
     await assert.rejects(check(), /Demo code/);
   });
 }
+
+test('static guard scans immutable client assets outside static/chunks', async t => {
+  const distDir = mkdtempSync(resolve('.bundle-test-'));
+  t.after(() => rmSync(distDir, { recursive: true, force: true }));
+  const check = async () => config.compiler.runAfterProductionCompile({ distDir });
+  const server = join(distDir, 'server', 'chunks');
+  mkdirSync(server, { recursive: true });
+  writeFileSync(join(server, 'clean.js'), 'export default 1');
+  const immutable = join(distDir, 'static', 'immutable', 'abc123');
+  mkdirSync(immutable, { recursive: true });
+  writeFileSync(join(immutable, 'app.js'), 'export default 1');
+  await check();
+  writeFileSync(join(immutable, 'page.js'), 'export const demoReply = 1');
+  await assert.rejects(check(), /Demo code/);
+});
