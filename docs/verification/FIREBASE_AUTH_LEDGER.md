@@ -63,3 +63,7 @@ Starting point d1e058d. Previous local passes were cb99022 (F0), 9bd403f (F1), d
 - Final backend web-only run passed 1/1 with real Express, development Neon, loopback Auth emulator and Chromium. Signup through account deletion passed after the revocation fix. Rechecked zero scoped users, sessions, challenges and jobs.
 
 Local commit subject `firebase-auth: F4 — PASS`. **STOP at F4.** Render and Vercel deployments are required for cutover. The privacy proposal is unapplied. Preserve all legacy auth storage. Wait for production stability confirmation and explicit “start F5”.
+
+### Local Home hydration follow-up
+
+Reproduced the reported mismatch on 4/4 signed-out loads of the running local dev server with missing Firebase web settings. Auth could settle before a streamed child hydrated. Each useAuth consumer now uses the server loading snapshot during hydration and then reads live auth state. No styling changes. After the fix, zero hydration errors across four guest and four demo loads. Added reload and console/page-error assertions. Focused Playwright passed 4/4 on the same local server, frontend units 86/86 and tsc --noEmit passed. No database, provider or environment changes. F5 remains locked.

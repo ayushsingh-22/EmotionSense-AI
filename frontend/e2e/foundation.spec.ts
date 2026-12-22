@@ -245,9 +245,19 @@ test.describe("Home hub redesign", () => {
   test.use({ timezoneId: "Asia/Kolkata" });
 
   test("signed-out welcome uses the shared shell and accessible authentication links", async ({ page, colorScheme }, testInfo) => {
+    let hydrationErrors = 0;
+    page.on("pageerror", error => {
+      if (/hydrat|server rendered HTML/i.test(error.message)) hydrationErrors++;
+    });
+    page.on("console", message => {
+      if (message.type() === "error" && /hydrat|server rendered HTML/i.test(message.text())) hydrationErrors++;
+    });
     await page.goto("/");
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { level: 1 })).toHaveText("Welcome to MindHaven");
+    await page.reload();
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("Welcome to MindHaven");
+    expect(hydrationErrors).toBe(0);
     await expect(main.getByRole("link", { name: "Sign up" })).toHaveAttribute("href", "/auth/signup");
     await expect(main.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/auth/login");
     await expect(main.getByText("MindHaven is an AI companion, not a therapist.")).toBeVisible();

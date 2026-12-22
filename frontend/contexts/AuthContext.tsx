@@ -30,11 +30,13 @@ interface AuthContextType {
   deleteAllData: (password: string) => Result;
 }
 
-const subscribeDemo = () => () => {};
+const subscribeStatic = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const demo = useSyncExternalStore(subscribeDemo, inDemo, () => false);
+  const demo = useSyncExternalStore(subscribeStatic, inDemo, serverSnapshot);
   const [status, setStatus] = useState<Status>('loading');
   const [account, setAccount] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -204,8 +206,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }}>{children}</AuthContext.Provider>;
 }
 
-export function useAuth() {
+export function useAuth(): AuthContextType {
   const context = useContext(AuthContext);
+  // A streamed route may hydrate after the provider has already resolved auth.
+  // Match its server snapshot until this particular consumer has hydrated.
+  const hydrated = useSyncExternalStore(subscribeStatic, clientSnapshot, serverSnapshot);
   if (!context) throw new Error('useAuth must be used within an AuthProvider');
+  if (!hydrated) return { ...context, user: null, profile: null, demo: false, loading: true, status: 'loading' };
   return context;
 }
