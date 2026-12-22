@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { SUPPORT_BLOCK } from '../../contracts/recommendationSafety.mjs';
 import { expect, test } from "@playwright/test";
 
@@ -22,7 +24,9 @@ test("demo keeps changes in the tab, blocks backend calls and clears on exit", a
   for (const trigger of [/finding it hard to cope/i, /^overwhelmed$/i]) {
     await page.goto("/");
     await page.getByRole("button", { name: trigger }).click();
-    await page.getByRole("button", { name: "Show suggestions" }).click();
+    // Match the keyboard focus modality of browser reload and keep the pointer off the links.
+    await page.mouse.move(0, 0);
+    await page.getByRole("button", { name: "Show suggestions" }).press("Enter");
     const first = page.locator("main section[data-section]").first();
     await expect(first).toHaveAttribute("data-section", "support");
     await expect(first.getByRole("heading")).toHaveText(SUPPORT_BLOCK.title);
@@ -30,9 +34,23 @@ test("demo keeps changes in the tab, blocks backend calls and clears on exit", a
     await expect(first.getByRole("link")).toHaveCount(SUPPORT_BLOCK.contacts.length);
     await expect(page.locator('[data-section="suggestion"]')).toHaveCount(2);
     await expect(page.getByRole('heading', { name: 'Two short breathing resets' })).toBeVisible();
+    const output = process.env.MINDHAVEN_FREEZE_DIR;
+    const id = test.info().project.name + (trigger.source.includes('overwhelmed') ? '-overwhelmed' : '-flag');
+    const capture = async (state: string) => {
+      await page.evaluate(() => document.fonts.ready);
+      return first.screenshot({ animations: 'disabled', path: join(output!, '..', 'support-reload', id + '-' + state + '.png') });
+    };
+    const before = output && await capture('before');
     await page.reload();
     await expect(first).toHaveAttribute("data-section", "support");
     await expect(first.getByRole("heading")).toBeFocused();
+    await expect(first.locator('[aria-live="assertive"]')).toBeVisible();
+    if (before) {
+      // Use the same anti-aliasing policy as tests/freeze-diff.mjs.
+      const { utils } = createRequire(join(process.cwd(), 'package.json'))('playwright-core/lib/coreBundle');
+      const diff = utils.getComparator('image/png')(await capture('after'), before, { threshold: 0.1, maxDiffPixels: 0 });
+      expect(diff?.errorMessage).toBeUndefined();
+    }
     await expect(first.locator('a[href="/talk"]')).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem('mindhaven-suggestions-v1'))).toBeNull();
     await page.getByRole('link', { name: 'Back to Home' }).click();
