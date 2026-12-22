@@ -33,12 +33,12 @@
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="screenshot/welcome-dark.png" width="280" height="197" alt="Welcome screen in warm dark mode"/></td>
-    <td align="center" width="33%"><img src="screenshot/home-check-in.png" width="280" height="197" alt="Home with mood check-in"/></td>
-    <td align="center" width="33%"><img src="screenshot/suggestions.png" width="280" height="197" alt="Personalised suggestions"/></td>
+    <td align="center" width="33%"><a href="screenshot/welcome-dark.png"><img src="screenshot/welcome-dark.png" width="100%" alt="MindHaven welcome screen with a sunset landscape in dark mode"/></a></td>
+    <td align="center" width="33%"><a href="screenshot/home-check-in.png"><img src="screenshot/home-check-in.png" width="100%" alt="Home with mood check-in"/></a></td>
+    <td align="center" width="33%"><a href="screenshot/suggestions.png"><img src="screenshot/suggestions.png" width="100%" alt="Suggested activities with illustrated covers and reasons"/></a></td>
   </tr>
   <tr>
-    <td align="center">🌙 <b>Welcome</b> · Warm dark mode</td>
+    <td align="center">🌙 <b>Welcome</b> · Dark mode</td>
     <td align="center">🏠 <b>Home</b> · Mood check-in</td>
     <td align="center">✨ <b>Suggestions</b> · Activities with a reason</td>
   </tr>
@@ -48,9 +48,9 @@
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="screenshot/talk.png" width="280" height="197" alt="Talk with MindHaven"/></td>
-    <td align="center" width="33%"><img src="screenshot/talk-voice.png" width="280" height="197" alt="Voice consent prompt"/></td>
-    <td align="center" width="33%"><img src="screenshot/support.png" width="280" height="197" alt="Support when struggling"/></td>
+    <td align="center" width="33%"><a href="screenshot/talk.png"><img src="screenshot/talk.png" width="100%" alt="Talk with MindHaven"/></a></td>
+    <td align="center" width="33%"><a href="screenshot/talk-voice.png"><img src="screenshot/talk-voice.png" width="100%" alt="Voice consent prompt"/></a></td>
+    <td align="center" width="33%"><a href="screenshot/support.png"><img src="screenshot/support.png" width="100%" alt="Support when struggling"/></a></td>
   </tr>
   <tr>
     <td align="center">💬 <b>Talk</b> · Text and voice chat</td>
@@ -63,9 +63,9 @@
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="screenshot/reflect-journal.png" width="280" height="197" alt="Journal"/></td>
-    <td align="center" width="33%"><img src="screenshot/reflect-calendar.png" width="280" height="197" alt="Journal calendar"/></td>
-    <td align="center" width="33%"><img src="screenshot/reflect-insights.png" width="280" height="197" alt="Insights"/></td>
+    <td align="center" width="33%"><a href="screenshot/reflect-journal.png"><img src="screenshot/reflect-journal.png" width="100%" alt="Journal"/></a></td>
+    <td align="center" width="33%"><a href="screenshot/reflect-calendar.png"><img src="screenshot/reflect-calendar.png" width="100%" alt="Journal calendar"/></a></td>
+    <td align="center" width="33%"><a href="screenshot/reflect-insights.png"><img src="screenshot/reflect-insights.png" width="100%" alt="Insights"/></a></td>
   </tr>
   <tr>
     <td align="center">📔 <b>Journal</b> · Your own reflections</td>
