@@ -103,8 +103,8 @@ export const MinimalistWeeklyChart = React.memo(({ dailyArc, weekStart, weekEnd 
           dayName: format(parseISO(day.date), 'EEE'),
           displayMoodScore: day.has_data && typeof day.mood_score === 'number' ? day.mood_score : null,
         };
-      } catch (error) {
-        console.warn('Invalid day data:', day, error);
+      } catch {
+        console.warn('Invalid day data.');
         return null;
       }
     })

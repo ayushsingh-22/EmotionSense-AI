@@ -18,6 +18,10 @@ interface JournalCalendarProps {
 	onSelectDate: (date: string) => void;
 }
 
+const dateLabel = new Intl.DateTimeFormat("en-GB", {
+	day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
+});
+
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const EMOTION_COLORS: Record<string, string> = {
@@ -172,7 +176,7 @@ export function JournalCalendar({ entries, selectedDate, onSelectDate }: Journal
 				))}
 			</div>
 
-			<div className="grid grid-cols-7 gap-1 sm:gap-2" role="grid" aria-label="Journal calendar">
+			<div className="grid grid-cols-7 gap-1 sm:gap-2">
 				{gridDays.map((day) => {
 					const iso = toISODate(day);
 					const entry = entryMap.get(iso);
@@ -182,7 +186,11 @@ export function JournalCalendar({ entries, selectedDate, onSelectDate }: Journal
 					const emotionKey = entry?.emotion ? entry.emotion.toLowerCase() : null;
 
 					return (
-						<div
+						<button
+							type="button"
+							aria-label={dateLabel.format(day)}
+							aria-current={isTodayDay ? "date" : undefined}
+							aria-pressed={isSelected}
 							key={iso}
 							className={cn(
 								"group relative flex h-14 sm:h-20 w-full flex-col items-center justify-center rounded-2xl border transition-all cursor-pointer",
@@ -200,7 +208,7 @@ export function JournalCalendar({ entries, selectedDate, onSelectDate }: Journal
 							)}
 							onClick={() => onSelectDate(iso)}
 						>
-							<span className="text-sm font-semibold">
+							<span className={cn("text-sm font-semibold", !isCurrentMonth && !entry && "text-on-surface dark:text-muted-foreground")}>
 								{day.getUTCDate()}
 							</span>
 							{entry ? (
@@ -212,7 +220,7 @@ export function JournalCalendar({ entries, selectedDate, onSelectDate }: Journal
 							) : (
 								<span className="mt-1 text-xs text-muted-foreground/50">—</span>
 							)}
-						</div>
+						</button>
 					);
 				})}
 			</div>

@@ -41,8 +41,8 @@ export default function JournalCalendarPage() {
         if (!cancelled) {
           setEntries(data);
         }
-      } catch (error) {
-        console.error("Error loading journal calendar data:", error);
+      } catch {
+        console.error("Error loading journal calendar data.");
         toast({
           title: "Error",
           description: "Unable to load journals for the calendar view.",

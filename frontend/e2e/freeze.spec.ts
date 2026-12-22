@@ -64,6 +64,17 @@ if (output) for (const signedIn of [false, true]) {
       const result = { path, destination: url.pathname, overflow, serious, errors: errors.splice(0) };
       await writeFile(join(dir, slug + ".json"), JSON.stringify(result));
       expect.soft(result.errors, slug).toEqual([]);
+      expect.soft(overflow, slug).toBeLessThanOrEqual(0);
+      expect.soft(serious, slug).toEqual([]);
+      if (signedIn && path === '/journal/calendar') {
+        await expect(page.getByRole('grid')).toHaveCount(0);
+        const today = page.getByRole('button', { name: /22 December 2026/ });
+        await expect(today).toHaveAttribute('aria-current', 'date');
+        await today.focus();
+        await expect(today).toBeFocused();
+        await today.press('Enter');
+        await expect(page).toHaveURL(/\/journal\?date=2026-12-22$/);
+      }
     }
   });
 }

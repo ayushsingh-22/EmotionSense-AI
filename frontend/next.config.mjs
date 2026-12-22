@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkChunks } from './tests/helpers/checkChunks.mjs';
 
 // Both apps consume the pure policy modules under contracts/.
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -7,6 +8,15 @@ const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   devIndicators: false,
+  compiler: {
+    // Check the compiler output before deployment adapters package static assets.
+    async runAfterProductionCompile({ distDir }) {
+      for (const side of ['static', 'server']) {
+        const count = checkChunks(path.join(distDir, side, 'chunks'));
+        console.log(`Bundle check passed for ${count} ${side} chunks`);
+      }
+    },
+  },
   async redirects() {
     return ["/chat", "/history", "/text", "/voice", "/multimodal"].map(source => ({
       source, destination: "/talk", permanent: false,
