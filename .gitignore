@@ -76,3 +76,4 @@ next-env.d.ts
 # Development-only media fixtures
 frontend/public/media/audio/development-tone.wav
 frontend/public/media/images/development-pixel.png
+mindhaven-25b27-firebase-adminsdk-fbsvc-efff3da6a7.json
