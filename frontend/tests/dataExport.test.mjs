@@ -18,7 +18,7 @@ function load(path, mocks = {}, jsx = false) {
 const lib = load('../lib/dataExport.ts');
 const response = (status, body) => ({ ok: status < 400, status, json: async () => body, blob: async () => new Blob([JSON.stringify(body)]) });
 
-test('posts only the password to /api/me/export with auth header and no-store, then saves a dated file', async () => {
+test('reauthenticates locally and sends an empty body to /api/me/export with auth header and no-store, then saves a dated file', async () => {
   const calls = [], saved = [], phases = [];
   const name = await lib.downloadMyData('secret-password-value', {
     baseUrl: 'https://api.example.test/', authHeaders: async () => ({ Authorization: 'Bearer t' }),
@@ -29,7 +29,7 @@ test('posts only the password to /api/me/export with auth header and no-store, t
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, 'https://api.example.test/api/me/export');
   assert.equal(calls[0].init.method, 'POST'); assert.equal(calls[0].init.cache, 'no-store');
-  assert.deepEqual(JSON.parse(calls[0].init.body), { password: 'secret-password-value' });
+  assert.deepEqual(JSON.parse(calls[0].init.body), {});
   assert.equal(calls[0].init.headers.Authorization, 'Bearer t');
   assert.equal(saved[0].filename, 'mindhaven-export-2026-11-26.json'); assert.equal(saved[0].blob.type, 'application/json');
   assert.deepEqual(phases, ['verifying', 'saving', 'done']);
@@ -50,7 +50,7 @@ test('filename uses the local calendar date', () => {
 
 test('settings section explains what is included in one sentence and offers the download', () => {
   const mod = load('../components/DataExportSettings.tsx', {
-    '@/lib/demoSession': { inDemo: () => false },
+    '@/lib/accountAuth': {}, '@/lib/demoSession': { inDemo: () => false },
     '@/lib/dataExport': lib, '@/lib/api': { api: { defaults: { baseURL: '' } }, authHeaders: async () => ({}) },
     '@/components/ui/button': { Button: ({ children, variant, ...props }) => React.createElement('button', props, children) }
   }, true);

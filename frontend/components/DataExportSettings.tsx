@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { inDemo } from '@/lib/demoSession';
-import { api, authHeaders } from '@/lib/api';
+import { api } from '@/lib/api';
+import { reauthenticatedHeaders } from '@/lib/accountAuth';
 import { EXPORT_SUMMARY, ExportError, downloadMyData, saveBlob, type ExportPhase } from '@/lib/dataExport';
 
 const field = 'w-full rounded-md border bg-background p-2';
@@ -28,7 +29,7 @@ export function DataExportSettings() {
     try {
       const filename = await downloadMyData(password, {
         baseUrl: String(api.defaults.baseURL ?? ''),
-        authHeaders,
+        authHeaders: reauthenticatedHeaders,
         fetchImpl: (...args) => fetch(...args),
         save: saveBlob,
         onPhase: setPhase

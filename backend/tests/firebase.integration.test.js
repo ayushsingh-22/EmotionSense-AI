@@ -9,12 +9,16 @@ import { firebaseAuth, importedUid } from '../src/auth/firebase.js';
 import { buildApp } from '../src/server.js';
 import { importDevelopmentUsers } from '../scripts/firebase-import.mjs';
 import { createPasswordService } from '../src/auth/passwordService.js';
+import { finishDeletion, eraseAccount } from '../src/auth/accountDeletion.js';
+import { createFirebaseIdentity } from '../src/auth/firebaseIdentity.js';
+import express from 'express';
 import { bootstrap } from '../src/auth/firebaseIdentity.js';
 
 const prefix = 'firebase-test-' + randomUUID();
 const email = () => prefix + '-' + randomUUID() + '@example.invalid';
 const where = { email: { startsWith: prefix, endsWith: '@example.invalid' } };
 let app, approved = false;
+const jobs = [];
 before(async () => {
   await assertSafeTestDatabase(db);
   approved = true;
@@ -23,6 +27,8 @@ before(async () => {
 after(async () => {
   try {
     if (approved) {
+      for (const uid of jobs) await finishDeletion(db, firebaseAuth(), uid, new Date(Date.now() + 7200000));
+      assert.equal(await db.firebaseDeletionJob.count({ where: { firebaseUid: { in: jobs } } }), 0);
       await db.user.deleteMany({ where });
       assert.equal(await db.user.count({ where }), 0);
     }
@@ -103,8 +109,90 @@ test('import previews, preserves verification, resumes and never overwrites coll
     assert.ok(account.email === row.email);
   }
   await db.user.updateMany({ where: { id: { in: ids } }, data: { firebaseUid: null } });
-  const linked = await bootstrap(db, { uid: importedUid(existing.id), email: existing.email }, {});
+  const linked = await bootstrap(db, { uid: importedUid(existing.id), email: existing.email }, {}, undefined, firebaseAuth());
   assert.ok(linked.id === existing.id);
   const retry = await importDevelopmentUsers(db, { ids, apply: true });
   assert.deepEqual([retry.recovered, retry.mapped, retry.imported, retry.conflicts], [1, 1, 0, 1]);
+});
+
+test('logout-all revokes two emulator devices and permits a fresh login', async () => {
+  const { token, login } = await emulatorUser(email());
+  await call(token, data).expect(200);
+  const other = await login();
+  await me(other).expect(200);
+  await request(app).post('/api/auth/logout-all').set('Authorization', 'Bearer ' + token).send({}).expect(200);
+  await me(token).expect(401);
+  await me(other).expect(401);
+  await me(await login()).expect(200);
+});
+
+test('recent sign-in required for export and deletion even with a fresh issued-at time', async t => {
+  const address = email();
+  const { uid, token } = await emulatorUser(address);
+  await bootstrap(db, { uid, email: address }, data, undefined, firebaseAuth());
+  const [header, body] = token.split('.');
+  const claims = JSON.parse(Buffer.from(body, 'base64url'));
+  // Keep auth_time at the actual login (backdating it would predate account
+  // creation and trigger revocation). Advance the clock and simulate refresh.
+  const later = Date.now() + 600000;
+  t.mock.method(Date, 'now', () => later);
+  claims.iat = Math.floor(later / 1000);
+  const stale = header + '.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.';
+  await me(stale).expect(200);
+  for (const req of [request(app).delete('/api/auth/account'), request(app).post('/api/me/export')]) {
+    await req.set('Authorization', 'Bearer ' + stale).send({}).expect(403);
+  }
+  await me(token).expect(200);
+});
+
+test('provider outage queues a durable retry and prevents duplicate deletion and bootstrap', async () => {
+  const address = email();
+  const { uid, token } = await emulatorUser(address);
+  jobs.push(uid);
+  const admin = firebaseAuth();
+  let calls = 0;
+  const failing = {
+    verifyIdToken: admin.verifyIdToken.bind(admin),
+    getUser: admin.getUser.bind(admin),
+    async deleteUser() { calls++; throw Error('offline'); }
+  };
+  const routes = createFirebaseIdentity({ db, auth: failing, transactionOptions: { timeout: 15000 } });
+  const isolated = express().use(express.json()).use(routes.router);
+  const send = method => request(isolated)[method](method === 'delete' ? '/account' : '/bootstrap')
+    .set('Authorization', 'Bearer ' + token);
+  await send('post').send(data).expect(200);
+  const where = { firebaseUid: uid };
+  await send('delete').send({}).expect(202);
+  assert.equal(await db.user.count({ where }), 0);
+  assert.equal(await db.firebaseDeletionJob.count({ where }), 1);
+  await send('delete').send({}).expect(202);
+  await send('post').send(data).expect(403);
+  assert.equal(calls, 1);
+  assert.ok(await finishDeletion(db, admin, uid, new Date(Date.now() + 120000)));
+  await assert.rejects(admin.getUser(uid), e => e.code === 'auth/user-not-found');
+  assert.equal(await db.firebaseDeletionJob.count({ where }), 0);
+  assert.ok(await finishDeletion(db, admin, uid));
+  await send('post').send(data).expect(401);
+  assert.equal(await db.user.count({ where }), 0);
+});
+
+test('a lost provider response is safe to retry and a failed transaction never deletes Firebase', async () => {
+  const address = email();
+  const { uid } = await emulatorUser(address);
+  jobs.push(uid);
+  const admin = firebaseAuth();
+  await bootstrap(db, { uid, email: address }, data, undefined, admin);
+  const failed = { $transaction: work => db.$transaction(async tx => {
+    await work(tx);
+    throw Error('rollback');
+  }, { timeout: 15000 }) };
+  await assert.rejects(eraseAccount(failed, admin, uid, address), /rollback/);
+  const where = { firebaseUid: uid };
+  assert.equal(await db.user.count({ where }), 1);
+  assert.equal(await db.firebaseDeletionJob.count({ where }), 0);
+  assert.ok(await admin.getUser(uid));
+  const lost = { async deleteUser(id) { await admin.deleteUser(id); throw Error('response lost'); } };
+  assert.equal(await eraseAccount(db, lost, uid, address, { timeout: 15000 }), 'pending');
+  assert.ok(await finishDeletion(db, admin, uid, new Date(Date.now() + 120000)));
+  assert.equal(await db.firebaseDeletionJob.count({ where }), 0);
 });

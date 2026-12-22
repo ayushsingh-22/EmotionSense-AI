@@ -1,4 +1,4 @@
-import { fixtureAuth, fixtureToken } from './firebaseFixture.js';
+import { fixtureToken } from './firebaseFixture.js';
 // Phase 2C-6 data export against the DEVELOPMENT Neon branch only (guarded).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,19 +10,20 @@ import prisma from '../src/lib/prisma.js';
 import { assertSafeTestDatabase } from './devDbGuard.js';
 import { createAuthServices } from '../src/auth/index.js';
 import { createFakeEmail } from '../src/auth/emailService.js';
-import { createBackendAuthRouter } from '../src/routes/backendAuthRoutes.js';
+import { createFirebaseIdentity } from '../src/auth/firebaseIdentity.js';
+import { firebaseAuth } from '../src/auth/firebase.js';
 import { createExportRouter } from '../src/routes/exportRoutes.js';
 import { findForbiddenKeys } from '../src/wellbeing/dataExport.js';
 import { cleanAndAssertNoLeftovers } from './syntheticCleanup.js';
 
 const prefix = 'export-test-', suffix = '@example.invalid';
 const PASSWORD = 'synthetic-export-password-a', PASSWORD_B = 'synthetic-export-password-b';
-let ready = false, a, b, empty, legacyA, tokenA, tokenB, tokenEmpty, contentId;
+let ready = false, a, b, empty, tokenA, tokenB, tokenEmpty, contentId;
 const services = createAuthServices({ prisma }); services.email = createFakeEmail();
-const auth = createBackendAuthRouter({ prisma, services });
+const auth = createFirebaseIdentity({ db: prisma, auth: firebaseAuth(), transactionOptions: services.transactionOptions });
 const appWith = opts => {
   const app = express(); app.use(express.json());
-  app.use('/api/me/export', fixtureAuth(prisma), createExportRouter({ db: prisma, passwords: services.passwords, log: { info() {} }, ...opts }));
+  app.use('/api/me/export', auth.requireAuth, createExportRouter({ db: prisma, accountMetadata: auth.accountMetadata, log: { info() {} }, ...opts }));
   return app;
 };
 const exportAs = (app, token, body) => request(app).post('/api/me/export').set('Authorization', `Bearer ${token}`).send(body);
@@ -62,7 +63,7 @@ before(async () => {
   await seed(a, 'A'); await seed(b, 'B');
   await services.challenges.issue({ userId: a.id, purpose: 'reset_password' });
   tokenA = await fixtureToken(prisma, a.id);
-  legacyA = (await services.sessions.create({ userId: a.id, deviceLabel: 'A-DEVICE' })).accessToken;
+  await services.sessions.create({ userId: a.id, deviceLabel: 'A-DEVICE' });
   tokenB = await fixtureToken(prisma, b.id);
   await services.sessions.create({ userId: b.id, deviceLabel: 'B-DEVICE' });
   tokenEmpty = await fixtureToken(prisma, empty.id);
@@ -90,7 +91,7 @@ after(async () => {
 });
 
 test('export contains all of A\'s sections and nothing of B\'s', async () => {
-  const r = await exportAs(appWith(), tokenA, { password: PASSWORD });
+  const r = await exportAs(appWith(), tokenA, {});
   assert.equal(r.status, 200);
   assert.equal(r.headers['cache-control'], 'no-store');
   assert.match(r.headers['content-disposition'], /^attachment; filename="mindhaven-export-\d{4}-\d{2}-\d{2}\.json"$/);
@@ -111,8 +112,14 @@ test('export contains all of A\'s sections and nothing of B\'s', async () => {
   assert.equal(doc.recommendations[0].items[0].activitySessionId, doc.activitySessions[0].id);
   assert.equal(doc.generatedJournals.emotionFlowSegments[0].summary, 'A-FLOW');
   assert.deepEqual(doc.authChallenges.map(row => row.purpose), ['reset_password']);
-  assert.ok(doc.loginSessions.length >= 1 && doc.loginSessions.every(x => x.deviceLabel === 'A-DEVICE'));
-  assert.ok(doc.loginSessions.some(x => x.active));
+  assert.equal(doc.loginSessions, undefined);
+  assert.deepEqual(Object.keys(doc.firebaseAccount).sort(), ['createdAt', 'lastSignInAt']);
+  assert.ok(Number.isFinite(Date.parse(doc.firebaseAccount.createdAt)));
+  assert.ok(Number.isFinite(Date.parse(doc.firebaseAccount.lastSignInAt)));
+  for (const id of [a.id, b.id]) {
+    const row = await prisma.user.findUniqueOrThrow({ where: { id } });
+    assert.ok(!r.text.includes(row.firebaseUid));
+  }
 });
 
 test('crafted cross-user requests never return another user\'s rows', async () => {
@@ -125,17 +132,17 @@ test('crafted cross-user requests never return another user\'s rows', async () =
       const r = await exportAs(app, tokenA, body);
       assert.ok([400, 401].includes(r.status)); assert.ok(!r.text.includes('B-'));
     }
-    const q = await request(app).post('/api/me/export').query({ userId: b.id }).set('Authorization', `Bearer ${tokenA}`).send({ password: PASSWORD });
+    const q = await request(app).post('/api/me/export').query({ userId: b.id }).set('Authorization', `Bearer ${tokenA}`).send({});
     assert.equal(q.status, 400);
-    const r = await exportAs(app, tokenA, { password: PASSWORD });
+    const r = await exportAs(app, tokenA, {});
     assert.equal(r.status, 200); assert.ok(!r.text.includes('PLANTED-CROSS-SESSION')); assert.ok(!r.text.includes('B-'));
-    const rb = await exportAs(app, tokenB, { password: PASSWORD_B });
+    const rb = await exportAs(app, tokenB, {});
     assert.equal(rb.status, 200); assert.ok(!rb.text.includes('PLANTED-CROSS-SESSION')); assert.ok(!rb.text.includes('A-'));
   } finally { await prisma.message.delete({ where: { id: planted.id } }); }
 });
 
 test('excluded fields never appear (key and value search)', async () => {
-  const r = await exportAs(appWith(), tokenA, { password: PASSWORD });
+  const r = await exportAs(appWith(), tokenA, {});
   const doc = JSON.parse(r.text); const keys = keysOf(doc);
   for (const banned of ['passwordhash', 'password', 'tokenhash', 'token', 'refreshtoken', 'codehash', 'replayciphertext', 'familyid', 'userid', 'apikey', 'audiourl', 'emergencycontactid', 'messageexcerpt', 'messagetext'])
     assert.ok(!keys.includes(banned), `key ${banned} present`);
@@ -146,35 +153,35 @@ test('excluded fields never appear (key and value search)', async () => {
     assert.ok(!r.text.includes(v), 'excluded value present');
 });
 
-test('wrong password returns the generic change-password error', async () => {
-  const r = await exportAs(appWith(), tokenA, { password: 'definitely-wrong-password' });
-  assert.equal(r.status, 401);
-  assert.deepEqual(r.body, { success: false, error: 'Invalid credentials or session', code: 'UNAUTHENTICATED' });
-  const unauth = await request(appWith()).post('/api/me/export').send({ password: PASSWORD });
+test('reject legacy password bodies and unauthenticated export', async () => {
+  const r = await exportAs(appWith(), tokenA, { password: PASSWORD });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.error.code, 'INVALID_REQUEST');
+  const unauth = await request(appWith()).post('/api/me/export').send({});
   assert.equal(unauth.status, 401);
 });
 
 test('rate limit: fourth export in a day is refused', async () => {
   const app = appWith();
-  for (let i = 0; i < 3; i++) assert.equal((await exportAs(app, tokenB, { password: PASSWORD_B })).status, 200);
-  const r = await exportAs(app, tokenB, { password: PASSWORD_B });
+  for (let i = 0; i < 3; i++) assert.equal((await exportAs(app, tokenB, {})).status, 200);
+  const r = await exportAs(app, tokenB, {});
   assert.equal(r.status, 429); assert.equal(r.body.error.code, 'RATE_LIMITED'); assert.ok(Number(r.headers['retry-after']) > 0);
 });
 
 test('size cap: data above the cap is refused with a clear error', async () => {
-  const r = await exportAs(appWith({ maxBytes: 4096 }), tokenA, { password: PASSWORD });
+  const r = await exportAs(appWith({ maxBytes: 4096 }), tokenA, {});
   assert.equal(r.status, 413); assert.equal(r.body.error.code, 'EXPORT_TOO_LARGE'); assert.equal(r.headers['content-disposition'], undefined);
 });
 
 test('account with no data exports a valid, empty file', async () => {
-  const r = await exportAs(appWith(), tokenEmpty, { password: PASSWORD });
+  const r = await exportAs(appWith(), tokenEmpty, {});
   assert.equal(r.status, 200);
   const doc = JSON.parse(r.text);
   assert.equal(doc.preferences, null); assert.equal(doc.emergencyContact, null);
   for (const list of [doc.consentHistory, doc.moodCheckins, doc.journals, doc.chat.sessions, doc.emotionAnalyses, doc.activitySessions, doc.alerts.alertLogs, doc.alerts.safetyAlerts, doc.generatedJournals.dailySummaries, doc.generatedJournals.weeklySummaries]) assert.deepEqual(list, []);
 });
 
-test('password-confirmed deletion clears every user-linked table and preserves the other account', async () => {
+test('Firebase-confirmed deletion clears every user-linked table and preserves the other account', async () => {
   const app = express().use(express.json()).use('/auth', auth.router);
   const direct = Prisma.dmmf.datamodel.models.filter(m => m.fields.some(field => field.name === 'userId'));
   const activity = await prisma.activitySession.findFirstOrThrow({ where: { userId: a.id } });
@@ -191,12 +198,15 @@ test('password-confirmed deletion clears every user-linked table and preserves t
     }
     return result;
   };
-  const remove = password => request(app).delete('/auth/account').set('Authorization', 'Bearer ' + legacyA).send({ password });
-  assert.equal((await remove(PASSWORD_B)).status, 401);
+  const uid = (await prisma.user.findUniqueOrThrow({ where: { id: a.id } })).firebaseUid;
+  const remove = body => request(app).delete('/auth/account').set('Authorization', 'Bearer ' + tokenA).send(body);
+  assert.equal((await remove({ userId: b.id })).status, 400);
   const before = await counts();
   assert.equal(Object.keys(before).length, 21);
   for (const [table, n] of Object.entries(before)) assert.ok(n > 0, table + ' was not seeded');
-  assert.equal((await remove(PASSWORD)).status, 200);
+  assert.equal((await remove({})).status, 200);
+  await assert.rejects(firebaseAuth().getUser(uid), e => e.code === 'auth/user-not-found');
+  assert.equal(await prisma.firebaseDeletionJob.count({ where: { firebaseUid: uid } }), 0);
   const after = await counts();
   console.log('# DELETION_FINAL_COUNTS ' + JSON.stringify(after));
   for (const [table, n] of Object.entries(after)) assert.equal(n, 0, table);

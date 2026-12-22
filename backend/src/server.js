@@ -27,6 +27,7 @@ import { randomUUID } from 'crypto';
 import { bindUserId } from './middleware/auth.js';
 import prisma from './lib/prisma.js';
 import { createAuthServices } from './auth/index.js';
+import { startDeletionWorker } from './auth/accountDeletion.js';
 import { firebaseAuth } from './auth/firebase.js';
 import { createFirebaseIdentity } from './auth/firebaseIdentity.js';
 import { createBackendAuthRouter } from './routes/backendAuthRoutes.js';
@@ -169,7 +170,7 @@ const configureRoutes = (authServices, legacyFixture) => {
   app.use(['/api/profile', '/api/messages/emotion-history'], ...authed);
   app.use('/api', profileRoutes);
   // Phase 2C-6: re-authenticated data export, mounted before the general /api/me router.
-  app.use('/api/me/export', authFailureLimiter(), requireAuth, noStore, createExportRouter({ db: prisma, passwords: authServices.passwords }));
+  app.use('/api/me/export', authFailureLimiter(), requireAuth, noStore, createExportRouter({ db: prisma, accountMetadata: firebase?.accountMetadata }));
   app.use('/api/me', authFailureLimiter(), requireAuth, noStore, createWellbeingRouter(prisma));
   app.use('/api/content', authFailureLimiter(), requireAuth, noStore, createCatalogRouter(prisma));
   app.use('/api/response', ...authed, ...paidAi);
@@ -240,6 +241,7 @@ const startServer = async () => {
       safeLog.warn('⚠️ Journal service failed:', err.message);
     }
 
+    startDeletionWorker(prisma, firebaseAuth());
     // One non-blocking email provider check (OAuth refresh only, no mail sent).
     setImmediate(() => { checkEmailProvider(services?.email).then(result => logEmailProviderCheck(result, { provider: services?.email?.provider, trigger: 'startup' })).catch(() => {}); });
 

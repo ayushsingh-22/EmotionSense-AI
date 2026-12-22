@@ -1,8 +1,9 @@
 'use client';
 import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
+import { updatePassword } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
+import { accountAction, confirmIdentity } from '@/lib/accountAuth';
 import { authMessage, browserAuth } from '@/lib/firebaseClient';
 import { PasswordChecklist } from '@/components/auth/PasswordChecklist';
 import { validateNewPassword, PASSWORD_MIN_LENGTH } from '@/lib/passwordPolicy';
@@ -13,6 +14,18 @@ export default function ChangePasswordPage() {
     [message, setMessage] = useState(''),
     [busy, setBusy] = useState(false);
   const router = useRouter();
+  async function logoutAll() {
+    if (busy || demo) return;
+    setBusy(true);
+    try {
+      const identity = browserAuth().currentUser;
+      if (!identity) throw new Error();
+      await accountAction('logout-all', identity);
+      await signOut();
+      router.replace('/auth/login');
+    } catch (err) { setMessage(authMessage(err)); }
+    finally { setBusy(false); }
+  }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (
@@ -29,10 +42,18 @@ export default function ChangePasswordPage() {
     }
     setBusy(true);
     try {
-      const identity = browserAuth().currentUser;
-      if (!identity?.email) throw new Error();
-      await reauthenticateWithCredential(identity, EmailAuthProvider.credential(identity.email, currentPassword));
+      const identity = await confirmIdentity(currentPassword);
       await updatePassword(identity, newPassword);
+      try {
+        // A password change can invalidate the previous refresh token.
+        const renewed = await confirmIdentity(newPassword);
+        await accountAction('logout-all', renewed);
+      } catch {
+        setMessage('Password updated. We could not confirm sign-out on all devices. Log in again and use Sign out on all devices.');
+        setCurrent('');
+        setNew('');
+        return;
+      }
       await signOut();
       router.push('/auth/login');
     } catch (err) {
@@ -86,6 +107,7 @@ export default function ChangePasswordPage() {
           Change password
         </button>
       </form>
+      {!demo && <button type="button" className="mt-4 underline" disabled={busy} onClick={logoutAll}>Sign out on all devices</button>}
       {message && <p role="status">{message}</p>}
     </div>
   );

@@ -1,13 +1,11 @@
 // Phase 2C-6: "Download my data". Dependencies are injected so this module has
 // no imports and can be unit-tested without the browser or the axios client.
-// Uses fetch rather than the shared axios instance on purpose: axios retries a
-// 401 once with a fresh token, which would resend the password and count twice
-// against the server's failed-attempt limit.
+// Reauthenticate with Firebase once and never replay the export request.
 
 export type ExportPhase = 'idle' | 'verifying' | 'saving' | 'done' | 'error';
 export type ExportDeps = {
   baseUrl: string;
-  authHeaders: () => Promise<Record<string, string>>;
+  authHeaders: (password: string) => Promise<Record<string, string>>;
   fetchImpl: typeof fetch;
   save: (blob: Blob, filename: string) => void;
   now?: () => Date;
@@ -28,6 +26,7 @@ export class ExportError extends Error {
 }
 
 export function exportErrorMessage(status: number | undefined, body?: { error?: { message?: string } | string }): string {
+  if (status === 403) return 'Please confirm your password again.';
   if (status === 401) return 'That password did not match, or your session has ended. Check your password and try again.';
   if (status === 429) return 'You have reached the export limit (3 per day). Please try again tomorrow.';
   if (status === 413) return typeof body?.error === 'object' && body.error?.message ? body.error.message : 'Your data is too large to export as one file. Please contact support.';
@@ -44,13 +43,16 @@ export async function downloadMyData(password: string, deps: ExportDeps): Promis
   try {
     response = await deps.fetchImpl(`${deps.baseUrl.replace(/\/$/, '')}/api/me/export`, {
       method: 'POST',
-      headers: { ...(await deps.authHeaders()), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
+      headers: { ...(await deps.authHeaders(password)), 'Content-Type': 'application/json' },
+      body: '{}',
+      redirect: 'error',
       cache: 'no-store',
       credentials: 'omit'
     });
-  } catch {
+  } catch (err) {
     phase('error');
+    const code = (err as { code?: string })?.code;
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') throw new ExportError(exportErrorMessage(401), 401);
     throw new ExportError(exportErrorMessage(undefined));
   }
   if (!response.ok) {

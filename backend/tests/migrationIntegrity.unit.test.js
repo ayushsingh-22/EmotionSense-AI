@@ -49,3 +49,9 @@ test('Firebase UID migration is guarded, nullable, uniquely indexed and additive
   assert.match(sql, /CREATE UNIQUE INDEX "users_firebase_uid_key" ON "users" \("firebase_uid"\);/);
   assert.doesNotMatch(sql, /\b(DROP|TRUNCATE|UPDATE|DELETE|INSERT)\b|NOT NULL/i);
 });
+test('approved Firebase deletion queue is additive and independent of user cascades', () => {
+  const bytes = fs.readFileSync(path.join(migrations, '20261223010000_firebase_deletion_jobs', 'migration.sql'));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), '4c8d7011998bea7b5f04608593d14a7ff78f704f9eda103c2905ac57d85224a6');
+  assert.match(bytes.toString(), /RAISE EXCEPTION[\s\S]*CREATE TABLE "firebase_deletion_jobs" \(\s*"firebase_uid" TEXT PRIMARY KEY/);
+  assert.doesNotMatch(bytes.toString(), /\b(DROP|TRUNCATE|ALTER|REFERENCES|DELETE|UPDATE)\b/i);
+});

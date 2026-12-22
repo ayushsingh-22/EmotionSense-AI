@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, useSyncExternal
 import { usePathname } from 'next/navigation';
 import { createUserWithEmailAndPassword, onIdTokenChanged, signInWithEmailAndPassword, signOut as firebaseSignOut, type User } from 'firebase/auth';
 import { browserAuth, authMessage, errorCode, sendVerification, unavailable } from '@/lib/firebaseClient';
+import { accountAction, confirmIdentity } from '@/lib/accountAuth';
 import { api, backendLoginRequiredEvent } from '@/lib/api';
 import { recommendations } from '@/lib/recommendations';
 import { clearSuggestions, readSuggestions, observeUnauthorized, restorePresentation } from '@/lib/suggestionCache';
@@ -182,10 +183,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     toast({ title: 'Profile updated', description: 'Your name has been saved.' });
   }
 
-  // The legacy endpoint is gated. Never submit a Firebase password to Express.
-  async function deleteAccount() {
+  async function deleteAccount(password: string) {
     if (demo) { exitDemo(); return {}; }
-    return { error: unavailable };
+    try {
+      const identity = await confirmIdentity(password);
+      const { pending } = await accountAction('account', identity);
+      draft.current = null;
+      reset();
+      await firebaseSignOut(browserAuth()).catch(() => {});
+      toast(pending
+        ? { title: 'Data deleted', description: 'Your data has been removed. We?ll finish deleting your sign-in account automatically.' }
+        : { title: 'Account deleted', description: 'Your account and all its data have been permanently deleted.' });
+      return {};
+    } catch (error) { return { error: authMessage(error) }; }
   }
 
   return <AuthContext.Provider value={{

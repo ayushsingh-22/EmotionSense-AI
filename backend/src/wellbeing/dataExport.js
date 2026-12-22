@@ -23,7 +23,7 @@ export class ExportIntegrityError extends Error {
 // Keys are compared after lower-casing and removing separators, so
 // `password_hash`, `passwordHash` and `Password-Hash` are all caught.
 const FORBIDDEN_FRAGMENTS = ['password', 'passwd', 'secret', 'token', 'apikey', 'authorization', 'cookie', 'credential', 'codehash', 'replaycipher'];
-const FORBIDDEN_EXACT = new Set(['userid', 'sid', 'otp', 'hash', 'jwt', 'bearer', 'familyid', 'emergencycontactid', 'audiourl', 'replacedbyid']);
+const FORBIDDEN_EXACT = new Set(['uid', 'firebaseuid', 'oobcode', 'userid', 'sid', 'otp', 'hash', 'jwt', 'bearer', 'familyid', 'emergencycontactid', 'audiourl', 'replacedbyid']);
 const normalizeKey = key => String(key).toLowerCase().replace(/[^a-z0-9]/g, '');
 export const isForbiddenKey = key => {
   const k = normalizeKey(key);
@@ -99,7 +99,7 @@ export const README = Object.freeze({
     activityLog: 'MindHaven\'s running log of your activity (chat messages, analyses and similar events) with the emotion data recorded for each, oldest first. It overlaps with the chat and emotion analysis sections.',
     recommendations: 'Activity suggestions MindHaven produced for you: the catalog items suggested, their order and reason codes, whether you picked one and the activity it started. Time of day and time available are always shown; the feeling and energy you entered appear only for suggestions made while personalised suggestions were on. Clearing your suggestion history removes these records.',
     authChallenges: 'Email verification and password reset requests, including their purpose and timestamps. Codes are excluded.',
-    loginSessions: 'Your sign-in history: one entry per sign-in, with the device label (if any), when it started, was last used and expires, and whether it is still active or was signed out.'
+    firebaseAccount: 'Account creation and most recent sign-in times from Firebase Authentication.'
   },
   notIncluded: 'For your security this file never contains your password or its stored hash, sign-in tokens or refresh tokens (only the sign-in history above), verification or reset codes, server keys, or any other person\'s account data. Copies that third-party AI, speech or email providers may have processed are held by those providers and are not part of this file.'
 });
@@ -109,7 +109,7 @@ export const README = Object.freeze({
  * transaction so the sections form a consistent snapshot.
  * Throws ExportTooLargeError when the result would exceed `maxBytes`.
  */
-export async function buildUserExport(db, userId, { maxBytes = EXPORT_MAX_BYTES, now = new Date() } = {}) {
+export async function buildUserExport(db, userId, { maxBytes = EXPORT_MAX_BYTES, now = new Date(), firebaseAccount = null } = {}) {
   if (typeof userId !== 'string' || !userId) throw new Error('userId required');
   const budget = createBudget(maxBytes);
   const own = { userId };
@@ -233,31 +233,17 @@ export async function buildUserExport(db, userId, { maxBytes = EXPORT_MAX_BYTES,
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]
     }, budget, ({ id, ...metadata }) => metadata);
 
-    // Sign-in history: one entry per login (refresh-token family). Only
-    // non-secret metadata is read; token hashes and replay data never are.
-    const families = new Map();
-    await collect(tx.authSession, {
-      where: own, select: { id: true, familyId: true, deviceLabel: true, createdAt: true, lastUsedAt: true, expiresAt: true, consumedAt: true, revokedAt: true },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]
-    }, { add: v => v }, row => {
-      const f = families.get(row.familyId) ?? { deviceLabel: null, startedAt: row.createdAt, lastUsedAt: null, expiresAt: row.expiresAt, revokedAt: null, active: false };
-      f.deviceLabel ??= row.deviceLabel ?? null;
-      if (row.createdAt < f.startedAt) f.startedAt = row.createdAt;
-      if (row.lastUsedAt && (!f.lastUsedAt || row.lastUsedAt > f.lastUsedAt)) f.lastUsedAt = row.lastUsedAt;
-      if (row.expiresAt > f.expiresAt) f.expiresAt = row.expiresAt;
-      if (row.revokedAt && (!f.revokedAt || row.revokedAt > f.revokedAt)) f.revokedAt = row.revokedAt;
-      if (!row.revokedAt && !row.consumedAt && row.expiresAt > now) f.active = true;
-      families.set(row.familyId, f);
-      return null;
+    const identity = budget.add({
+      createdAt: firebaseAccount?.createdAt ?? null,
+      lastSignInAt: firebaseAccount?.lastSignInAt ?? null
     });
-    const loginSessions = [...families.values()].sort((x, y) => x.startedAt - y.startedAt).map(f => budget.add({ ...f, revokedAt: f.active ? null : f.revokedAt }));
 
     return {
       format: EXPORT_FORMAT, formatVersion: EXPORT_FORMAT_VERSION, generatedAt: now, readme: README,
       profile, preferences, consentHistory, moodCheckins, journals,
       generatedJournals: { dailySummaries, weeklySummaries, emotionFlowSegments },
       chat: { sessions }, emotionAnalyses, activitySessions, emergencyContact,
-      alerts: { alertLogs, safetyAlerts }, activityLog, recommendations, loginSessions, authChallenges
+      alerts: { alertLogs, safetyAlerts }, activityLog, recommendations, firebaseAccount: identity, authChallenges
     };
   }, { isolationLevel: 'RepeatableRead', maxWait: 10000, timeout: 60000 });
 

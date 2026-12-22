@@ -74,6 +74,24 @@ async function migrationState(client) {
 }
 
 async function verify(client) {
+  if (migration === '20261223010000_firebase_deletion_jobs') {
+    const { rows } = await client.query(`
+      SELECT column_name, udt_name, is_nullable, column_default
+      FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='firebase_deletion_jobs'
+      ORDER BY ordinal_position`);
+    const pk = await client.query(`
+      SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
+      WHERE conrelid='public.firebase_deletion_jobs'::regclass AND contype='p'`);
+    const ok = rows.length === 4 && rows.every((row, i) =>
+      row.column_name === ['firebase_uid', 'created_at', 'next_attempt_at', 'attempts'][i] &&
+      row.udt_name === ['text', 'timestamptz', 'timestamptz', 'int4'][i] &&
+      row.is_nullable === 'NO' &&
+      row.column_default === [null, 'CURRENT_TIMESTAMP', 'CURRENT_TIMESTAMP', '0'][i]
+    ) && pk.rows[0]?.definition === 'PRIMARY KEY (firebase_uid)';
+    console.log(`${ok ? 'PASS' : 'FAIL'}  Firebase deletion job columns, defaults and primary key`);
+    return ok;
+  }
   if (migration === '20261222120000_firebase_uid') {
     const { rows: [result] } = await client.query(`
       SELECT EXISTS (

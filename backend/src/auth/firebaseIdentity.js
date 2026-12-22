@@ -1,3 +1,4 @@
+import { eraseAccount } from './accountDeletion.js';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { NAME_MAX_LENGTH } from '../../../contracts/passwordPolicy.mjs';
@@ -14,7 +15,7 @@ const normalized = email => email.trim().toLowerCase();
 const authFailures = new Set(['auth/argument-error', 'auth/invalid-id-token', 'auth/id-token-expired',
   'auth/id-token-revoked', 'auth/user-disabled', 'auth/user-not-found', 'auth/tenant-id-mismatch']);
 
-export async function bootstrap(db, { uid, email }, body, options) {
+export async function bootstrap(db, { uid, email }, body, options, auth) {
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   for (let attempt = 0; ; attempt++) {
     try {
@@ -24,9 +25,16 @@ export async function bootstrap(db, { uid, email }, body, options) {
         for (const key of ['firebase:' + uid, 'email:' + email]) {
           await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
         }
+        if (await tx.firebaseDeletionJob.findUnique({ where: { firebaseUid: uid } })) return null;
         const mapped = await tx.user.findUnique({ where: { firebaseUid: uid }, select });
         if (mapped && normalized(mapped.email) !== email) return null;
         if (complete(mapped)) return mapped;
+        // A pre-deletion token can have passed verify() before waiting on the lock.
+        // Recheck new mappings after the lock, even if the job is already gone.
+        if (!mapped) {
+          const provider = await auth.getUser(uid);
+          if (provider.disabled || !provider.emailVerified || normalized(provider.email) !== email) return null;
+        }
         const row = mapped ?? await tx.user.findFirst({
           where: { email: { equals: email, mode: 'insensitive' } }, select
         });
@@ -63,7 +71,7 @@ export function createFirebaseIdentity({ db, auth, transactionOptions }) {
           ![token.exp, token.iat, token.auth_time].every(Number.isSafeInteger) ||
           token.exp <= now || token.iat > now + 30 || token.auth_time > now + 30) return invalid(res);
       if (token.email_verified !== true) return reject(res, 403, 'EMAIL_VERIFICATION_REQUIRED');
-      req[identity] = { uid: token.uid, email: normalized(token.email) };
+      req[identity] = { uid: token.uid, email: normalized(token.email), authTime: token.auth_time };
       return next();
     } catch (err) {
       return authFailures.has(err.code) ? invalid(res) : unavailable(res);
@@ -85,12 +93,39 @@ export function createFirebaseIdentity({ db, auth, transactionOptions }) {
     standardHeaders: true, legacyHeaders: false, keyGenerator });
   router.post('/bootstrap', limit(), verify, limit(req => req[identity].uid), async (req, res) => {
     try {
-      const row = await bootstrap(db, req[identity], req.body, transactionOptions);
+      const row = await bootstrap(db, req[identity], req.body, transactionOptions, auth);
       return row ? res.json({ user: publicUser(row) }) : profile(res);
     } catch { return unavailable(res); }
   });
   router.get('/me', requireAuth, (_req, res) => res.json({ user: res.locals.profile }));
+  const recent = req => req[identity] && Math.floor(Date.now() / 1000) - req[identity].authTime <= 300;
+  async function accountMetadata(req) {
+    if (!recent(req)) return null;
+    const record = await auth.getUser(req[identity].uid);
+    if (record.disabled || !record.emailVerified || normalized(record.email) !== req[identity].email) return null;
+    const iso = value => value ? new Date(value).toISOString() : null;
+    return { createdAt: iso(record.metadata.creationTime), lastSignInAt: iso(record.metadata.lastSignInTime) };
+  }
+  router.post('/logout-all', requireAuth, limit(req => req.userId), async (req, res) => {
+    try {
+      // Firebase revocation timestamps are second-granular.
+      const wait = (req[identity].authTime + 1) * 1000 - Date.now();
+      if (wait > 0) await new Promise(resolve => setTimeout(resolve, Math.min(1100, wait + 50)));
+      await auth.revokeRefreshTokens(req[identity].uid);
+      return res.json({ success: true });
+    } catch { return unavailable(res); }
+  });
+  router.delete('/account', limit(), verify, limit(req => req[identity].uid), async (req, res) => {
+    if (!recent(req)) return reject(res, 403, 'REAUTH_REQUIRED');
+    if (Object.keys(req.body ?? {}).length || Object.keys(req.query).length) return reject(res, 400, 'INVALID_REQUEST');
+    try {
+      const { uid, email } = req[identity];
+      const result = await eraseAccount(db, auth, uid, email, transactionOptions);
+      if (result === 'missing') return invalid(res);
+      return res.status(result === 'pending' ? 202 : 200).json({ success: true, pending: result === 'pending' });
+    } catch { return unavailable(res); }
+  });
   // Keep the legacy router mounted for isolated regression tests until F5.
   router.use((_req, res) => reject(res, 404, 'NOT_FOUND'));
-  return { router, requireAuth };
+  return { router, requireAuth, accountMetadata };
 }

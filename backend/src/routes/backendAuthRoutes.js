@@ -1,5 +1,5 @@
 import { validateNewPassword } from '../../../contracts/passwordPolicy.mjs';
-import { lockConsent } from '../wellbeing/consents.js';
+import { deleteUserData } from '../auth/accountDeletion.js';
 import safeLog from '../utils/logger.js';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
@@ -142,7 +142,7 @@ export function createBackendAuthRouter({ prisma, services }) {
   router.delete('/account',auth,fail(async(req,res)=>{
     const user=await prisma.user.findUnique({where:{id:req.userId}});
     if(!(await passwords.verify(req.body?.password,user?.passwordHash)).valid) return invalid(res);
-    const deleted=await prisma.$transaction(async tx=>{await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`auth-user:${req.userId}`}, 0))::text AS locked`;await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`emergency-contact:${req.userId}`}, 0))::text`;await lockConsent(tx,req.userId,'emergency_alert_sharing');return tx.user.deleteMany({where:{id:req.userId,passwordHash:user.passwordHash}})},transactionOptions);
+    const deleted=await prisma.$transaction(tx=>deleteUserData(tx,req.userId,{passwordHash:user.passwordHash}),transactionOptions);
     return deleted.count?res.json({success:true}):invalid(res);
   }));
   return {router,auth};

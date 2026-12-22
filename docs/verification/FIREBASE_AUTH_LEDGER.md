@@ -38,3 +38,14 @@ Local commit subject `firebase-auth: F2 ? PASS`. Starting point 9bd403f. Website
 - Do not deploy this intermediate version. Account deletion is gated until F3 and export still depends on the legacy password verification path. The backend has not been deployed. Keep the existing email adapter for alerts.
 
 Next checkpoint is the F3 deletion retry design. No additional database change is authorized yet. The proposed auth-only queue must be reviewed separately. F5 remains locked.
+
+## F3 ? PASS ? 2026-12-23
+
+Starting point d824186. Local commit subject `firebase-auth: F3 ? PASS`.
+
+- Explicit SQL approval received. Neon MCP confirmed project, branch and endpoint against both control plane and runtime. The table was absent. Applied only 20261223010000_firebase_deletion_jobs through the guarded development Prisma runner, SHA-256 `4c8d7011998bea7b5f04608593d14a7ff78f704f9eda103c2905ac57d85224a6`. Migration and database guard tests 31/31. Columns, defaults and primary key verified. Ten applied migrations. No other table changes.
+- Added recent password sign-in checks, logout-all, password change revocation, shared transactional erasure, provider deletion and a durable retry worker. New profiles cannot bootstrap during a pending deletion. Export replaces loginSessions with only Firebase account creation and last sign-in timestamps. Legacy auth challenge metadata remains. [Proposed privacy diff](FIREBASE_PRIVACY_PROPOSAL.diff) passed git apply --check and remains unapplied.
+- Tests against the isolated Auth emulator and development branch passed export/deletion 8/8, Firebase/emergency/voice 12/12, and Chromium web flow 1/1 through export, password change, all-device logout and deletion. Verified all 21 user-linked tables cleared and another account retained. Rollback, provider outage, duplicate requests, stale credentials, token refresh, lost response and retry covered. Zero pending jobs and zero synthetic Firebase/export users after tests. No live Firebase operations or deployment.
+- First review corrected test setup hitting the existing rate limit and a backdated test login predating the emulator account. A startup-order regression in the full suite was fixed by scheduling deletion work before the unchanged emergency email check. Replaced a vacuous legacy session field check with an assertion that export never queries that table. Second disk review confirmed identity selection, lock order, post-commit provider calls, retry claims, metadata allowlist, body validation and privacy scope. Backend 310/310, frontend 86/86, typegen and typecheck passed.
+
+Next is F4 full verification and operator runbook. No deployment authorized. F5 remains locked.
