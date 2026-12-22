@@ -1,3 +1,4 @@
+import safeLog from '../utils/logger.js';
 import { eraseAccount } from './accountDeletion.js';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
@@ -15,26 +16,38 @@ const normalized = email => email.trim().toLowerCase();
 const authFailures = new Set(['auth/argument-error', 'auth/invalid-id-token', 'auth/id-token-expired',
   'auth/id-token-revoked', 'auth/user-disabled', 'auth/user-not-found', 'auth/tenant-id-mismatch']);
 
-export async function bootstrap(db, { uid, email }, body, options, auth) {
+function reportFailure(req, event, err, stage) {
+  // Pass only diagnostic identifiers through the privacy logger's allowlists.
+  const code = err?.name === 'PrismaClientValidationError' ? 'PRISMA_VALIDATION' : err?.code;
+  safeLog.error({ event, stage, requestId: req.id, code: code ?? 'UNCLASSIFIED', name: err?.name });
+}
+
+export async function bootstrap(db, { uid, email }, body, options, auth, trace = {}) {
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   for (let attempt = 0; ; attempt++) {
     try {
+      trace.stage = 'transaction';
       return await db.$transaction(async tx => {
+        trace.stage = 'lock';
         // Same lock order for every initial request. Unique constraints also protect
         // against racing import writes and clients using different UIDs.
         for (const key of ['firebase:' + uid, 'email:' + email]) {
           await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
         }
+        trace.stage = 'deletion check';
         if (await tx.firebaseDeletionJob.findUnique({ where: { firebaseUid: uid } })) return null;
+        trace.stage = 'mapping';
         const mapped = await tx.user.findUnique({ where: { firebaseUid: uid }, select });
         if (mapped && normalized(mapped.email) !== email) return null;
         if (complete(mapped)) return mapped;
         // A pre-deletion token can have passed verify() before waiting on the lock.
         // Recheck new mappings after the lock, even if the job is already gone.
         if (!mapped) {
+          trace.stage = 'provider lookup';
           const provider = await auth.getUser(uid);
           if (provider.disabled || !provider.emailVerified || normalized(provider.email) !== email) return null;
         }
+        trace.stage = 'existing user';
         const row = mapped ?? await tx.user.findFirst({
           where: { email: { equals: email, mode: 'insensitive' } }, select
         });
@@ -44,10 +57,17 @@ export async function bootstrap(db, { uid, email }, body, options, auth) {
         if (needsProfile && (body?.isAdult !== true || !name || [...name].length > NAME_MAX_LENGTH)) return null;
         const data = { firebaseUid: uid, fullName: needsProfile ? name : row.fullName,
           emailVerifiedAt: row?.emailVerifiedAt ?? new Date() };
-        if (!row) return tx.user.create({ data: { ...data, email }, select });
+        if (!row) {
+          trace.stage = 'create';
+          const created = await tx.user.create({ data: { ...data, email }, select });
+          trace.stage = 'commit';
+          return created;
+        }
+        trace.stage = 'link';
         const result = await tx.user.updateMany({
           where: { id: row.id, email: row.email, firebaseUid: row.firebaseUid }, data
         });
+        trace.stage = 'commit';
         return result.count === 1 ? { ...row, ...data } : null;
       }, options);
     } catch (err) {
@@ -74,7 +94,9 @@ export function createFirebaseIdentity({ db, auth, transactionOptions }) {
       req[identity] = { uid: token.uid, email: normalized(token.email), authTime: token.auth_time };
       return next();
     } catch (err) {
-      return authFailures.has(err.code) ? invalid(res) : unavailable(res);
+      if (authFailures.has(err?.code)) return invalid(res);
+      reportFailure(req, 'auth verification failed', err);
+      return unavailable(res);
     }
   }
   async function resolve(req, res, next) {
@@ -86,16 +108,20 @@ export function createFirebaseIdentity({ db, auth, transactionOptions }) {
       req.user = { id: row.id, role: 'user' };
       res.locals.profile = publicUser(row);
       return next();
-    } catch { return unavailable(res); }
+    } catch (err) { reportFailure(req, 'auth lookup failed', err); return unavailable(res); }
   }
   const requireAuth = (req, res, next) => verify(req, res, () => resolve(req, res, next));
   const limit = keyGenerator => rateLimit({ windowMs: 3600000, limit: 10,
     standardHeaders: true, legacyHeaders: false, keyGenerator });
   router.post('/bootstrap', limit(), verify, limit(req => req[identity].uid), async (req, res) => {
+    const trace = {};
     try {
-      const row = await bootstrap(db, req[identity], req.body, transactionOptions, auth);
+      const row = await bootstrap(db, req[identity], req.body, transactionOptions, auth, trace);
       return row ? res.json({ user: publicUser(row) }) : profile(res);
-    } catch { return unavailable(res); }
+    } catch (err) {
+      reportFailure(req, 'auth bootstrap failed', err, trace.stage);
+      return unavailable(res);
+    }
   });
   router.get('/me', requireAuth, (_req, res) => res.json({ user: res.locals.profile }));
   const recent = req => req[identity] && Math.floor(Date.now() / 1000) - req[identity].authTime <= 300;

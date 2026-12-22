@@ -49,3 +49,39 @@ test('verify requests revocation checks, preserves user shape and fails closed o
   auth.verifyIdToken = async () => { throw Error('offline'); };
   await get().expect(503);
 });
+
+test('bootstrap reports the failed dependency without exposing input or raw errors', async t => {
+  const lines = [];
+  t.mock.method(console, 'error', line => lines.push(JSON.parse(line)));
+  const now = Math.floor(Date.now() / 1000);
+  const requestId = '11111111-1111-4111-8111-111111111111';
+  const fail = code => { throw Object.assign(Error('sensitive detail'), { code }); };
+  const auth = {
+    verifyIdToken: async () => ({ uid: 'subject', sub: 'subject', email: 'synthetic', email_verified: true,
+      firebase: { sign_in_provider: 'password' }, iat: now, auth_time: now, exp: now + 600 }),
+    getUser: async () => fail('auth/insufficient-permission')
+  };
+  const tx = {
+    $queryRaw: async () => {},
+    firebaseDeletionJob: { findUnique: async () => fail('P2021') },
+    user: { findUnique: async () => null }
+  };
+  const db = { $transaction: async run => run(tx) };
+  const app = express().use((req, res, next) => { req.id = requestId; next(); })
+    .use(createFirebaseIdentity({ db, auth }).router);
+  const attempt = async (event, stage, code) => {
+    await request(app).post('/bootstrap').set('Authorization', 'Bearer fixture')
+      .expect(503, { success: false, code: 'SERVICE_UNAVAILABLE' });
+    const expected = { level: 'error', event, requestId, errorName: 'Error' };
+    if (stage) expected.stage = stage;
+    if (code) expected.code = code;
+    assert.deepEqual(lines.splice(0), [expected]);
+  };
+  await attempt('auth bootstrap failed', 'deletion check', 'P2021');
+  tx.firebaseDeletionJob.findUnique = async () => null;
+  await attempt('auth bootstrap failed', 'provider lookup', 'auth/insufficient-permission');
+  tx.user.findUnique = async () => fail('P2022');
+  await attempt('auth bootstrap failed', 'mapping', 'P2022');
+  auth.verifyIdToken = async () => fail('sensitive detail');
+  await attempt('auth verification failed');
+});

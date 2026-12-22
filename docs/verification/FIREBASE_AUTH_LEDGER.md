@@ -67,3 +67,7 @@ Local commit subject `firebase-auth: F4 — PASS`. **STOP at F4.** Render and Ve
 ### Local Home hydration follow-up
 
 Reproduced the reported mismatch on 4/4 signed-out loads of the running local dev server with missing Firebase web settings. Auth could settle before a streamed child hydrated. Each useAuth consumer now uses the server loading snapshot during hydration and then reads live auth state. No styling changes. After the fix, zero hydration errors across four guest and four demo loads. Added reload and console/page-error assertions. Focused Playwright passed 4/4 on the same local server, frontend units 86/86 and tsc --noEmit passed. No database, provider or environment changes. F5 remains locked.
+
+### Render signup incident · unresolved
+
+Operator reported 503 on both GET /api/auth/me and POST /api/auth/bootstrap after applying F1 and F3. The shared checks are Admin token verification with revocation and a Neon user lookup. The existing logs do not establish the failing dependency. Added local structured diagnostics with allowlisted events, stages and codes. Responses stay generic. Reviewed for sensitive output and tested simulated provider, schema and unknown errors. Backend units 311/311, frontend units 86/86, guarded development Firebase/emergency/voice tests 12/12. Scoped users, sessions, challenges and pending jobs all zero. No production actions. Next evidence needed is the diagnostic event and code from the running backend after operator deployment. F5 remains on hold.

@@ -3,6 +3,9 @@
 const allowedNames = new Set(['Error', 'TypeError', 'RangeError', 'SyntaxError', 'PrismaClientKnownRequestError', 'PrismaClientInitializationError', 'AbortError']);
 const allowedProviders = new Set(['gemini', 'groq', 'google', 'sarvam', 'murf', 'resend', 'huggingface']);
 const allowedCodes = new Set([
+  'P1000', 'P1002', 'P1010', 'P1011', 'P2003', 'P2010', 'P2011', 'P2021', 'P2022', 'P2034',
+  'auth/insufficient-permission', 'auth/internal-error', 'auth/invalid-credential', 'auth/project-not-found',
+  'app/invalid-credential', 'app/network-error', 'PRISMA_VALIDATION', 'UNCLASSIFIED',
   'UNAUTHENTICATED', 'RATE_LIMITED', 'VALIDATION_FAILED', 'EXPORT_TOO_LARGE', 'P1001', 'P1008', 'P2002', 'P2024', 'P2028',
   // POST /api/auth/register validation codes (contracts/auth-register.json)
   'PASSWORD_TOO_SHORT', 'PASSWORD_TOO_LONG', 'NAME_TOO_LONG', 'ADULT_CONFIRMATION_REQUIRED', 'INVALID_EMAIL',
@@ -12,6 +15,7 @@ const allowedCodes = new Set([
 const allowedProviderCodes = new Set(['tls_certificate_error','provider_network_error','rate_limit_exceeded','invalid_api_key','invalid_request_error','model_decommissioned','model_not_found','insufficient_quota','authentication_error','permission_error','server_error','rate_limit_error']);
 // Non-PII events. Phase 2C-6 data export uses the 'data export ...' events.
 const allowedEvents = new Set([
+  'auth verification failed', 'auth lookup failed', 'auth bootstrap failed', 'auth deletion queue unavailable',
   'gmail refresh token invalid', 'email configuration incomplete',
   'data export completed', 'data export denied', 'data export too large', 'data export rate limited', 'data export failed',
   'recommendation run created', 'recommendation selected', 'recommendation history cleared', 'recommendation retention purge',
@@ -50,6 +54,7 @@ function fields(args) {
     if (route) out.route = route;
     const status = value.status ?? value.statusCode ?? value.response?.status;
     if (Number.isInteger(status) && status >= 100 && status <= 599) out.status = status;
+    if (['transaction', 'lock', 'deletion check', 'mapping', 'provider lookup', 'existing user', 'create', 'link', 'commit'].includes(value.stage)) out.stage = value.stage;
     if (allowedCodes.has(value.code)) out.code = value.code;
     if (Number.isInteger(value.durationMs) && value.durationMs >= 0 && value.durationMs <= 3600000) out.durationMs = value.durationMs;
     if (typeof value.requestId === 'string' && /^[0-9a-f-]{36}$/i.test(value.requestId)) out.requestId = value.requestId;

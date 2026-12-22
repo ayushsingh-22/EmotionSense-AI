@@ -61,7 +61,7 @@ export function startDeletionWorker(db, auth) {
         select: { firebaseUid: true }, orderBy: { nextAttemptAt: 'asc' }, take: 20
       });
       for (const job of jobs) await finishDeletion(db, auth, job.firebaseUid);
-    } catch { safeLog.warn('Account deletion retry queue unavailable'); }
+    } catch (err) { safeLog.warn({ event: 'auth deletion queue unavailable', code: err?.code, name: err?.name }); }
     finally { busy = false; }
   }
   void drain();
