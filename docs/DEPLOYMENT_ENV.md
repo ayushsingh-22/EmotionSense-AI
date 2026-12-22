@@ -2,6 +2,25 @@
 
 Values below are placeholders. Never commit credentials. Secrets are explicitly marked; generate the indicated application secrets fresh and distinct for production.
 
+## Shared files in the monorepo
+
+Use the full repository checkout. The Node service imports both policy modules
+from `contracts/` at runtime and generates Prisma from `prisma/schema.prisma`
+at install time. The frontend imports the credential policy and starter catalogue.
+Its development demo also imports the recommendation safety policy.
+
+- **Render native Node** can use `backend/` as Root Directory. Include
+  `backend/**`, `contracts/**`, `prisma/**` and `content/**` in any inclusive
+  build filters so that shared changes trigger a deploy. For Docker use a
+  repository-root build context and preserve sibling paths in the image.
+  A copy step inside a restricted context cannot read excluded files.
+  See [Render monorepo support](https://render.com/docs/monorepo-support).
+- **Vercel** can use `frontend/` as Root Directory. Enable **Include files
+  outside the root directory in the Build Step** and ensure any ignored-build
+  rule considers shared changes. Keep both Turbopack and output tracing rooted
+  at the repository in `frontend/next.config.mjs`. The production bundle
+  excludes demo code. See [Vercel build settings](https://vercel.com/docs/builds/configure-a-build).
+
 ## Required on Render for the listed production features
 
 | Name | Feature and format |

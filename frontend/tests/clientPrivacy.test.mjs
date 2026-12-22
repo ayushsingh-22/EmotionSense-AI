@@ -47,3 +47,33 @@ test('a newly received expired credential fails before authorization is attached
   await assert.rejects(handlers[0]({ headers: { set() { attached = true; } } }));
   assert.equal(attached, false);
 });
+
+test('journal failures log only generic strings for list, today, date and calendar', async () => {
+  const logged = [];
+  const fail = async () => { throw Object.assign(new Error('synthetic-private'), { data: 'synthetic-private' }); };
+  const load = loader({
+    react: { useEffect: fn => fn(), useMemo: fn => fn(), useState: initial => [initial, () => {}] },
+    'next/navigation': { useRouter: () => ({ replace() {} }), useSearchParams: () => ({ get: () => '2026-12-22' }) },
+    '@/contexts/AuthContext': { useAuth: () => ({ user: { id: 'phase2a-test-journal' } }) },
+    '@/lib/api': { getJournalList: fail, getJournalToday: fail, getJournalByDate: fail },
+    '@/hooks/use-toast': { useToast: () => ({ toast() {} }) },
+    '@/components/journal/JournalList': {}, '@/components/journal/JournalDetail': {},
+    '@/components/journal/WrittenJournals': {}, '@/components/journal/JournalCalendar': {},
+    '@/components/ui/card': {}, '@/components/ui/button': {}
+  }, { console: { error: (...args) => logged.push(args) } });
+  load('app/journal/page.tsx').default();
+  load('app/journal/calendar/page.tsx').default();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(logged.length, 4);
+  assert.ok(logged.every(args => args.length === 1 && typeof args[0] === 'string' && !args[0].includes('synthetic-private')));
+  assert.doesNotMatch(fs.readFileSync('app/journal/page.tsx', 'utf8'), /console\.error\(.*?,/);
+});
+
+test('invalid weekly chart day never reaches the console', () => {
+  const logged = [];
+  const { MinimalistWeeklyChart } = loader({ react: { memo: fn => fn }, recharts: {}, './emotionConfig': {}, './ChartErrorBoundary': {} },
+    { console: { warn: (...args) => logged.push(args) } })('components/insights/MinimalistWeeklyChart.tsx');
+  MinimalistWeeklyChart({ dailyArc: [{ date: 'synthetic-private', mood_score: 42 }] });
+  assert.equal(logged.length, 1);
+  assert.ok(logged[0].length === 1 && typeof logged[0][0] === 'string' && !logged[0][0].includes('synthetic-private'));
+});

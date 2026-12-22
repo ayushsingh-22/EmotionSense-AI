@@ -5,7 +5,6 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "postbuild": "node --test tests/productionBundle.mjs",
     "start": "next start",
     "lint": "eslint .",
     "test": "node --experimental-strip-types --test \"tests/*.test.mjs\"",

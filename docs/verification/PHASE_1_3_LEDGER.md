@@ -154,3 +154,19 @@ Status PASS for regression against S0. Independent review PASS including all 208
 - No pushes, deployments or environment changes. Remaining S14 fixes and tests left uncommitted under the passed-section-only commit rule.
 
 S15 verification commit f00a038. Resume at S14 for the remaining findings when the file restrictions change.
+
+## S14 approved retry
+
+Status FIXED-PASS. Independent review PASS. This supersedes the earlier S14 block. No commit by request. Existing HEAD b160bf41fe2baef3d48a82b2aff1e02e9bbf38aa already includes the prior client fixes.
+
+- Journal and calendar pages and MinimalistWeeklyChart now log generic strings. Synthetic privacy tests in frontend/tests/clientPrivacy.test.mjs failed against the prior source (4/6) and passed 6/6. Frontend 82/82, backend 306/306, typecheck and Next build passed, production bundle 2/2.
+- JournalCalendar uses named date buttons. frontend/e2e/freeze.spec.ts checks keyboard activation, axe and overflow. Browser 68/68. All 208 captures clean for serious/critical axe, overflow and page errors. Only the two member light calendar images differed beyond the existing 0.1 threshold. Each changed 58 above-threshold pixels in adjacent date text. Sampled contrast 3.41 to 5.18. Dark calendar unchanged. Support reload pairs 8/8. See ProjectAudit/verification/UI_FREEZE_REPORT.md.
+- Local native backend import and Next build root checks passed. docs/DEPLOYMENT_ENV.md records hosting conditions. No database access or synthetic DB writes on this retry, zero fixtures created or left by this section. Prior final scoped users/sessions/challenges 0/0/0. No live settings changed.
+
+## S14 follow-up for Vercel bundle verification
+
+Status FIXED-PASS locally. Independent review PASS. No commit by request. No database access or synthetic data created. Hosted redeployment remains unverified.
+
+- The supplied deployment log showed a missing static chunk directory at npm postbuild. Server inspection passed. The log did not identify the final location of the static assets.
+- frontend/next.config.mjs now checks both compiler output directories through runAfterProductionCompile before adapter packaging. Removed the late npm postbuild step. frontend/tests/helpers/checkChunks.mjs preserves the original forbidden markers and rejects missing and empty output. The standalone productionBundle.mjs test remains usable with a local build.
+- frontend/tests/productionBundle.test.mjs went from 0/3 to 3/3. Full frontend 85/85. TypeScript passed. Local production build scanned 37 static and 174 server chunks. Standalone bundle tests 2/2. No UI changes.

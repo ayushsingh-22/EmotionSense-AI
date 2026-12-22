@@ -37,8 +37,8 @@ export default function JournalPage() {
       setLoading(true);
       const data = await getJournalList(user.id, 30);
       setJournals(data);
-    } catch (error) {
-      console.error('Error loading journals:', error);
+    } catch {
+      console.error('Error loading journals.');
       toast({
         title: 'Error',
         description: 'Failed to load journals',
@@ -55,8 +55,8 @@ export default function JournalPage() {
     try {
       const data = await getJournalToday(user.id);
       setTodayJournal(data);
-    } catch (error) {
-      console.error('Error loading today\'s journal:', error);
+    } catch {
+      console.error('Error loading today\'s journal.');
     }
   };
 
@@ -105,8 +105,8 @@ export default function JournalPage() {
           setSelectedJournal(null);
         }
       })
-      .catch((error) => {
-        console.error('Error resolving journal by date:', error);
+      .catch(() => {
+        console.error('Error resolving journal by date.');
         toast({
           title: 'Error',
           description: 'Could not load the selected journal entry.',
@@ -185,7 +185,7 @@ export default function JournalPage() {
         }
       }
     } catch (error: unknown) {
-      console.error('Error generating journal:', error);
+      console.error('Error generating journal.');
       
       // Check if it's a "no data" error vs actual error
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -245,7 +245,7 @@ export default function JournalPage() {
         });
       }
     } catch (error: unknown) {
-      console.error('Error generating journal:', error);
+      console.error('Error generating journal.');
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const isNoDataError = (error as any)?.response?.data?.error?.includes('No chat messages');
       
