@@ -1,4 +1,6 @@
-// node --experimental-test-module-mocks --test tests/voiceIsolation.integration.mjs
+// Run through npm run test:integration with the ephemeral emulator.
+import { randomUUID } from 'node:crypto';
+import { fixtureAuth, emulatorUser } from './firebaseFixture.js';
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,14 +13,19 @@ mock.module('../src/voice-service/index.js', {
   namedExports: { speechToTextGroq: path => transcribe(path) }
 });
 const { default: chat } = await import('../src/routes/chatRoutes.js');
-const db = { userConsent: { findFirst: async () => ({ granted: true }) } };
-const app = express().use((req, res, next) => { req.userId = 'phase2a-test-voice'; next(); },
+const userId = randomUUID();
+const email = randomUUID() + '@example.invalid';
+const { token, uid } = await emulatorUser(email);
+const db = { user: { findUnique: async ({ where }) => where.firebaseUid === uid
+  ? { id: userId, fullName: 'Fixture', email, emailVerifiedAt: new Date() } : null }, userConsent: { findFirst: async () => ({ granted: true }) } };
+const app = express().use(fixtureAuth(db),
   requireVoiceConsent(db), chat);
 const upload = value => request(app).post('/transcribe')
-  .attach('audio', Buffer.from(value), { filename: 'voice.wav', contentType: 'audio/wav' });
+  .set('Authorization', 'Bearer ' + token).attach('audio', Buffer.from(value), { filename: 'voice.wav', contentType: 'audio/wav' });
 
 test('concurrent consented uploads have isolated files and remove them', async t => {
-  t.mock.method(Date, 'now', () => 1740000000123);
+  const fixed = Date.now();
+  t.mock.method(Date, 'now', () => fixed);
   const paths = [];
   const { promise, resolve } = Promise.withResolvers();
   transcribe = async path => {

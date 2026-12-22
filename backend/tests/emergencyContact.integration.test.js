@@ -1,3 +1,5 @@
+import { fixtureAuth, fixtureToken } from './firebaseFixture.js';
+import { bindUserId } from '../src/middleware/auth.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
@@ -16,13 +18,14 @@ test('contact create and replacement apply alert choice atomically in the develo
     await assertSafeTestDatabase(prisma);
     await assert.rejects(runTransaction(async tx => {
       await tx.user.create({ data: { id: userId, email: randomUUID() + '@example.invalid', passwordHash: '!' } });
+      const token = await fixtureToken(tx, userId);
       const app = express();
-      app.use(express.json(), (req, _res, next) => { req.userId = userId; req.body.userId = userId; next(); });
+      app.use(express.json(), fixtureAuth(tx), bindUserId);
       app.use('/api/emergency', emergencyRoutes);
       const original = prisma.$transaction;
       prisma.$transaction = work => work(tx);
       const save = (path, address, notifyEnabled) => request(app).post('/api/emergency/' + path)
-        .send({ contactName: 'Test contact', contactEmail: address, notifyEnabled });
+        .set('Authorization', 'Bearer ' + token).send({ contactName: 'Test contact', contactEmail: address, notifyEnabled });
       try {
         await save('save', 'first@example.invalid').expect(400);
         await save('save', 'first@example.invalid', false).expect(200);

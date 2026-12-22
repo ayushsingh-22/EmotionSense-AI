@@ -74,6 +74,20 @@ async function migrationState(client) {
 }
 
 async function verify(client) {
+  if (migration === '20261222120000_firebase_uid') {
+    const { rows: [result] } = await client.query(`
+      SELECT EXISTS (
+        SELECT 1 FROM pg_attribute a
+        JOIN pg_index i ON i.indrelid = a.attrelid AND i.indkey[0] = a.attnum
+        WHERE a.attrelid = 'public.users'::regclass AND a.attname = 'firebase_uid'
+          AND a.atttypid = 'text'::regtype AND NOT a.attnotnull AND NOT a.attisdropped
+          AND i.indexrelid = to_regclass('public.users_firebase_uid_key')
+          AND i.indisunique AND i.indisvalid AND i.indisready
+          AND i.indnatts = 1 AND i.indpred IS NULL AND i.indexprs IS NULL
+      ) AS ok`);
+    console.log(`${result.ok ? 'PASS' : 'FAIL'}  users.firebase_uid nullable text with unique index`);
+    return result.ok;
+  }
   const col = (await client.query(`select data_type, is_nullable from information_schema.columns where table_schema='public' and table_name='recommendation_items' and column_name='activity_session_id'`)).rows[0];
   const fk = (await client.query(`select rc.delete_rule, rc.update_rule, ccu.table_name as ref_table, ccu.column_name as ref_col
     from information_schema.referential_constraints rc join information_schema.constraint_column_usage ccu on ccu.constraint_name=rc.constraint_name

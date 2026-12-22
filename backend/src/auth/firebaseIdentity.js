@@ -1,0 +1,96 @@
+import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
+import { NAME_MAX_LENGTH } from '../../../contracts/passwordPolicy.mjs';
+import { importedUid } from './firebase.js';
+
+const reject = (res, status, code) => res.status(status).json({ success: false, code });
+const unavailable = res => reject(res, 503, 'SERVICE_UNAVAILABLE');
+const invalid = res => reject(res, 401, 'UNAUTHENTICATED');
+const profile = res => reject(res, 403, 'PROFILE_REQUIRED');
+const select = { id: true, fullName: true, emailVerifiedAt: true, email: true, firebaseUid: true };
+const complete = row => !!(row?.fullName?.trim() && row.emailVerifiedAt);
+const publicUser = ({ id, fullName, emailVerifiedAt }) => ({ id, fullName, emailVerifiedAt });
+const normalized = email => email.trim().toLowerCase();
+const authFailures = new Set(['auth/argument-error', 'auth/invalid-id-token', 'auth/id-token-expired',
+  'auth/id-token-revoked', 'auth/user-disabled', 'auth/user-not-found', 'auth/tenant-id-mismatch']);
+
+export async function bootstrap(db, { uid, email }, body, options) {
+  const name = typeof body?.name === 'string' ? body.name.trim() : '';
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await db.$transaction(async tx => {
+        // Same lock order for every initial request. Unique constraints also protect
+        // against racing import writes and clients using different UIDs.
+        for (const key of ['firebase:' + uid, 'email:' + email]) {
+          await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
+        }
+        const mapped = await tx.user.findUnique({ where: { firebaseUid: uid }, select });
+        if (mapped && normalized(mapped.email) !== email) return null;
+        if (complete(mapped)) return mapped;
+        const row = mapped ?? await tx.user.findFirst({
+          where: { email: { equals: email, mode: 'insensitive' } }, select
+        });
+        // Email alone is never authority to claim an existing Neon record.
+        if (row && !mapped && (row.firebaseUid || importedUid(row.id) !== uid)) return null;
+        const needsProfile = !complete(row);
+        if (needsProfile && (body?.isAdult !== true || !name || [...name].length > NAME_MAX_LENGTH)) return null;
+        const data = { firebaseUid: uid, fullName: needsProfile ? name : row.fullName,
+          emailVerifiedAt: row?.emailVerifiedAt ?? new Date() };
+        if (!row) return tx.user.create({ data: { ...data, email }, select });
+        const result = await tx.user.updateMany({
+          where: { id: row.id, email: row.email, firebaseUid: row.firebaseUid }, data
+        });
+        return result.count === 1 ? { ...row, ...data } : null;
+      }, options);
+    } catch (err) {
+      if (attempt >= 2 || !['P2002', 'P2034'].includes(err.code)) throw err;
+    }
+  }
+}
+
+export function createFirebaseIdentity({ db, auth, transactionOptions }) {
+  const router = Router();
+  const identity = Symbol('verified identity');
+  async function verify(req, res, next) {
+    const match = /^Bearer ([^\s]+)$/i.exec(req.get('authorization') ?? '');
+    if (!match) return invalid(res);
+    try {
+      // Admin verifies the signature, issuer and audience against the pinned project.
+      const token = await auth.verifyIdToken(match[1], true);
+      const now = Math.floor(Date.now() / 1000);
+      if (!token.uid || token.uid !== token.sub || token.firebase?.sign_in_provider !== 'password' ||
+          token.firebase.tenant || typeof token.email !== 'string' || !token.email.trim() ||
+          ![token.exp, token.iat, token.auth_time].every(Number.isSafeInteger) ||
+          token.exp <= now || token.iat > now + 30 || token.auth_time > now + 30) return invalid(res);
+      if (token.email_verified !== true) return reject(res, 403, 'EMAIL_VERIFICATION_REQUIRED');
+      req[identity] = { uid: token.uid, email: normalized(token.email) };
+      return next();
+    } catch (err) {
+      return authFailures.has(err.code) ? invalid(res) : unavailable(res);
+    }
+  }
+  async function resolve(req, res, next) {
+    try {
+      const { uid, email } = req[identity];
+      const row = await db.user.findUnique({ where: { firebaseUid: uid }, select });
+      if (!complete(row) || normalized(row.email) !== email) return profile(res);
+      req.userId = row.id;
+      req.user = { id: row.id, role: 'user' };
+      res.locals.profile = publicUser(row);
+      return next();
+    } catch { return unavailable(res); }
+  }
+  const requireAuth = (req, res, next) => verify(req, res, () => resolve(req, res, next));
+  const limit = keyGenerator => rateLimit({ windowMs: 3600000, limit: 10,
+    standardHeaders: true, legacyHeaders: false, keyGenerator });
+  router.post('/bootstrap', limit(), verify, limit(req => req[identity].uid), async (req, res) => {
+    try {
+      const row = await bootstrap(db, req[identity], req.body, transactionOptions);
+      return row ? res.json({ user: publicUser(row) }) : profile(res);
+    } catch { return unavailable(res); }
+  });
+  router.get('/me', requireAuth, (_req, res) => res.json({ user: res.locals.profile }));
+  // Keep the legacy router mounted for isolated regression tests until F5.
+  router.use((_req, res) => reject(res, 404, 'NOT_FOUND'));
+  return { router, requireAuth };
+}

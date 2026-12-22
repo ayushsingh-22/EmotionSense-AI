@@ -1,3 +1,4 @@
+import { fixtureAuth, fixtureToken } from './firebaseFixture.js';
 // Phase 2C-6 data export against the DEVELOPMENT Neon branch only (guarded).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,12 +17,12 @@ import { cleanAndAssertNoLeftovers } from './syntheticCleanup.js';
 
 const prefix = 'export-test-', suffix = '@example.invalid';
 const PASSWORD = 'synthetic-export-password-a', PASSWORD_B = 'synthetic-export-password-b';
-let ready = false, a, b, empty, tokenA, tokenB, tokenEmpty, contentId;
+let ready = false, a, b, empty, legacyA, tokenA, tokenB, tokenEmpty, contentId;
 const services = createAuthServices({ prisma }); services.email = createFakeEmail();
 const auth = createBackendAuthRouter({ prisma, services });
 const appWith = opts => {
   const app = express(); app.use(express.json());
-  app.use('/api/me/export', auth.auth, createExportRouter({ db: prisma, passwords: services.passwords, log: { info() {} }, ...opts }));
+  app.use('/api/me/export', fixtureAuth(prisma), createExportRouter({ db: prisma, passwords: services.passwords, log: { info() {} }, ...opts }));
   return app;
 };
 const exportAs = (app, token, body) => request(app).post('/api/me/export').set('Authorization', `Bearer ${token}`).send(body);
@@ -60,9 +61,12 @@ before(async () => {
   await prisma.contentItem.create({ data: { id: contentId, title: 'Export fixture', contentType: 'breathing', language: 'en', status: 'published' } });
   await seed(a, 'A'); await seed(b, 'B');
   await services.challenges.issue({ userId: a.id, purpose: 'reset_password' });
-  tokenA = (await services.sessions.create({ userId: a.id, deviceLabel: 'A-DEVICE' })).accessToken;
-  tokenB = (await services.sessions.create({ userId: b.id, deviceLabel: 'B-DEVICE' })).accessToken;
-  tokenEmpty = (await services.sessions.create({ userId: empty.id })).accessToken;
+  tokenA = await fixtureToken(prisma, a.id);
+  legacyA = (await services.sessions.create({ userId: a.id, deviceLabel: 'A-DEVICE' })).accessToken;
+  tokenB = await fixtureToken(prisma, b.id);
+  await services.sessions.create({ userId: b.id, deviceLabel: 'B-DEVICE' });
+  tokenEmpty = await fixtureToken(prisma, empty.id);
+  await services.sessions.create({ userId: empty.id });
 });
 
 // Cleanup runs even if seeding failed halfway (node:test runs after() when before() throws).
@@ -187,7 +191,7 @@ test('password-confirmed deletion clears every user-linked table and preserves t
     }
     return result;
   };
-  const remove = password => request(app).delete('/auth/account').set('Authorization', 'Bearer ' + tokenA).send({ password });
+  const remove = password => request(app).delete('/auth/account').set('Authorization', 'Bearer ' + legacyA).send({ password });
   assert.equal((await remove(PASSWORD_B)).status, 401);
   const before = await counts();
   assert.equal(Object.keys(before).length, 21);

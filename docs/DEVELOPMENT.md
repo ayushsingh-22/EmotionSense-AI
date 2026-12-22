@@ -21,7 +21,15 @@ Production is never used for testing. Integration tests may create and clean up 
    node .\scripts\run-dev-integration.mjs
    ```
 
-   This runs the authorization, auth and nightly-lock integration files serially against the guarded development target, with fake email and synthetic accounts. The tests clean up their synthetic users. A failed guard must never be bypassed.
+   This starts the Firebase CLI package's Auth emulator on a temporary loopback port for project `demo-mindhaven`. It runs the guarded suites serially, hides sensitive failure payloads and discards emulator accounts on exit. Run `npm run test:integration -- --firebase-only` for the identity, emergency contact and voice tests. Use an isolated shell without Admin credentials. The runner relies on the Auth server bundled in the locked firebase-tools version. Recheck this entry point when upgrading.
+
+   The normal server requires Firebase. POST /api/auth/bootstrap accepts a verified password-provider bearer token, name and boolean isAdult. GET /api/auth/me resolves the verified Neon profile. Existing incomplete profiles receive PROFILE_REQUIRED. Missing or invalid credentials return 401, verification or profile gates return 403 and dependency outages return 503. Legacy login and account handlers stay mounted behind a closed gate through F5. Only isolated tests invoke the old router for session regression and pre-F3 deletion coverage. Export still checks the old password after bearer verification until F3. Do not deploy F1 alone.
+
+### Development import rehearsal
+
+From backend use a separate, isolated local Auth emulator with no public traffic. Set NODE_ENV to development, FIREBASE_PROJECT_ID to demo-mindhaven and FIREBASE_AUTH_EMULATOR_HOST to the numeric loopback host and port without a scheme. Leave FIREBASE_SERVICE_ACCOUNT_JSON unset. The CLI reads only the database settings above from .env.test. Run `node scripts/firebase-import.mjs` for counts only. Resolve conflicts or invalid hashes before any write. The emulator alone cannot prove live bcrypt sign-in compatibility.
+
+Only `node scripts/firebase-import.mjs --apply` writes mappings for eligible development users. This sends credentials in hashed form to the local emulator and persists UID mappings in Neon. Do not target ordinary development accounts with a disposable emulator. Use the automated synthetic rehearsal for repeatable tests. Retain emulator state for any explicitly authorized manual import. Never reuse this script for production.
 
 The development branch was created schema-only and its six existing migrations were baselined on 3 November 2026 with `prisma migrate resolve --applied` against its direct connection. `prisma migrate status` reports up to date. A development URL-to-datamodel diff reports only the known 11 `gen_random_uuid()::text` default-expression normalization differences; do not apply that drift output. For any new schema-only clone, verify its schema against each migration before baselining its history; do not repeat resolve on already-baselined migrations.
 

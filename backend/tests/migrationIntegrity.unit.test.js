@@ -41,3 +41,11 @@ test('recommendation session-link migration: nullable FK with SET NULL and a par
   assert.ok(sql.indexOf("lock_timeout') <> '5s'") < sql.indexOf('ALTER TABLE'), 'transaction guard runs first');
   assert.doesNotMatch(sql, /\bDROP\b|DELETE FROM|TRUNCATE|TEXT NOT NULL|SET NOT NULL/, "no destructive statements or NOT NULL columns");
 });
+test('Firebase UID migration is guarded, nullable, uniquely indexed and additive only', () => {
+  const bytes = fs.readFileSync(path.join(migrations, '20261222120000_firebase_uid', 'migration.sql'));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), 'b8f80fe0ef404c177f12ca6deb9dcfb2cf82d349b1de8d372be4eb3740a081b0');
+  const sql = bytes.toString('utf8');
+  assert.match(sql, /SET LOCAL lock_timeout = '5s';[\s\S]+RAISE EXCEPTION[\s\S]+LOCK TABLE "users" IN ACCESS EXCLUSIVE MODE;[\s\S]+ALTER TABLE "users" ADD COLUMN "firebase_uid" TEXT;/);
+  assert.match(sql, /CREATE UNIQUE INDEX "users_firebase_uid_key" ON "users" \("firebase_uid"\);/);
+  assert.doesNotMatch(sql, /\b(DROP|TRUNCATE|UPDATE|DELETE|INSERT)\b|NOT NULL/i);
+});

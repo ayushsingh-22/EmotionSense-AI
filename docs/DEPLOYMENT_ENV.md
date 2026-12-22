@@ -1,5 +1,11 @@
 # Deployment environment
 
+## Firebase identity transition (F1, do not deploy until cutover)
+
+Node 22 or later is required. Set FIREBASE_PROJECT_ID and secret FIREBASE_SERVICE_ACCOUNT_JSON (standard base64 of the entire service account JSON) on the backend only. See [the migration plan](FIREBASE_AUTH_PLAN.md) for the operator procedure. Keep API_JWT_SECRET for signed pagination. Legacy credential handlers remain mounted behind the Firebase router and are unreachable in normal service mode.
+
+FIREBASE_AUTH_EMULATOR_HOST and GCLOUD_PROJECT are isolated test settings. The development integration runner starts an ephemeral loopback Auth emulator and sets these automatically. Never set emulator variables, GOOGLE_APPLICATION_CREDENTIALS or FIREBASE_CONFIG for this service in deployment. Never set service credentials during tests.
+
 Values below are placeholders. Never commit credentials. Secrets are explicitly marked; generate the indicated application secrets fresh and distinct for production.
 
 ## Shared files in the monorepo
@@ -28,7 +34,7 @@ Its development demo also imports the recommendation safety policy.
 | `NODE_ENV` | production; production security and scheduler mode |
 | `DATABASE_URL` | SECRET; pooled PostgreSQL connection, e.g. `postgresql://<pooled-host>/<database>`; backend queries |
 | `DIRECT_URL` | SECRET; direct PostgreSQL connection, e.g. `postgresql://<direct-host>/<database>`; migrations and journal lock |
-| `API_JWT_SECRET` | SECRET; fresh random >= 32 bytes; access JWT signing |
+| `API_JWT_SECRET` | SECRET; fresh random >= 32 bytes; signed pagination and transitional legacy JWT signing |
 | `AUTH_CODE_HMAC_SECRET` | SECRET; fresh random >= 32 bytes, distinct from other secrets; code HMAC |
 | `AUTH_REFRESH_REPLAY_KEY` | SECRET; fresh random 32-byte key encoded as 64 hex characters; refresh retry encryption |
 | `CRON_SECRET` | SECRET; fresh random secret; external nightly trigger and cron endpoints |

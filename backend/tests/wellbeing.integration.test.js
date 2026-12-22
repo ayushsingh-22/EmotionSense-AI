@@ -1,3 +1,4 @@
+import { fixtureAuth, fixtureToken } from './firebaseFixture.js';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -14,13 +15,13 @@ import { createWellbeingRouter, requireVoiceConsent } from '../src/routes/wellbe
 import { createGuardedEmergencySender } from '../src/utils/emergencyEmail.js';
 import { createOrUpdateEmergencyContact, setEmergencyContactNotifications, deleteEmergencyContact } from '../src/storage-service/index.js';
 const prefix='wellbeing-test-', suffix='@example.invalid';let ready=false;let a,b,tokenA,tokenB;let uploadCalls=0;
-const services=createAuthServices({prisma});services.email=createFakeEmail();const auth=createBackendAuthRouter({prisma,services});const app=express();app.use(express.json());app.use('/api/auth',auth.router);app.use('/api/me',auth.auth,createWellbeingRouter(prisma));app.post('/voice',auth.auth,requireVoiceConsent(prisma),(_req,_res,next)=>{uploadCalls++;next()},(_req,res)=>res.sendStatus(200));
+const services=createAuthServices({prisma});services.email=createFakeEmail();const auth=createBackendAuthRouter({prisma,services});const app=express();app.use(express.json());app.use('/api/auth',auth.router);app.use('/api/me',fixtureAuth(prisma),createWellbeingRouter(prisma));app.post('/voice',fixtureAuth(prisma),requireVoiceConsent(prisma),(_req,_res,next)=>{uploadCalls++;next()},(_req,res)=>res.sendStatus(200));
 const call=(method,path,token)=>request(app)[method](path).set('Authorization',`Bearer ${token}`);
-before(async()=>{await assertSafeTestDatabase(prisma);ready=true;await prisma.user.deleteMany({where:{email:{startsWith:prefix,endsWith:suffix}}});a=await prisma.user.create({data:{email:prefix+randomUUID()+suffix,passwordHash:'!'}});b=await prisma.user.create({data:{email:prefix+randomUUID()+suffix,passwordHash:'!'}});tokenA=(await services.sessions.create({userId:a.id})).accessToken;tokenB=(await services.sessions.create({userId:b.id})).accessToken});
+before(async()=>{await assertSafeTestDatabase(prisma);ready=true;await prisma.user.deleteMany({where:{email:{startsWith:prefix,endsWith:suffix}}});a=await prisma.user.create({data:{email:prefix+randomUUID()+suffix,passwordHash:'!'}});b=await prisma.user.create({data:{email:prefix+randomUUID()+suffix,passwordHash:'!'}});tokenA=await fixtureToken(prisma, a.id);tokenB=await fixtureToken(prisma, b.id)});
 after(async()=>{try{if(ready)await cleanAndAssertNoLeftovers(prisma,[prefix],'WELLBEING')}finally{await prisma.$disconnect()}});
 test('preferences defaults and ownership',async()=>{const prefs={language:'en',timezone:'Asia/Kolkata',activityTypes:['audio'],supportModes:['self_guided'],accessibility:{reduceMotion:true}};let r=await call('get','/api/me/preferences',tokenA);assert.equal(r.body.data.timezone,'UTC');r=await call('put','/api/me/preferences',tokenA).send(prefs);assert.equal(r.status,200);r=await call('get','/api/me/preferences',tokenB);assert.equal(r.body.data.timezone,'UTC')});
 test('activity ownership, transitions, feedback races and cascade',async()=>{
- const activityApp=express();activityApp.use(express.json());activityApp.use('/api/me',auth.auth,createWellbeingRouter(prisma));
+ const activityApp=express();activityApp.use(express.json());activityApp.use('/api/me',fixtureAuth(prisma),createWellbeingRouter(prisma));
  const call=(method,path,token)=>request(activityApp)[method](path).set('Authorization',`Bearer ${token}`);
  const published=randomUUID(),draft=randomUUID();let extraUser;
  try{
@@ -31,7 +32,7 @@ test('activity ownership, transitions, feedback races and cascade',async()=>{
   r=await call('get','/api/me/activity-sessions',tokenA).query({limit:1});assert.equal(r.status,200);assert.equal(r.body.data[0].id,sid);
   assert.equal((await call('patch',base,tokenA).send({status:'completed'})).status,200);assert.equal((await call('patch',base,tokenA).send({status:'completed'})).status,200);assert.equal((await call('patch',base,tokenA).send({status:'abandoned'})).status,409);
   const payload={helpfulness:'better',beforeMoodScore:4,afterMoodScore:7};const results=await Promise.all([call('post',base+'/feedback',tokenA).send(payload),call('post',base+'/feedback',tokenA).send(payload)]);assert.deepEqual(results.map(x=>x.status).sort(),[200,201]);assert.equal((await call('post',base+'/feedback',tokenA).send({...payload,helpfulness:'same'})).status,409);assert.equal((await call('get',base+'/feedback',tokenB)).status,404);assert.equal((await call('get',base+'/feedback',tokenA)).status,200);
-  extraUser=await prisma.user.create({data:{email:prefix+randomUUID()+suffix,passwordHash:'!'}});const extraToken=(await services.sessions.create({userId:extraUser.id})).accessToken;r=await call('post','/api/me/activity-sessions',extraToken).send({contentItemId:published});const extraId=r.body.data.id;await call('patch','/api/me/activity-sessions/'+extraId,extraToken).send({status:'abandoned'});await call('post','/api/me/activity-sessions/'+extraId+'/feedback',extraToken).send({helpfulness:'skipped'});await prisma.user.delete({where:{id:extraUser.id}});assert.equal(await prisma.activitySession.count({where:{id:extraId}}),0);assert.equal(await prisma.activityFeedback.count({where:{activitySessionId:extraId}}),0);
+  extraUser=await prisma.user.create({data:{email:prefix+randomUUID()+suffix,passwordHash:'!'}});const extraToken=await fixtureToken(prisma, extraUser.id);r=await call('post','/api/me/activity-sessions',extraToken).send({contentItemId:published});const extraId=r.body.data.id;await call('patch','/api/me/activity-sessions/'+extraId,extraToken).send({status:'abandoned'});await call('post','/api/me/activity-sessions/'+extraId+'/feedback',extraToken).send({helpfulness:'skipped'});await prisma.user.delete({where:{id:extraUser.id}});assert.equal(await prisma.activitySession.count({where:{id:extraId}}),0);assert.equal(await prisma.activityFeedback.count({where:{activitySessionId:extraId}}),0);
  }finally{await prisma.activitySession.deleteMany({where:{contentItemId:{in:[published,draft]}}});await prisma.contentItem.deleteMany({where:{id:{in:[published,draft]}}});if(extraUser)await prisma.user.deleteMany({where:{id:extraUser.id}})}
 });
 test('voice blocked before upload; grant then withdraw',async()=>{let r=await call('post','/voice',tokenA).attach('audio',Buffer.from('x'),'test.webm');assert.equal(r.status,403);assert.equal(r.body.error.code,'CONSENT_REQUIRED');assert.equal(uploadCalls,0);let body={purpose:'voice_processing',granted:true,noticeVersion:'voice-processing-v1'};r=await call('post','/api/me/consents',tokenA).send(body);assert.equal(r.status,201);r=await call('post','/voice',tokenA);assert.equal(r.status,200);r=await call('post','/api/me/consents',tokenA).send({...body,granted:false});assert.equal(r.status,201);r=await call('post','/voice',tokenA);assert.equal(r.status,403)});
@@ -40,17 +41,17 @@ test('emergency create, disable, enable and delete append corresponding events',
 
 test('account deletion succeeds while provider send is slow',async()=>{
   const password='synthetic-test-password';const passwordHash=await services.passwords.hash(password);
-  const user=await prisma.user.create({data:{email:prefix+randomUUID()+suffix,passwordHash}});const token=(await services.sessions.create({userId:user.id})).accessToken;
+  const user=await prisma.user.create({data:{email:prefix+randomUUID()+suffix,passwordHash}});const token=await fixtureToken(prisma,user.id);const legacyToken=(await services.sessions.create({userId:user.id})).accessToken;
   await createOrUpdateEmergencyContact(user.id,'Test','contact.invalid',null,true);let started,release;const begun=new Promise(r=>{started=r});const barrier=new Promise(r=>{release=r});
   const send=createGuardedEmergencySender({db:prisma,email:{send:async()=>{started();await barrier;return {accepted:true}}}});
-  const pending=send({id:user.id},{contact_email:'contact.invalid'});let timer;try{await Promise.race([begun,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('send did not start')),20000)})]);const response=await call('delete','/api/auth/account',token).send({password});assert.equal(response.status,200)}finally{clearTimeout(timer);release()}
+  const pending=send({id:user.id},{contact_email:'contact.invalid'});let timer;try{await Promise.race([begun,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('send did not start')),20000)})]);const response=await call('delete','/api/auth/account',legacyToken).send({password});assert.equal(response.status,200)}finally{clearTimeout(timer);release()}
   assert.equal(await pending,true);assert.equal(await prisma.user.count({where:{id:user.id}}),0);
 });
 
 test('account deletion still succeeds while coordinating consent locks',async()=>{
   const password='synthetic-test-password';const passwordHash=await services.passwords.hash(password);
-  const user=await prisma.user.create({data:{email:prefix+randomUUID()+suffix,passwordHash}});const token=(await services.sessions.create({userId:user.id})).accessToken;
-  const mood=await call('post','/api/me/mood-checkins',token).send({moodLabel:'calm'});const journal=await call('post','/api/me/journals',token).send({body:'fixture'});assert.equal(mood.status,201);assert.equal(journal.status,201);const response=await call('delete','/api/auth/account',token).send({password});assert.equal(response.status,200);assert.equal(await prisma.user.count({where:{id:user.id}}),0);assert.equal(await prisma.moodCheckin.count({where:{userId:user.id}}),0);assert.equal(await prisma.journalEntry.count({where:{userId:user.id}}),0);
+  const user=await prisma.user.create({data:{email:prefix+randomUUID()+suffix,passwordHash}});const token=await fixtureToken(prisma,user.id);const legacyToken=(await services.sessions.create({userId:user.id})).accessToken;
+  const mood=await call('post','/api/me/mood-checkins',token).send({moodLabel:'calm'});const journal=await call('post','/api/me/journals',token).send({body:'fixture'});assert.equal(mood.status,201);assert.equal(journal.status,201);const response=await call('delete','/api/auth/account',legacyToken).send({password});assert.equal(response.status,200);assert.equal(await prisma.user.count({where:{id:user.id}}),0);assert.equal(await prisma.moodCheckin.count({where:{userId:user.id}}),0);assert.equal(await prisma.journalEntry.count({where:{userId:user.id}}),0);
 });
 
 test('mood range handles DST and cursor ties; cross-user delete denied',async()=>{
@@ -65,7 +66,7 @@ test('user journal CRUD is scoped and validates limits',async()=>{let r=await ca
 
 test('clock skew: completion and journal edit timestamps come from the DB, never before their start', async () => {
  // Own router instance: the shared app's per-user write limit (30/min) is already used up by earlier tests.
- const skewApp=express();skewApp.use(express.json());skewApp.use('/api/me',auth.auth,createWellbeingRouter(prisma));
+ const skewApp=express();skewApp.use(express.json());skewApp.use('/api/me',fixtureAuth(prisma),createWellbeingRouter(prisma));
  const call=(method,path,token)=>request(skewApp)[method](path).set('Authorization',`Bearer ${token}`);
  const published=randomUUID();
  try{
