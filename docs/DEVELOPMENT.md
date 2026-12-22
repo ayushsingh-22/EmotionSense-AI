@@ -31,8 +31,8 @@ GitHub Actions runs the database-free unit and build checks on pull requests and
 
 ## Content catalogues
 
-`content/catalog.json` is the single catalogue for development and production; see [CONTENT.md](CONTENT.md) for adding, editing, archiving and replacing media. It holds the six original generated starter items (published) and the four TESTING ONLY items as drafts. Production runs exclude those drafts entirely.
+The six published starter entries in `content/catalog.json` supply the owned assets for both environments. Development items reuse those asset rows and retain their own item metadata.
 
 Seed development from `backend`: `node scripts/seed-catalog.mjs --target=development` (dry run), then add `--apply`, then run the dry run again and expect only `UNCHANGED`. The development identity guard remains mandatory, and missing items are never deleted. Production seeding exists in code behind `--target=production --approve-production --env-file=PATH`. It is dry-run by default, and it checks the production guard, the database identity and that every file is live at `PUBLIC_MEDIA_BASE_URL`. Run it only with separate approval.
 
-`content/catalog.development.json` and `content/catalog.draft.json` are superseded and no longer read by the seed script. The TESTING ONLY media files (bell, meditation, rain, wind) must not be committed or deployed: they are listed in `.gitignore` but are still tracked from an earlier commit, so untrack them with `git rm --cached`.
+The development seed uses `content/catalog.development.json` with owned starter media. The draft file is not seeded.

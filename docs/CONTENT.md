@@ -4,7 +4,7 @@ How activity content (audio + artwork) gets into MindHaven, and how to change it
 
 ## How it fits together
 
-- **`content/catalog.json`** is the single catalogue for every environment. Each item has a stable `id`, metadata, a `status` (`draft`, `in_review`, `published`, `archived`) and two assets (`audio`, `image`). Each asset has its own stable `id`, a `path`, a MIME type, `sourceUrl`, `license` and `attribution`.
+- **`content/catalog.json`** holds the production starter catalogue. Development seeding uses `content/catalog.development.json`. Each item has a stable `id`, metadata, a `status` (`draft`, `in_review`, `published`, `archived`) and two assets (`audio`, `image`). Each asset has its own stable `id`, a `path`, a MIME type, `sourceUrl`, `license` and `attribution`.
 - **Media files** live in `frontend/public/media/audio/` and `frontend/public/media/images/`. The website deployment serves them as static files at `PUBLIC_MEDIA_BASE_URL` (for example `https://<site>/media/`).
 - **The database** stores only metadata. `backend/scripts/seed-catalog.mjs` copies the catalogue into the `content_items` and `media_assets` tables. The API only returns `published` items, and builds playback URLs from `PUBLIC_MEDIA_BASE_URL` + the asset path.
 - **Seeding never deletes.** Removing an item from the file leaves its database row as it was. To take something down, set its status to `archived` (see below).

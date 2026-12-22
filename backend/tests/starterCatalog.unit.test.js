@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { validateCatalog } from '../src/wellbeing/catalog.js';
 import { productionCatalogSubset, assertProductionCatalog, productionCatalogIssues } from '../src/wellbeing/catalogProductionGuard.js';
-import { parseSeedArgs, assertProductionTarget, assertDatabaseIdentity, checkDeployedMedia, PRODUCTION_DB, DEVELOPMENT_DB } from '../src/wellbeing/catalogSeed.js';
+import { linkStarterAssets, parseSeedArgs, assertProductionTarget, assertDatabaseIdentity, checkDeployedMedia, PRODUCTION_DB, DEVELOPMENT_DB } from '../src/wellbeing/catalogSeed.js';
 import { validMediaBaseUrl } from '../src/wellbeing/mediaBaseUrl.js';
 import { STARTER_ITEMS, STARTER_LICENSE, STARTER_SOURCE_URL, catalogEntry, audioArgs, imageArgs, breathingExpression, uuid5, audioPath, imagePath } from '../src/wellbeing/starterMedia.js';
 
@@ -18,10 +18,12 @@ test('UUIDv5 matches the IDs produced by prepare-media.py', () => {
   assert.equal(uuid5('bell:audio'), '10074e71-7e37-5780-a211-2306420abddf');
 });
 
-test('catalog.json: six original published starter items plus the four test items as drafts', () => {
-  // Published/eligible files must exist with the right MIME signature. Test drafts' files are untracked
-  // and may be absent in a fresh clone or CI, so only their status is asserted.
-  validateCatalog(productionCatalogSubset(catalog).catalog, mediaRoot);
+test('starter and development catalogs have complete owned media', () => {
+  validateCatalog(catalog, mediaRoot);
+  const dev = JSON.parse(fs.readFileSync(path.join(root, 'content', 'catalog.development.json'), 'utf8'));
+  validateCatalog(dev, mediaRoot);
+  assert.equal(dev.items.length, 4);
+  assert.ok(dev.items.every(x => [x.audio,x.image].every(a => a.license === STARTER_LICENSE && a.sourceUrl === STARTER_SOURCE_URL)));
   const starter = catalog.items.filter(x => x.audio.license === STARTER_LICENSE);
   assert.equal(starter.length, 6);
   for (const x of starter) {
@@ -30,8 +32,7 @@ test('catalog.json: six original published starter items plus the four test item
     assert.ok(x.description.length > 40);
   }
   const test = catalog.items.filter(x => productionCatalogIssues({ items: [x] }).length);
-  assert.equal(test.length, 4);
-  assert.ok(test.every(x => x.status === 'draft'), 'test-only items are never published');
+  assert.equal(test.length, 0);
   assert.deepEqual(catalog.items.map(x => x.status).filter(s => s === 'published').length, 6);
 });
 
@@ -69,9 +70,12 @@ test('generator arguments are deterministic, bit-exact and use the pipeline enco
 
 test('production subset excludes test drafts and passes the guard; a published test item fails', () => {
   const { catalog: subset, excluded } = productionCatalogSubset(catalog);
-  assert.equal(subset.items.length, 6); assert.equal(excluded.length, 4);
+  assert.equal(subset.items.length, 6); assert.equal(excluded.length, 0);
   assert.doesNotThrow(() => assertProductionCatalog(subset));
-  const leaked = structuredClone(catalog); leaked.items.find(x => x.status === 'draft').status = 'archived';
+  const leaked = structuredClone(catalog); leaked.items[0].audio.license = 'TESTING ONLY';
+  leaked.items[0].status = 'draft';
+  assert.equal(productionCatalogSubset(leaked).excluded.length, 1);
+  leaked.items[0].status = 'published';
   assert.throws(() => assertProductionCatalog(productionCatalogSubset(leaked).catalog), /testing-only/);
 });
 
@@ -114,4 +118,16 @@ test('deployed-media HEAD check refuses missing, redirected, wrong-type and stal
   assert.match((await scenario(async () => ({ status: 200, headers: new Headers({ 'content-type': 'text/html' }) })))[0], /Content-Type text\/html/);
   assert.match((await scenario(async (url) => ({ status: 200, headers: new Headers({ 'content-type': url.endsWith('.mp3') ? 'audio/mpeg' : 'image/webp', 'content-length': '1' }) })))[0], /differs from local/);
   assert.match((await scenario(async () => { throw new TypeError('offline'); }))[0], /not reachable/);
+});
+
+test('development items reuse starter asset identities without overwriting audio durations', () => {
+  const dev = JSON.parse(fs.readFileSync(path.join(root, 'content', 'catalog.development.json'), 'utf8'));
+  const linked = linkStarterAssets(dev, catalog);
+  for (const item of linked.items) {
+    const source = catalog.items.find(x => x.audio.path === item.audio.path);
+    assert.equal(item.audio.id, source.audio.id);
+    assert.equal(item.image.id, source.image.id);
+    assert.equal(item.audio.durationSeconds, source.durationSeconds);
+    assert.equal(item.durationSeconds, dev.items.find(x => x.id === item.id).durationSeconds);
+  }
 });

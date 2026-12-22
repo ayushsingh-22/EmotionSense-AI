@@ -72,10 +72,11 @@ Status FIXED-PASS. Reviewer FAIL on Santiago midnight DST then PASS on 12/12 foc
 
 ## S7 Catalog and media
 
-Status BLOCKED. Independent reviewer FAIL on test-only assets. No section commit. Focused 19/19, backend unit 300/300, development integration 2/2. Scoped users/sessions/challenges and catalog content/assets all zero.
+Status FIXED-PASS on approved retry. Independent review FAIL ? PASS. Focused 20/20, backend unit 302/302, development integration 2/2, Library Playwright 4/4. Scoped users/sessions/challenges 0/0/0 and content/media fixtures 0/0.
 
-- Full local validator failed. The guarded seed dry run and CI guard each validated six published items and skipped four drafts. All 12 published files and three present draft images matched MIME. Verified dry-run default, idempotency, target guards, URL origin and development-only HTTP.
-- Missing under `frontend/public/media` are audio/{bell,meditation,rain,wind}.mp3 and images/bell.webp. Checked the current tree, the seed subset and Git history. All ten validated in memory with five blobs from `df87d8ff`. No files restored. `docs/CONTENT.md:29` forbids committing test media. The freeze forbids image changes. Reconcile draft fixtures outside public assets after review.
+Removed four test drafts from the main catalogue and three unused images. Both auxiliary catalogues now use owned assets. No retired image references remain. The first seed attempt rolled back on duplicate paths. catalogSeed.js now resolves starter identities by path pair. After guarded dry run, applied only four status and audio/image link updates in development. Repeat dry run 12 unchanged. No deletions. CI guard six eligible, zero excluded. Local Library used the real development API response with synthetic session. Browser screenshots show the four new covers. Development item duration labels remain unchanged by instruction, while the linked assets carry their real lengths.
+
+S3 follow-up already committed in 3a07352 before this retry.
 
 ## S8 Activity sessions and feedback
 
@@ -115,6 +116,5 @@ Status BLOCKED. Hard stop 5. Independent reviewer FAIL and separate reproduction
 
 - S11 hard stop 5. Correcting the eligibility rules reduces three visible suggestions to two and changes the existing heading through `frontend/components/recommendations/SuggestionsView.tsx:14–26,53`. Permit only this data-driven change to suggestions, retain the support block and wording, and add tests covering both triggers and actual demo durations before rerunning.
 
-- S7 found tracked test images `meditation.webp`, `rain.webp` and `wind.webp` under `frontend/public/media/images`. Review usage and rights before removing or relocating these after the freeze. The missing draft image was left untouched.
 
 - S0 expanded axe scan, signed-in `/journal/calendar` at both widths. Grid at `frontend/components/journal/JournalCalendar.tsx:175` lacks the required child roles in both themes (aria-required-children). Light theme also reports one color-contrast violation per width. Review the calendar semantics and foreground contrast when the freeze is lifted. No markup or styles edited.
