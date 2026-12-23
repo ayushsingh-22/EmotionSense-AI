@@ -37,7 +37,7 @@ Deletion locks the Firebase UID, then reuses the user, emergency-contact and con
 
 ### Database migration history
 
-The one-time credential importer was retired in F5. The proposed removal SQL stays outside Prisma migration discovery until approved.
+The one-time credential importer was retired in F5. Development has applied `20261224010000_retire_neon_login`. The two legacy login tables and password hash column are gone. Use Firebase Auth emulator fixtures for new tests. The production cleanup requires separate approval.
 
 The development branch was created schema-only and its six existing migrations were baselined on 3 November 2026 with `prisma migrate resolve --applied` against its direct connection. `prisma migrate status` reports up to date. A development URL-to-datamodel diff reports only the known 11 `gen_random_uuid()::text` default-expression normalization differences; do not apply that drift output. For any new schema-only clone, verify its schema against each migration before baselining its history; do not repeat resolve on already-baselined migrations.
 

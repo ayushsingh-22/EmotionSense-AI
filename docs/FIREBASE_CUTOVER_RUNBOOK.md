@@ -1,5 +1,7 @@
 # Firebase identity cutover
 
+> **Historical F4 procedure.** The initial production cutover is complete. F5 has been applied only on development. Running Prisma migrate deploy from this revision against production would also attempt the destructive F5 migration. Do not run the commands below against the live service or repeat the import. Production cleanup requires separate approval.
+
 Operator procedure for a separately authorized production window. No production operations have been performed. Keep the website and API in maintenance mode through reconciliation and smoke testing. Disable automatic deploys, stop writers including scheduled jobs, drain old instances and record both previous release IDs and the current database restore point. Confirm a tested recovery procedure, review the [privacy proposal](verification/FIREBASE_PRIVACY_PROPOSAL.diff) with the owner and resolve disclosure requirements before transferring identity data. Keep Android paused. Use Node 22 and the reviewed lockfiles.
 
 ## 1. Configure Firebase
