@@ -1,5 +1,10 @@
-import { PASSWORD_MIN_LENGTH } from '../../../contracts/passwordPolicy.mjs';
-// Called explicitly by the future route composition; importing does not initialize services.
+// API_JWT_SECRET remains the signing key for application pagination cursors.
+export function validateCursorKey(env = process.env) {
+  if (typeof env.API_JWT_SECRET !== 'string' || Buffer.byteLength(env.API_JWT_SECRET) < 32) {
+    throw new Error('API_JWT_SECRET must be at least 32 bytes');
+  }
+}
+
 export function readAuthConfig(env = process.env) {
   const integer = (key, fallback, min, max) => {
     const value = env[key] === undefined ? fallback : Number(env[key]);
@@ -7,18 +12,9 @@ export function readAuthConfig(env = process.env) {
     return value;
   };
   return {
-    bcryptCost: integer('AUTH_BCRYPT_COST', 12, 4, 16),
-    passwordMinLength: PASSWORD_MIN_LENGTH,
-    accessTtlSeconds: integer('AUTH_ACCESS_TTL_SECONDS', 900, 1, 900),
-    challengeTtlMs: integer('AUTH_CHALLENGE_TTL_SECONDS', 600, 1, 600) * 1000,
     transactionOptions: {
       maxWait: integer('AUTH_TRANSACTION_MAX_WAIT_MS', 10000, 1, 60000),
       timeout: integer('AUTH_TRANSACTION_TIMEOUT_MS', 15000, 1, 60000)
-    },
-    jwtSecret: env.API_JWT_SECRET,
-    codeSecret: env.AUTH_CODE_HMAC_SECRET,
-    replayKey: env.AUTH_REFRESH_REPLAY_KEY,
-    resendApiKey: env.RESEND_API_KEY,
-    resendFrom: env.RESEND_FROM
+    }
   };
 }

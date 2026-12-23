@@ -16,7 +16,7 @@ function Status([string]$uri, [string]$method, [string]$json = '') {
   catch { if ($_.Exception.Response) { return [int]$_.Exception.Response.StatusCode }; throw }
 }
 Check ((Status "$backend/api/auth/me" 'GET') -eq 401) 'anonymous protected route'
-Check ((Status "$backend/api/auth/login" 'POST' '{}') -eq 401) 'login route reachable'
-Check ((Status "$backend/api/auth/verify-email" 'POST' '{}') -eq 400) 'verification route reachable'
+Check ((Status "$backend/api/auth/bootstrap" 'POST' '{}') -eq 401) 'anonymous bootstrap denied'
+Check ((Status "$backend/api/auth/login" 'POST' '{}') -eq 404) 'legacy login retired'
 $siteResponse = Invoke-WebRequest -UseBasicParsing -Uri $site -MaximumRedirection 0
 Check ($siteResponse.StatusCode -eq 200) 'website reachable'

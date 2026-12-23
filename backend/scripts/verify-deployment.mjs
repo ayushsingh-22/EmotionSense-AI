@@ -16,7 +16,6 @@
  * Run it (a) against the backend BEFORE cutting traffic assumptions, and (b)
  * any time you suspect a rollback landed on the old build.
  */
-import { SignJWT } from 'jose';
 import { randomUUID } from 'node:crypto';
 
 const arg = (name) => {
@@ -78,13 +77,10 @@ for (const [method, path] of anon) {
   check(`anonymous ${method} ${path.split('?')[0].replace(U, ':id')} -> 401`, r.status === 401, `status ${r.status}`);
 }
 
-// 3. Forged / wrong-secret token must be rejected.
-const forged = await new SignJWT({ sid: randomUUID() })
-  .setProtectedHeader({ alg: 'HS256' }).setSubject(U).setIssuer('mindhaven-auth').setAudience('mindhaven-api').setJti(randomUUID())
-  .setIssuedAt().setExpirationTime('5m')
-  .sign(new TextEncoder().encode(`forged-${randomUUID()}-${randomUUID()}`));
-const f = await call(`${BACKEND}/api/chat/sessions`, { headers: { Authorization: `Bearer ${forged}` } });
-check('forged token (wrong secret) -> 401', f.status === 401, `status ${f.status}`);
+// 3. Malformed bearer credentials must be rejected.
+const malformed = randomUUID();
+const f = await call(`${BACKEND}/api/chat/sessions`, { headers: { Authorization: `Bearer ${malformed}` } });
+check('malformed bearer -> 401', f.status === 401, `status ${f.status}`);
 
 // 4. CORS + headers.
 const evil = await call(`${BACKEND}/api/chat/sessions`, {
@@ -103,11 +99,11 @@ if (ORIGIN) {
 check('security headers (nosniff, no x-powered-by)',
   health.headers.get('x-content-type-options') === 'nosniff' && !health.headers.get('x-powered-by'));
 
-// 5. Frontend session endpoint.
+// 5. Frontend Firebase action page.
 if (FRONTEND) {
   console.log(`\nFrontend: ${FRONTEND}\n`);
-  const c = await call(`${FRONTEND}/api/auth/csrf`);
-  check('frontend NextAuth reachable (/api/auth/csrf)', c.status === 200, `status ${c.status}`);
+  const c = await call(`${FRONTEND}/auth/action`);
+  check('frontend action page reachable (/auth/action)', c.status === 200, `status ${c.status}`);
 }
 
 console.log(`\n${failed === 0 ? 'ALL CHECKS PASSED' : `${failed} CHECK(S) FAILED`}`);

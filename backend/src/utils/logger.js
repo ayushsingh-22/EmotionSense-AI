@@ -7,9 +7,7 @@ const allowedCodes = new Set([
   'auth/insufficient-permission', 'auth/internal-error', 'auth/invalid-credential', 'auth/project-not-found',
   'app/invalid-credential', 'app/network-error', 'PRISMA_VALIDATION', 'UNCLASSIFIED',
   'UNAUTHENTICATED', 'RATE_LIMITED', 'VALIDATION_FAILED', 'EXPORT_TOO_LARGE', 'P1001', 'P1008', 'P2002', 'P2024', 'P2028',
-  // POST /api/auth/register validation codes (contracts/auth-register.json)
-  'PASSWORD_TOO_SHORT', 'PASSWORD_TOO_LONG', 'NAME_TOO_LONG', 'ADULT_CONFIRMATION_REQUIRED', 'INVALID_EMAIL',
-  // Email delivery outcomes (auth OTP mail)
+  // Emergency email delivery outcomes
   'EMAIL_NOT_CONFIGURED', 'EMAIL_AUTH_INVALID', 'EMAIL_AUTH_UNAVAILABLE', 'EMAIL_REJECTED', 'EMAIL_RATE_LIMITED', 'EMAIL_TIMEOUT', 'EMAIL_NETWORK_ERROR', 'EMAIL_DELIVERY_FAILED'
 ]);
 const allowedProviderCodes = new Set(['tls_certificate_error','provider_network_error','rate_limit_exceeded','invalid_api_key','invalid_request_error','model_decommissioned','model_not_found','insufficient_quota','authentication_error','permission_error','server_error','rate_limit_error']);
@@ -19,7 +17,7 @@ const allowedEvents = new Set([
   'gmail refresh token invalid', 'email configuration incomplete',
   'data export completed', 'data export denied', 'data export too large', 'data export rate limited', 'data export failed',
   'recommendation run created', 'recommendation selected', 'recommendation history cleared', 'recommendation retention purge',
-  'http request', 'auth register rejected', 'auth password minimum mismatch', 'auth email sent', 'auth email delivery failed',
+  'http request',
   'email provider check', 'emergency alert delivery failed'
 ]);
 const allowedMethods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD']);

@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { PasswordChecklist } from '@/components/auth/PasswordChecklist';
 import { validateNewPassword, PASSWORD_MIN_LENGTH, NAME_MAX_LENGTH } from '@/lib/passwordPolicy';
-import { REGISTER_ERROR_MESSAGES } from '@/lib/registerContract';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
@@ -43,12 +42,12 @@ export default function SignUpPage() {
     }
 
     if ([...fullName].length > NAME_MAX_LENGTH) {
-      setError(REGISTER_ERROR_MESSAGES.NAME_TOO_LONG);
+      setError('Name must be 100 characters or fewer.');
       return;
     }
 
     if (!isAdult) {
-      setError(REGISTER_ERROR_MESSAGES.ADULT_CONFIRMATION_REQUIRED);
+      setError('Please confirm that you are 18 or older.');
       return;
     }
 

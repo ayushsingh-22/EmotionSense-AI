@@ -14,7 +14,7 @@ const lib = p => { const exports = {}; vm.runInNewContext(transpile(p), { export
 test('signup page shows every password rule before submit, unticked, with the 12-character minimum', () => {
   const el = (tag) => ({ children, ...props }) => React.createElement(tag, props, children);
   const mocks = {
-    '@/lib/passwordPolicy': policy, '@/lib/registerContract': lib('../lib/registerContract.ts'),
+    '@/lib/passwordPolicy': policy,
     'next/link': el('a'), 'next/navigation': { useRouter: () => ({ push() {} }) },
     'lucide-react': { Eye: el('i'), EyeOff: el('i'), Activity: el('i') },
     '@/contexts/AuthContext': { useAuth: () => ({ signUp: async () => ({}), user: null }) },

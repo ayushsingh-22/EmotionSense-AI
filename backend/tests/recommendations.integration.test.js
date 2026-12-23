@@ -25,8 +25,8 @@ const consent = (userId, granted) => prisma.$executeRaw`INSERT INTO user_consent
 before(async () => {
   await assertSafeTestDatabase(prisma); ready = true;
   process.env.PUBLIC_MEDIA_BASE_URL = 'https://site.invalid/media/';
-  a = await prisma.user.create({ data: { email: prefix + randomUUID() + suffix, passwordHash: '!' } });
-  b = await prisma.user.create({ data: { email: prefix + randomUUID() + suffix, passwordHash: '!' } });
+  a = await prisma.user.create({ data: { email: prefix + randomUUID() + suffix } });
+  b = await prisma.user.create({ data: { email: prefix + randomUUID() + suffix } });
   tokenA = await fixtureToken(prisma, a.id);
   tokenB = await fixtureToken(prisma, b.id);
   const published = await prisma.contentItem.count({ where: { status: 'published', durationSeconds: { gte: 60 } } });
@@ -137,7 +137,7 @@ test('retention purge (scoped to this test\'s users): basic > 30 days and person
 });
 
 test('account deletion cascades runs and items', async () => {
-  const extra = await prisma.user.create({ data: { email: prefix + randomUUID() + suffix, passwordHash: '!' } });
+  const extra = await prisma.user.create({ data: { email: prefix + randomUUID() + suffix } });
   const token = await fixtureToken(prisma, extra.id);
   const run = (await as(appFresh(), token).post('/api/me/recommendations', { feeling: 'sad' })).body.data;
   assert.ok(await prisma.recommendationItem.count({ where: { recommendationRunId: run.runId } }) > 0);

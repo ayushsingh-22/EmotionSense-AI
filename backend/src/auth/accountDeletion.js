@@ -1,7 +1,7 @@
 import { lockConsent } from '../wellbeing/consents.js';
 import safeLog from '../utils/logger.js';
 
-// Shared with legacy deletion until F5. Always lock in this order.
+// Always lock in this order.
 export async function deleteUserData(tx, id, predicate) {
   for (const key of ['auth-user:' + id, 'emergency-contact:' + id]) {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;

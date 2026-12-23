@@ -19,7 +19,7 @@ test('retired backend providers are absent and Groq compatibility paths remain v
 
 test('deployment reference covers environment reads and rate limit settings', () => {
   const names = new Set();
-  for (const file of [...files, 'frontend/playwright.config.ts', 'frontend/tests/auth-abuse.e2e.mjs']) {
+  for (const file of [...files, 'frontend/playwright.config.ts']) {
     for (const match of read(file).matchAll(/\benv(?:\.|:|\[['"])([A-Z][A-Z_0-9]+)|(?:num|integer)\('([A-Z_0-9]+)'/g)) {
       names.add(match[1] || match[2]);
     }

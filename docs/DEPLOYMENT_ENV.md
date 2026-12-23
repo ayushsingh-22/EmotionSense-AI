@@ -2,7 +2,7 @@
 
 ## Firebase identity transition (F1, do not deploy until cutover)
 
-Node 22 or later is required. Set FIREBASE_PROJECT_ID and secret FIREBASE_SERVICE_ACCOUNT_JSON (standard base64 of the entire service account JSON) on the backend only. See [the migration plan](FIREBASE_AUTH_PLAN.md) for the operator procedure. Keep API_JWT_SECRET for signed pagination. Legacy credential handlers remain mounted behind the Firebase router and are unreachable in normal service mode.
+Node 22 or later is required. Set FIREBASE_PROJECT_ID and secret FIREBASE_SERVICE_ACCOUNT_JSON (standard base64 of the entire service account JSON) on the backend only. See [the migration plan](FIREBASE_AUTH_PLAN.md) for the operator procedure. Keep API_JWT_SECRET for signed pagination. Only Firebase identity routes are mounted.
 
 FIREBASE_AUTH_EMULATOR_HOST and GCLOUD_PROJECT are isolated test settings. The development integration runner starts an ephemeral loopback Auth emulator and sets these automatically. Never set emulator variables, GOOGLE_APPLICATION_CREDENTIALS or FIREBASE_CONFIG for this service in deployment. Never set service credentials during tests.
 
@@ -34,9 +34,7 @@ Its development demo also imports the recommendation safety policy.
 | `NODE_ENV` | production; production security and scheduler mode |
 | `DATABASE_URL` | SECRET; pooled PostgreSQL connection, e.g. `postgresql://<pooled-host>/<database>`; backend queries |
 | `DIRECT_URL` | SECRET; direct PostgreSQL connection, e.g. `postgresql://<direct-host>/<database>`; migrations and journal lock |
-| `API_JWT_SECRET` | SECRET; fresh random >= 32 bytes; signed pagination and transitional legacy JWT signing |
-| `AUTH_CODE_HMAC_SECRET` | SECRET; fresh random >= 32 bytes, distinct from other secrets; code HMAC |
-| `AUTH_REFRESH_REPLAY_KEY` | SECRET; fresh random 32-byte key encoded as 64 hex characters; refresh retry encryption |
+| `API_JWT_SECRET` | SECRET; fresh random >= 32 bytes; signed pagination |
 | `CRON_SECRET` | SECRET; fresh random secret; external nightly trigger and cron endpoints |
 | `CORS_ORIGIN` | comma-separated HTTPS website origins, e.g. `https://<site-host>`; browser API calls |
 | `API_BASE_URL` | public HTTPS backend origin, e.g. `https://<backend-host>`; generated voice-audio URLs |
@@ -47,7 +45,7 @@ Its development demo also imports the recommendation safety policy.
 
 ## Email provider
 
-Production defaults to `EMAIL_PROVIDER=gmail`. The Gmail adapter is used for verification, password reset and emergency alerts. Configuration is validated without making a network call during startup.
+Production defaults to `EMAIL_PROVIDER=gmail`. Firebase handles verification and password resets. The Gmail adapter delivers emergency alerts. Configuration is validated without making a network call during startup.
 
 | Name | Status / format |
 | --- | --- |
@@ -81,10 +79,6 @@ Leave each variable unset to use the default shown. Keyword lists are comma-sepa
 | Name | Default |
 | --- | --- |
 | `ALLOWED_AUDIO_FORMATS` | wav,mp3,ogg,webm (comma-separated) |
-| `AUTH_ACCESS_TTL_SECONDS` | 900 seconds |
-| `AUTH_BCRYPT_COST` | 12 |
-| `AUTH_CHALLENGE_TTL_SECONDS` | 600 seconds |
-| `AUTH_PASSWORD_MIN_LENGTH` | 12 Unicode code points; bcrypt maximum 72 UTF-8 bytes |
 | `AUTH_TRANSACTION_MAX_WAIT_MS` | 10000 ms |
 | `AUTH_TRANSACTION_TIMEOUT_MS` | 15000 ms |
 | `BILSTM_LABELS` | angry,disgust,fear,happy,neutral,sad (comma-separated) |
@@ -155,12 +149,11 @@ Leave each variable unset to use the default shown. Keyword lists are comma-sepa
 | `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID` | Firebase web app configuration, available at build time |
 | `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | Remaining public web app config fields. No messaging or storage SDK is initialized. |
 
-The website no longer reads NEXTAUTH_URL or NEXTAUTH_SECRET to authenticate. AUTH_RL_LOGIN_IP_PER_15MIN, AUTH_RL_LOGIN_ACCOUNT_PER_15MIN, AUTH_RL_REGISTER_IP_PER_HOUR and AUTH_RL_REGISTER_EMAIL_PER_HOUR belong to the retired bridge. Keep legacy deployment settings until coordinated cutover and rollback review.
 
 ## Must be off or absent in production
 
 - Render: `EXPOSE_ERROR_DETAILS` unset or `false`; set `NODE_ENV=production`.
-- On Vercel omit NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL and AUTH_TEST_FORCE_REFRESH. Keep NODE_ENV set to production.
+- On Vercel omit NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL. Keep NODE_ENV set to production.
 
 ## Render proxy trust
 
@@ -184,8 +177,7 @@ The protected `GET /api/internal/client-ip` endpoint accepts the same `CRON_SECR
 - `PLAYWRIGHT_CHROMIUM_PATH` optionally selects the browser executable for local checks.
 - `MINDHAVEN_FREEZE_DIR` enables the route capture suite and selects its local output directory.
 - `PLAYWRIGHT_REDESIGN_SCREENSHOT_DIR`, `PLAYWRIGHT_SCREENSHOT_DIR` and `PLAYWRIGHT_TALK_SCREENSHOT_DIR` optionally save browser test images.
-- `RUN_AUTH_DB_TESTS` and `RUN_COLD_AUTH_PROBE` opt into guarded development tests. Leave both unset on deployed services.
+- `RUN_AUTH_DB_TESTS` opts into guarded development tests. Leave it unset on deployed services.
 - `PUBLIC_LABEL` and `TEST_PROVIDER_API_KEY` are test fixtures for redaction checks. No deployment configuration is required.
-- `BASE` selects the local frontend origin for the authentication abuse test.
 - `TEMP` and `NODE_EXTRA_CA_CERTS` are used by the Windows development launcher for the temporary certificate bundle.
 - `CI` makes the repository hygiene test require a Git checkout on a continuous integration runner.

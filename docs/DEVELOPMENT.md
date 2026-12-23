@@ -23,7 +23,7 @@ Production is never used for testing. Integration tests may create and clean up 
 
    This starts the Firebase CLI package's Auth emulator on a temporary loopback port for project `demo-mindhaven`. It runs the guarded suites serially, hides sensitive failure payloads and discards emulator accounts on exit. Run `npm run test:integration -- --firebase-only` for the identity, emergency contact and voice tests. Use an isolated shell without Admin credentials. The runner relies on the Auth server bundled in the locked firebase-tools version. Recheck this entry point when upgrading.
 
-   The normal server requires Firebase. POST /api/auth/bootstrap accepts a verified password-provider bearer token, name and boolean isAdult. GET /api/auth/me resolves the verified Neon profile. Existing incomplete profiles receive PROFILE_REQUIRED. Missing or invalid credentials return 401, verification or profile gates return 403 and dependency outages return 503. Legacy login and account handlers stay mounted behind a closed gate through F5. Only isolated tests invoke the old router for session regression and pre-F3 deletion coverage. Export and deletion require a recent Firebase password sign-in. Do not deploy partial migration phases.
+   The normal server requires Firebase. POST /api/auth/bootstrap accepts a verified password-provider bearer token, name and boolean isAdult. GET /api/auth/me resolves the verified Neon profile. Existing incomplete profiles receive PROFILE_REQUIRED. Missing or invalid credentials return 401, verification or profile gates return 403 and dependency outages return 503. Legacy password, OTP and session endpoints have been removed. Export and deletion require a recent Firebase password sign-in. Do not deploy partial migration phases.
 
 ### Firebase website verification
 
@@ -35,11 +35,9 @@ The browser reauthenticates with Firebase and obtains a fresh token. The API req
 
 Deletion locks the Firebase UID, then reuses the user, emergency-contact and consent locks. The queue insert commits with the Neon cascade. The backend first tries the provider immediately and returns 200 after confirmation or 202 while pending. The running service checks for due jobs at startup and every minute. Each pass processes at most 20. Claims are conditional and backoff grows from one minute to one hour. A sleeping instance resumes on wake. Check aggregate pending count and oldest job age if warnings persist. Resolve provider permission or availability failures without deleting the marker or reassigning a UID. Never log raw job rows.
 
-### Development import rehearsal
+### Database migration history
 
-From backend use a separate, isolated local Auth emulator with no public traffic. Set NODE_ENV to development, FIREBASE_PROJECT_ID to demo-mindhaven and FIREBASE_AUTH_EMULATOR_HOST to the numeric loopback host and port without a scheme. Leave FIREBASE_SERVICE_ACCOUNT_JSON unset. The CLI reads only the database settings above from .env.test. Run `node scripts/firebase-import.mjs` for counts only. Resolve conflicts or invalid hashes before any write. The emulator alone cannot prove live bcrypt sign-in compatibility.
-
-Only `node scripts/firebase-import.mjs --apply` writes mappings for eligible development users. This sends credentials in hashed form to the local emulator and persists UID mappings in Neon. Do not target ordinary development accounts with a disposable emulator. Use the automated synthetic rehearsal for repeatable tests. Retain emulator state for any explicitly authorized manual import. Never reuse this script for production.
+The one-time credential importer was retired in F5. The proposed removal SQL stays outside Prisma migration discovery until approved.
 
 The development branch was created schema-only and its six existing migrations were baselined on 3 November 2026 with `prisma migrate resolve --applied` against its direct connection. `prisma migrate status` reports up to date. A development URL-to-datamodel diff reports only the known 11 `gen_random_uuid()::text` default-expression normalization differences; do not apply that drift output. For any new schema-only clone, verify its schema against each migration before baselining its history; do not repeat resolve on already-baselined migrations.
 

@@ -5,10 +5,8 @@ import request from 'supertest';
 import db from '../src/lib/prisma.js';
 import { assertSafeTestDatabase } from './devDbGuard.js';
 import { emulatorUser } from './firebaseFixture.js';
-import { firebaseAuth, importedUid } from '../src/auth/firebase.js';
+import { firebaseAuth } from '../src/auth/firebase.js';
 import { buildApp } from '../src/server.js';
-import { importDevelopmentUsers } from '../scripts/firebase-import.mjs';
-import { createPasswordService } from '../src/auth/passwordService.js';
 import { finishDeletion, eraseAccount } from '../src/auth/accountDeletion.js';
 import { createFirebaseIdentity } from '../src/auth/firebaseIdentity.js';
 import express from 'express';
@@ -56,11 +54,14 @@ test('verified registration, adult gate, race and UUID ownership', async () => {
   const rows = await db.user.findMany({ where: { firebaseUid: uid } });
   assert.equal(rows.length, 1);
   assert.ok(responses.every(r => r.body.user.id === rows[0].id && !r.text.includes(uid)));
-  assert.ok(rows[0].passwordHash === null);
+  assert.equal(Object.hasOwn(rows[0], 'passwordHash'), false);
   await me(token).expect(200);
   await request(app).get('/api/profile').set('Authorization', 'Bearer ' + token)
     .query({ userId: randomUUID() }).expect(403);
-  await request(app).post('/api/auth/refresh').send({}).expect(404);
+  await request(app).post('/api/auth/bootstrap').send({payload: 'x'.repeat(9000)}).expect(413).expect('Cache-Control', /no-store/);
+  for (const path of ['register', 'login', 'refresh', 'forgot-password', 'reset-password', 'verify-email']) {
+    await request(app).post('/api/auth/' + path).send({}).expect(404);
+  }
 });
 
 test('a verified email match with an unrelated UID cannot claim existing data', async () => {
@@ -85,34 +86,6 @@ test('invalid audience, issuer, time bounds and revocation fail closed', async (
   await firebaseAuth().revokeRefreshTokens(uid);
   await me(token).expect(401);
   await request(app).post('/api/me/export').set('Authorization', 'Bearer ' + token).send({}).expect(401);
-});
-
-test('import previews, preserves verification, resumes and never overwrites collisions', async () => {
-  const passwordHash = await createPasswordService({ cost: 4, minLength: 12 }).hash(randomUUID());
-  const existing = await db.user.create({ data: {
-    email: email(), emailVerifiedAt: new Date(), passwordHash, fullName: 'Imported'
-  } });
-  const missing = await db.user.create({ data: { email: email() } });
-  const collision = await db.user.create({ data: { email: email() } });
-  await emulatorUser(collision.email);
-  const ids = [existing.id, missing.id, collision.id];
-  const preview = await importDevelopmentUsers(db, { ids });
-  assert.deepEqual([preview.eligible, preview.conflicts, preview.missing], [2, 1, 2]);
-  assert.equal(await db.user.count({ where: { id: { in: ids }, firebaseUid: null } }), 3);
-  const applied = await importDevelopmentUsers(db, { ids, apply: true });
-  assert.equal(applied.imported, 2);
-  const imported = (await firebaseAuth().listUsers()).users.find(user => user.uid === importedUid(existing.id));
-  assert.ok(imported?.passwordHash && Buffer.from(imported.passwordHash, 'base64url').equals(Buffer.from(passwordHash)));
-  for (const row of [existing, missing]) {
-    const account = await firebaseAuth().getUser(importedUid(row.id));
-    assert.equal(account.emailVerified, !!row.emailVerifiedAt);
-    assert.ok(account.email === row.email);
-  }
-  await db.user.updateMany({ where: { id: { in: ids } }, data: { firebaseUid: null } });
-  const linked = await bootstrap(db, { uid: importedUid(existing.id), email: existing.email }, {}, undefined, firebaseAuth());
-  assert.ok(linked.id === existing.id);
-  const retry = await importDevelopmentUsers(db, { ids, apply: true });
-  assert.deepEqual([retry.recovered, retry.mapped, retry.imported, retry.conflicts], [1, 1, 0, 1]);
 });
 
 test('logout-all revokes two emulator devices and permits a fresh login', async () => {

@@ -152,7 +152,6 @@ export function createFirebaseIdentity({ db, auth, transactionOptions }) {
       return res.status(result === 'pending' ? 202 : 200).json({ success: true, pending: result === 'pending' });
     } catch { return unavailable(res); }
   });
-  // Keep the legacy router mounted for isolated regression tests until F5.
   router.use((_req, res) => reject(res, 404, 'NOT_FOUND'));
   return { router, requireAuth, accountMetadata };
 }

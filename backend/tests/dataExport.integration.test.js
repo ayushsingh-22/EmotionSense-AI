@@ -8,8 +8,6 @@ import express from 'express';
 import request from 'supertest';
 import prisma from '../src/lib/prisma.js';
 import { assertSafeTestDatabase } from './devDbGuard.js';
-import { createAuthServices } from '../src/auth/index.js';
-import { createFakeEmail } from '../src/auth/emailService.js';
 import { createFirebaseIdentity } from '../src/auth/firebaseIdentity.js';
 import { firebaseAuth } from '../src/auth/firebase.js';
 import { createExportRouter } from '../src/routes/exportRoutes.js';
@@ -19,8 +17,7 @@ import { cleanAndAssertNoLeftovers } from './syntheticCleanup.js';
 const prefix = 'export-test-', suffix = '@example.invalid';
 const PASSWORD = 'synthetic-export-password-a', PASSWORD_B = 'synthetic-export-password-b';
 let ready = false, a, b, empty, tokenA, tokenB, tokenEmpty, contentId;
-const services = createAuthServices({ prisma }); services.email = createFakeEmail();
-const auth = createFirebaseIdentity({ db: prisma, auth: firebaseAuth(), transactionOptions: services.transactionOptions });
+const auth = createFirebaseIdentity({ db: prisma, auth: firebaseAuth() });
 const appWith = opts => {
   const app = express(); app.use(express.json());
   app.use('/api/me/export', auth.requireAuth, createExportRouter({ db: prisma, accountMetadata: auth.accountMetadata, log: { info() {} }, ...opts }));
@@ -55,19 +52,15 @@ async function seed(user, tag) {
 before(async () => {
   await assertSafeTestDatabase(prisma); ready = true;
   await prisma.user.deleteMany({ where: { email: { startsWith: prefix, endsWith: suffix } } });
-  a = await prisma.user.create({ data: { email: prefix + randomUUID() + suffix, fullName: 'Synthetic A', passwordHash: await services.passwords.hash(PASSWORD) } });
-  b = await prisma.user.create({ data: { email: prefix + randomUUID() + suffix, fullName: 'Synthetic B', passwordHash: await services.passwords.hash(PASSWORD_B) } });
-  empty = await prisma.user.create({ data: { email: prefix + randomUUID() + suffix, passwordHash: await services.passwords.hash(PASSWORD) } });
+  a = await prisma.user.create({ data: { email: prefix + randomUUID() + suffix, fullName: 'Synthetic A' } });
+  b = await prisma.user.create({ data: { email: prefix + randomUUID() + suffix, fullName: 'Synthetic B' } });
+  empty = await prisma.user.create({ data: { email: prefix + randomUUID() + suffix } });
   contentId = randomUUID();
   await prisma.contentItem.create({ data: { id: contentId, title: 'Export fixture', contentType: 'breathing', language: 'en', status: 'published' } });
   await seed(a, 'A'); await seed(b, 'B');
-  await services.challenges.issue({ userId: a.id, purpose: 'reset_password' });
   tokenA = await fixtureToken(prisma, a.id);
-  await services.sessions.create({ userId: a.id, deviceLabel: 'A-DEVICE' });
   tokenB = await fixtureToken(prisma, b.id);
-  await services.sessions.create({ userId: b.id, deviceLabel: 'B-DEVICE' });
   tokenEmpty = await fixtureToken(prisma, empty.id);
-  await services.sessions.create({ userId: empty.id });
 });
 
 // Cleanup runs even if seeding failed halfway (node:test runs after() when before() throws).
@@ -111,7 +104,7 @@ test('export contains all of A\'s sections and nothing of B\'s', async () => {
   assert.equal(doc.recommendations[0].items[0].contentItemId, contentId);
   assert.equal(doc.recommendations[0].items[0].activitySessionId, doc.activitySessions[0].id);
   assert.equal(doc.generatedJournals.emotionFlowSegments[0].summary, 'A-FLOW');
-  assert.deepEqual(doc.authChallenges.map(row => row.purpose), ['reset_password']);
+  assert.equal(doc.authChallenges, undefined);
   assert.equal(doc.loginSessions, undefined);
   assert.deepEqual(Object.keys(doc.firebaseAccount).sort(), ['createdAt', 'lastSignInAt']);
   assert.ok(Number.isFinite(Date.parse(doc.firebaseAccount.createdAt)));
@@ -147,9 +140,7 @@ test('excluded fields never appear (key and value search)', async () => {
   for (const banned of ['passwordhash', 'password', 'tokenhash', 'token', 'refreshtoken', 'codehash', 'replayciphertext', 'familyid', 'userid', 'apikey', 'audiourl', 'emergencycontactid', 'messageexcerpt', 'messagetext'])
     assert.ok(!keys.includes(banned), `key ${banned} present`);
   assert.deepEqual(findForbiddenKeys(doc), []);
-  const user = await prisma.user.findUnique({ where: { id: a.id }, select: { passwordHash: true } });
-  const sessions = await prisma.authSession.findMany({ where: { userId: a.id }, select: { tokenHash: true, familyId: true } });
-  for (const v of [user.passwordHash, tokenA, ...sessions.flatMap(s => [s.tokenHash, s.familyId]), 'MUST-NOT-EXPORT', 'A-EXCERPT', 'A-SAFETY-TEXT'])
+  for (const v of [tokenA, 'MUST-NOT-EXPORT', 'A-EXCERPT', 'A-SAFETY-TEXT'])
     assert.ok(!r.text.includes(v), 'excluded value present');
 });
 
@@ -202,7 +193,7 @@ test('Firebase-confirmed deletion clears every user-linked table and preserves t
   const remove = body => request(app).delete('/auth/account').set('Authorization', 'Bearer ' + tokenA).send(body);
   assert.equal((await remove({ userId: b.id })).status, 400);
   const before = await counts();
-  assert.equal(Object.keys(before).length, 21);
+  assert.equal(Object.keys(before).length, 19);
   for (const [table, n] of Object.entries(before)) assert.ok(n > 0, table + ' was not seeded');
   assert.equal((await remove({})).status, 200);
   await assert.rejects(firebaseAuth().getUser(uid), e => e.code === 'auth/user-not-found');

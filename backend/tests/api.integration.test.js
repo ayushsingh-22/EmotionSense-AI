@@ -40,7 +40,7 @@ let A; let B; let tokA; let tokB; let sessionB; let activityB;
 const mintToken = async userId => {
   if(!dbApproved) throw new Error('Database guard must pass before creating test sessions');
   let user=await prisma.user.findUnique({where:{id:userId}});
-  if(!user) user=await prisma.user.create({data:{id:userId,email:`${PREFIX}${randomUUID()}@example.invalid`,passwordHash:'!'}});
+  if(!user) user=await prisma.user.create({data:{id:userId,email:`${PREFIX}${randomUUID()}@example.invalid`}});
   return await fixtureToken(prisma, user.id);
 };
 
@@ -65,7 +65,7 @@ const seed = async () => {
   await assertSafeTestDatabase();
   await cleanup(); // sweep leftovers of any previously crashed run (same strict email pattern)
   const mk = (tag) => prisma.user.create({
-    data: { email: `${PREFIX}${tag}-${randomUUID()}@example.invalid`, passwordHash: '!', fullName: `Phase2A ${tag}` }
+    data: { email: `${PREFIX}${tag}-${randomUUID()}@example.invalid`, fullName: `Phase2A ${tag}` }
   });
   A = await mk('a');
   B = await mk('b');
