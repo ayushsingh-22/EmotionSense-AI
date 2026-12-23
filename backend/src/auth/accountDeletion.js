@@ -1,7 +1,7 @@
 import { lockConsent } from '../wellbeing/consents.js';
 import safeLog from '../utils/logger.js';
 
-// Shared with legacy deletion until F5. Always lock in this order.
+// Always lock in this order.
 export async function deleteUserData(tx, id, predicate) {
   for (const key of ['auth-user:' + id, 'emergency-contact:' + id]) {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
@@ -61,7 +61,7 @@ export function startDeletionWorker(db, auth) {
         select: { firebaseUid: true }, orderBy: { nextAttemptAt: 'asc' }, take: 20
       });
       for (const job of jobs) await finishDeletion(db, auth, job.firebaseUid);
-    } catch { safeLog.warn('Account deletion retry queue unavailable'); }
+    } catch (err) { safeLog.warn({ event: 'auth deletion queue unavailable', code: err?.code, name: err?.name }); }
     finally { busy = false; }
   }
   void drain();

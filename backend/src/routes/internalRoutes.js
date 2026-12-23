@@ -7,7 +7,7 @@ import { checkEmailProvider, logEmailProviderCheck } from '../auth/emailHealth.j
 
 /**
  * Internal, CRON_SECRET-protected endpoints (constant-time comparison in requireCronSecret).
- * `email` is the auth email adapter; without one, email-health reports EMAIL_NOT_CONFIGURED.
+ * `email` is the emergency email adapter; without one, email-health reports EMAIL_NOT_CONFIGURED.
  */
 export function createInternalRouter(scheduler = cronScheduler, { email, emailCheckTimeoutMs } = {}) {
   const router = express.Router();

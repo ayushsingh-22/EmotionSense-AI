@@ -17,7 +17,7 @@ test('contact create and replacement apply alert choice atomically in the develo
   try {
     await assertSafeTestDatabase(prisma);
     await assert.rejects(runTransaction(async tx => {
-      await tx.user.create({ data: { id: userId, email: randomUUID() + '@example.invalid', passwordHash: '!' } });
+      await tx.user.create({ data: { id: userId, email: randomUUID() + '@example.invalid' } });
       const token = await fixtureToken(tx, userId);
       const app = express();
       app.use(express.json(), fixtureAuth(tx), bindUserId);

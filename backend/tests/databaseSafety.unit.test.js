@@ -29,7 +29,7 @@ for(const [name,identity] of [
   ['incomplete server identity',{}]
 ])test(`test database guard rejects a wrong ${name}`,async()=>assert.rejects(assertSafeTestDatabase(fake(identity),validEnv())));
 
-for(const file of ['api.integration.test.js','backendAuth.integration.test.js']) test(`${file} cleanup is guarded and limited to synthetic users`,()=>{
+for(const file of ['api.integration.test.js']) test(`${file} cleanup is guarded and limited to synthetic users`,()=>{
   const source=fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),file),'utf8');
   assert.match(source,/deleteMany\(\{\s*where:\s*\{\s*email:\s*\{\s*startsWith:/);
   assert.match(source,/endsWith:\s*(?:suffix|'@example\.invalid')/);

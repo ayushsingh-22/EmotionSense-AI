@@ -1,16 +1,14 @@
 /**
  * Password policy for all new passwords.
  *
- * Existing accounts are never re-validated: login simply bcrypt-compares whatever
- * the user typed against the stored hash, so shorter legacy passwords keep working.
+ * The browser checklist applies to signup, reset and change. Firebase handles login.
  *
  * Design follows NIST SP 800-63B: length over composition rules, a block-list of
  * well-known passwords, no truncation surprises, no silent trimming.
  * Pure functions (no imports) so the same file runs on the server and in the browser.
  */
-// Both applications check these shared limits against contracts/auth-register.json.
 export const PASSWORD_MIN_LENGTH = 12;
-/** bcrypt only uses the first 72 BYTES; longer input would be silently truncated. */
+/** Retain the existing checklist byte limit for password changes and registration. */
 export const PASSWORD_MAX_BYTES = 72;
 /** Longer names are rejected by the backend, never silently truncated. */
 export const NAME_MAX_LENGTH = 100;

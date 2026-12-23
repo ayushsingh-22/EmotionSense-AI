@@ -53,7 +53,7 @@ const env = {
   ...process.env, DATABASE_URL: settings.DATABASE_URL, DIRECT_URL: settings.DIRECT_URL,
   EXPECTED_NEON_BRANCH_ID: settings.EXPECTED_NEON_BRANCH_ID,
   NODE_ENV: 'test', RUN_AUTH_DB_TESTS: '1',
-  API_JWT_SECRET: randomSecret(), AUTH_CODE_HMAC_SECRET: randomSecret(), AUTH_REFRESH_REPLAY_KEY: randomSecret(),
+  API_JWT_SECRET: randomSecret(),
   GEMINI_API_KEY: '', GEMINI_API_KEY1: '', GEMINI_API_KEY2: '', GROQ_API_KEY: '',
   GOOGLE_TTS_API_KEY: '', SARVAM_API_KEY: '', MURF_API_KEY: '', HUGGINGFACE_API_KEY: '',
   RESEND_API_KEY: '', GMAIL_REFRESH_TOKEN: '', ENABLE_EMERGENCY_ALERTS: 'false'
@@ -70,7 +70,7 @@ const suites = {
 const option = process.argv[2];
 const webOnly = option === '--web-only';
 if (process.argv.length > 3 || (option && !webOnly && !Object.hasOwn(suites, option))) throw Error('Unknown test option');
-const selected = webOnly ? ['firebaseWeb'] : option ? suites[option] : [...new Set([...Object.values(suites).flat(), 'backendAuth'])];
+const selected = webOnly ? ['firebaseWeb'] : option ? suites[option] : [...new Set([...Object.values(suites).flat()])];
 const files = selected.map(name => 'tests/' + name + '.integration.' + (['voiceIsolation', 'firebaseWeb'].includes(name) ? 'mjs' : 'test.js'));
 
 // Bind an ephemeral loopback port in this process. The emulator and all of

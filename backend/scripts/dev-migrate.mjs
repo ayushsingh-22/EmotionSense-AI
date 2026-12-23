@@ -74,6 +74,19 @@ async function migrationState(client) {
 }
 
 async function verify(client) {
+  if (migration === '20261224010000_retire_neon_login') {
+    const { rows: [state] } = await client.query(`
+      SELECT to_regclass('public.auth_sessions') IS NULL
+         AND to_regclass('public.auth_challenges') IS NULL
+         AND NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid='public.users'::regclass
+                         AND attname='password_hash' AND NOT attisdropped)
+         AND EXISTS (SELECT FROM pg_attribute WHERE attrelid='public.users'::regclass
+                     AND attname='firebase_uid' AND NOT attisdropped)
+         AND to_regclass('public.users_firebase_uid_key') IS NOT NULL
+         AND to_regclass('public.firebase_deletion_jobs') IS NOT NULL AS ok`);
+    console.log((state.ok ? 'PASS' : 'FAIL') + '  Legacy login removed and Firebase mapping retained');
+    return state.ok;
+  }
   if (migration === '20261223010000_firebase_deletion_jobs') {
     const { rows } = await client.query(`
       SELECT column_name, udt_name, is_nullable, column_default

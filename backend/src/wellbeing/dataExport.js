@@ -98,10 +98,9 @@ export const README = Object.freeze({
     alerts: 'Records of emergency alerts: only when they happened and their outcome. Message excerpts and the contact\'s address are not repeated here.',
     activityLog: 'MindHaven\'s running log of your activity (chat messages, analyses and similar events) with the emotion data recorded for each, oldest first. It overlaps with the chat and emotion analysis sections.',
     recommendations: 'Activity suggestions MindHaven produced for you: the catalog items suggested, their order and reason codes, whether you picked one and the activity it started. Time of day and time available are always shown; the feeling and energy you entered appear only for suggestions made while personalised suggestions were on. Clearing your suggestion history removes these records.',
-    authChallenges: 'Email verification and password reset requests, including their purpose and timestamps. Codes are excluded.',
     firebaseAccount: 'Account creation and most recent sign-in times from Firebase Authentication.'
   },
-  notIncluded: 'For your security this file never contains your password or its stored hash, sign-in tokens or refresh tokens (only the sign-in history above), verification or reset codes, server keys, or any other person\'s account data. Copies that third-party AI, speech or email providers may have processed are held by those providers and are not part of this file.'
+  notIncluded: 'For your security this file never contains your password or its stored hash, sign-in tokens or refresh tokens, verification or reset codes, server keys, or any other person\'s account data. Copies that third-party AI, speech or email providers may have processed are held by those providers and are not part of this file.'
 });
 
 /**
@@ -227,12 +226,6 @@ export async function buildUserExport(db, userId, { maxBytes = EXPORT_MAX_BYTES,
           reasonCodes: reasonCode ? reasonCode.split('+') : [] })) };
     });
 
-    const authChallenges = await collect(tx.authChallenge, {
-      where: own,
-      select: { id: true, purpose: true, createdAt: true, expiresAt: true, consumedAt: true, invalidatedAt: true },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]
-    }, budget, ({ id, ...metadata }) => metadata);
-
     const identity = budget.add({
       createdAt: firebaseAccount?.createdAt ?? null,
       lastSignInAt: firebaseAccount?.lastSignInAt ?? null
@@ -243,7 +236,7 @@ export async function buildUserExport(db, userId, { maxBytes = EXPORT_MAX_BYTES,
       profile, preferences, consentHistory, moodCheckins, journals,
       generatedJournals: { dailySummaries, weeklySummaries, emotionFlowSegments },
       chat: { sessions }, emotionAnalyses, activitySessions, emergencyContact,
-      alerts: { alertLogs, safetyAlerts }, activityLog, recommendations, firebaseAccount: identity, authChallenges
+      alerts: { alertLogs, safetyAlerts }, activityLog, recommendations, firebaseAccount: identity
     };
   }, { isolationLevel: 'RepeatableRead', maxWait: 10000, timeout: 60000 });
 

@@ -55,3 +55,13 @@ test('approved Firebase deletion queue is additive and independent of user casca
   assert.match(bytes.toString(), /RAISE EXCEPTION[\s\S]*CREATE TABLE "firebase_deletion_jobs" \(\s*"firebase_uid" TEXT PRIMARY KEY/);
   assert.doesNotMatch(bytes.toString(), /\b(DROP|TRUNCATE|ALTER|REFERENCES|DELETE|UPDATE)\b/i);
 });
+
+test('F5 removes only the two retired tables and password hash in the guarded transaction', () => {
+  const file = path.join(migrations, '20261224010000_retire_neon_login', 'migration.sql');
+  const bytes = fs.readFileSync(file);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), 'bae297db58ce1d9d774b664948ac42a95ac5cedbfd84a6385fa027c25702ab2b');
+  assert.ok(!bytes.includes(13) && !bytes.subarray(0, 3).equals(Buffer.from([239, 187, 191])));
+  assert.doesNotMatch(bytes.toString(), /\b(CASCADE|TRUNCATE|DELETE|UPDATE)\b/i);
+  assert.match(bytes.toString(), /LOCK TABLE public\.users, public\.auth_sessions, public\.auth_challenges/);
+  assert.match(bytes.toString(), /DROP COLUMN password_hash RESTRICT;/);
+});

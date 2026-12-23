@@ -2,14 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import request from 'supertest';
-import { createPasswordService } from '../src/auth/passwordService.js';
 import { createExportRouter } from '../src/routes/exportRoutes.js';
 import { buildUserExport, sanitizeJson, findForbiddenKeys, isForbiddenKey, exportFilename, README } from '../src/wellbeing/dataExport.js';
 
-const passwords = createPasswordService({ cost: 4 });
 const PASSWORD = 'synthetic-export-password';
-const HASH = await passwords.hash(PASSWORD);
-const OTHER_HASH = await passwords.hash('other-user-password-123');
+const HASH = 'PRIVATE-A', OTHER_HASH = 'PRIVATE-B';
 const A = 'user-a', B = 'user-b';
 const at = new Date('2026-11-01T10:00:00Z');
 
@@ -39,15 +36,6 @@ function fakeDb({ empty = false, bigNote = 0 } = {}) {
     recommendationRun: empty ? [] : [
       { id: 'r1', userId: A, moodCheckinId: 'm1', rulesVersion: 'rules-v1', contextCode: null, createdAt: at, items: [{ contentItemId: 'ci1', position: 1, score: 0.5, reasonCode: 'calm', selectedAt: null }] },
       { id: 'r2', userId: B, moodCheckinId: 'm2', rulesVersion: 'B-PRIVATE-RULES', contextCode: null, createdAt: at, items: [] }],
-    authSession: [
-      { id: 'as1', userId: A, familyId: 'FAMILY-ID-VALUE', tokenHash: 'TOKEN-HASH-VALUE', replayCiphertext: 'REPLAY-VALUE', deviceLabel: 'Synthetic phone', createdAt: new Date('2026-11-20T00:00:00Z'), lastUsedAt: new Date('2026-11-20T01:00:00Z'), expiresAt: new Date('2026-12-20T00:00:00Z'), consumedAt: new Date('2026-11-21T00:00:00Z'), revokedAt: null },
-      { id: 'as2', userId: A, familyId: 'FAMILY-ID-VALUE', tokenHash: 'TOKEN-HASH-VALUE-2', replayCiphertext: null, deviceLabel: null, createdAt: new Date('2026-11-21T00:00:00Z'), lastUsedAt: new Date('2026-11-25T00:00:00Z'), expiresAt: new Date('2026-12-20T00:00:00Z'), consumedAt: null, revokedAt: null },
-      { id: 'as3', userId: A, familyId: 'FAMILY-ID-OLD', tokenHash: 'TOKEN-HASH-VALUE-3', replayCiphertext: null, deviceLabel: 'Old laptop', createdAt: new Date('2026-10-01T00:00:00Z'), lastUsedAt: null, expiresAt: new Date('2026-10-31T00:00:00Z'), consumedAt: null, revokedAt: new Date('2026-10-02T00:00:00Z') },
-      { id: 'as4', userId: B, familyId: 'FAMILY-ID-B', tokenHash: 'TOKEN-HASH-B', replayCiphertext: null, deviceLabel: 'B-PRIVATE-DEVICE', createdAt: at, lastUsedAt: null, expiresAt: new Date('2026-12-30T00:00:00Z'), consumedAt: null, revokedAt: null }],
-    authChallenge: empty ? [] : [
-      { id: 'ch1', userId: A, purpose: 'verify_email', createdAt: at, codeHash: 'CODE-HASH-VALUE' },
-      { id: 'ch2', userId: B, purpose: 'B-PRIVATE-CHALLENGE', createdAt: at }
-    ]
   };
   const matches = (row, where = {}) => Object.entries(where).every(([k, v]) => k === 'session' ? rows.chatSession.some(s => s.id === row.sessionId && s.userId === v.userId) : row[k] === v);
   const project = (row, select) => Object.fromEntries(Object.keys(select).map(k => [k, row[k] ?? null]));
@@ -121,11 +109,7 @@ test('ownership: every query is scoped to the requester and other users never ap
     assert.ok(scoped, `${c.name} query not owner-scoped`);
     if (c.name === 'message') assert.deepEqual(c.where.session, { userId: A });
   }
-  assert.deepEqual(JSON.parse(r.text).authChallenges?.map(row => row.purpose), ['verify_email']);
-  for (const c of calls.filter(c => c.name === 'authChallenge')) {
-    assert.deepEqual(Object.keys(c.select).sort(), ['consumedAt','createdAt','expiresAt','id','invalidatedAt','purpose']);
-  }
-  assert.ok(!r.text.includes('CODE-HASH-VALUE'));
+  assert.equal(JSON.parse(r.text).authChallenges, undefined);
   assert.equal(calls.some(c => c.name === 'authSession'), false);
   for (const secret of ['B-PRIVATE', 'b@example.invalid', B, 'Synthetic B', 'Asia/Kolkata']) assert.ok(!r.text.includes(secret), `leaked ${secret}`);
   assert.equal(calls.find(c => c.name === '$transaction').opts.isolationLevel, 'RepeatableRead');

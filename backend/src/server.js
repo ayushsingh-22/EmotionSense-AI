@@ -26,11 +26,11 @@ import { installLogRedaction } from './utils/logRedaction.js';
 import { randomUUID } from 'crypto';
 import { bindUserId } from './middleware/auth.js';
 import prisma from './lib/prisma.js';
-import { createAuthServices } from './auth/index.js';
+import { readAuthConfig, validateCursorKey } from './auth/authConfig.js';
+import { createEmailAdapter } from './auth/emailService.js';
 import { startDeletionWorker } from './auth/accountDeletion.js';
 import { firebaseAuth } from './auth/firebase.js';
 import { createFirebaseIdentity } from './auth/firebaseIdentity.js';
-import { createBackendAuthRouter } from './routes/backendAuthRoutes.js';
 import rateLimit from 'express-rate-limit';
 import {
   buildCors, securityHeaders, noStore, globalLimiter, authFailureLimiter,
@@ -145,19 +145,17 @@ const configureMiddleware = () => {
 /**
  * Configure API routes
  */
-const configureRoutes = (authServices, legacyFixture) => {
-  const backendAuth = createBackendAuthRouter({ prisma, services: authServices });
-  const firebase = legacyFixture ? null : createFirebaseIdentity({
-    db: prisma, auth: firebaseAuth(), transactionOptions: authServices.transactionOptions
+const configureRoutes = ({ email, transactionOptions }) => {
+  const firebase = createFirebaseIdentity({
+    db: prisma, auth: firebaseAuth(), transactionOptions
   });
-  const requireAuth = firebase ? firebase.requireAuth : backendAuth.auth;
+  const { requireAuth } = firebase;
   // Public: minimal liveness only (see healthRoutes.js).
   app.use('/api/health', healthRoutes);
   // Secret-gated, not user-facing.
   app.use('/api/cron', cronRoutes);
-  app.use('/api/internal', createInternalRouter(undefined, { email: authServices.email }));
-  if (firebase) app.use('/api/auth', firebase.router);
-  app.use('/api/auth', backendAuth.router);
+  app.use('/api/internal', createInternalRouter(undefined, { email }));
+  app.use('/api/auth', firebase.router);
 
   // Everything below requires a valid bearer token. Failed attempts are
   // rate-limited per IP before verification runs. bindUserId then pins the
@@ -170,7 +168,7 @@ const configureRoutes = (authServices, legacyFixture) => {
   app.use(['/api/profile', '/api/messages/emotion-history'], ...authed);
   app.use('/api', profileRoutes);
   // Phase 2C-6: re-authenticated data export, mounted before the general /api/me router.
-  app.use('/api/me/export', authFailureLimiter(), requireAuth, noStore, createExportRouter({ db: prisma, accountMetadata: firebase?.accountMetadata }));
+  app.use('/api/me/export', authFailureLimiter(), requireAuth, noStore, createExportRouter({ db: prisma, accountMetadata: firebase.accountMetadata }));
   app.use('/api/me', authFailureLimiter(), requireAuth, noStore, createWellbeingRouter(prisma));
   app.use('/api/content', authFailureLimiter(), requireAuth, noStore, createCatalogRouter(prisma));
   app.use('/api/response', ...authed, ...paidAi);
@@ -209,12 +207,14 @@ const configureRoutes = (authServices, legacyFixture) => {
  * beyond router imports). Exported for the automated test-suite.
  */
 let built = false;
-let services;
-export const buildApp = (authServices) => {
+let email;
+export const buildApp = () => {
   if (built) return app;
+  validateCursorKey();
   configureMiddleware();
-  services = authServices || createAuthServices({ prisma });
-  configureRoutes(services, normalizeNodeEnv() === 'test' && !!authServices);
+  email = createEmailAdapter();
+  if (!email.configured?.()) safeLog.warn({ event: 'email configuration incomplete' });
+  configureRoutes({ email, ...readAuthConfig() });
   app.use(errorHandler);
   built = true;
   return app;
@@ -243,7 +243,7 @@ const startServer = async () => {
 
     startDeletionWorker(prisma, firebaseAuth());
     // One non-blocking email provider check (OAuth refresh only, no mail sent).
-    setImmediate(() => { checkEmailProvider(services?.email).then(result => logEmailProviderCheck(result, { provider: services?.email?.provider, trigger: 'startup' })).catch(() => {}); });
+    setImmediate(() => { checkEmailProvider(email).then(result => logEmailProviderCheck(result, { provider: email?.provider, trigger: 'startup' })).catch(() => {}); });
 
     app.listen(PORT, () => {
       safeLog.log('='.repeat(50));

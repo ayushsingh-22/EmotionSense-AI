@@ -29,8 +29,6 @@ model User {
   id              String    @id @default(uuid())
   firebaseUid     String?   @unique @map("firebase_uid")
   email           String    @unique
-  // Nullable until registration provides a password hash.
-  passwordHash    String?   @map("password_hash")
   fullName        String?   @map("full_name")
   avatarUrl       String?   @map("avatar_url")
   // Set only when email ownership has been verified.
@@ -55,8 +53,6 @@ model User {
   journalEntries     JournalEntry[]
   activitySessions   ActivitySession[]
   recommendationRuns RecommendationRun[]
-  authSessions       AuthSession[]
-  authChallenges     AuthChallenge[]
 
   // Not expressible in Prisma, created in migration 20261014120000_add_auth_identities:
   //   UNIQUE INDEX users_email_lower_key ON users (lower(email))
@@ -236,7 +232,7 @@ model AlertLog {
 
 // --- Unified Wellbeing Platform V2: additive models (MindHaven merge) ---
 // Legacy models above are unchanged. New tables below are only reachable
-// through the authenticated Express/NextAuth backend, never direct DB access.
+// through the authenticated Express/Firebase backend, never direct DB access.
 
 model UserPreference {
   userId                   String   @id @map("user_id")
@@ -409,53 +405,4 @@ model RecommendationItem {
   @@unique([recommendationRunId, position])
   @@unique([recommendationRunId, contentItemId])
   @@map("recommendation_items")
-}
-
-// A refresh-token family retains consumed hashes for replay detection.
-model AuthSession {
-  id               String    @id @default(dbgenerated("gen_random_uuid()::text"))
-  userId           String    @map("user_id")
-  familyId         String    @map("family_id")
-  tokenHash        String    @unique(map: "auth_sessions_token_hash_key") @map("token_hash")
-  deviceLabel      String?   @map("device_label")
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  lastUsedAt       DateTime? @map("last_used_at") @db.Timestamptz(6)
-  firstUsedAt      DateTime? @map("first_used_at") @db.Timestamptz(6)
-  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
-  consumedAt       DateTime? @map("consumed_at") @db.Timestamptz(6)
-  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
-  replacedById     String?   @unique(map: "auth_sessions_replaced_by_id_key") @map("replaced_by_id")
-  replayCiphertext Bytes?    @map("replay_ciphertext")
-  replayExpiresAt  DateTime? @map("replay_expires_at") @db.Timestamptz(6)
-
-  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  replacement AuthSession? @relation("SessionReplacement", fields: [replacedById], references: [id], onDelete: SetNull)
-  replaces    AuthSession? @relation("SessionReplacement")
-
-  @@index([userId], map: "auth_sessions_user_id_idx")
-  @@index([familyId], map: "auth_sessions_family_id_idx")
-  @@index([expiresAt], map: "auth_sessions_expires_at_idx")
-  @@map("auth_sessions")
-}
-
-// OTP digests are HMACs, never raw verification or reset codes.
-model AuthChallenge {
-  id            String    @id @default(dbgenerated("gen_random_uuid()::text"))
-  userId        String    @map("user_id")
-  purpose       String
-  codeHash      String    @map("code_hash")
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
-  consumedAt    DateTime? @map("consumed_at") @db.Timestamptz(6)
-  invalidatedAt DateTime? @map("invalidated_at") @db.Timestamptz(6)
-  attemptCount  Int       @default(0) @map("attempt_count")
-  maxAttempts   Int       @default(5) @map("max_attempts")
-  lastSentAt    DateTime? @map("last_sent_at") @db.Timestamptz(6)
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, purpose, createdAt], map: "auth_challenges_user_purpose_created_idx")
-  @@index([expiresAt], map: "auth_challenges_expires_at_idx")
-  // Partial unique active-challenge index and CHECKs are defined in migration SQL.
-  @@map("auth_challenges")
 }

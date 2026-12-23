@@ -123,7 +123,7 @@ const config = {
   },
 
   // Auth Configuration
-  // Access JWTs are signed and verified by the backend only.
+  // The existing signing key protects pagination cursors.
   auth: {
     apiJwtSecret: process.env.API_JWT_SECRET
   },

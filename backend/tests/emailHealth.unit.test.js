@@ -99,8 +99,8 @@ test('startup check: same result shape and an "email provider check" line with t
   const { lines } = await capture(() => logEmailProviderCheck(r, { provider: 'google', trigger: 'startup' }));
   assert.deepEqual(lines[0], { level: 'error', event: 'email provider check', ok: false, provider: 'google', trigger: 'startup', code: 'EMAIL_AUTH_INVALID' });
   const server = fs.readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
-  assert.match(server, /createInternalRouter\(undefined, \{ email: authServices\.email \}\)/);
-  assert.match(server, /setImmediate\(\(\) => \{ checkEmailProvider\(services\?\.email\)\.then\(result => logEmailProviderCheck\(result, \{ provider: services\?\.email\?\.provider, trigger: 'startup' \}\)\)\.catch\(\(\) => \{\}\); \}\);\s*\n\s*app\.listen/, 'non-blocking, before listen returns');
+  assert.match(server, /createInternalRouter\(undefined, \{ email \}\)/);
+  assert.match(server, /setImmediate\(\(\) => \{ checkEmailProvider\(email\)\.then\(result => logEmailProviderCheck\(result, \{ provider: email\?\.provider, trigger: 'startup' \}\)\)\.catch\(\(\) => \{\}\); \}\);\s*\n\s*app\.listen/, 'non-blocking, before listen returns');
 });
 
 // Fake DB for the guarded emergency sender: contact + consent allow the send; records alert_log updates.

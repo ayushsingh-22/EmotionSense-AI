@@ -40,11 +40,6 @@ export function createResendEmail({ apiKey, from, fetchImpl = fetch, timeoutMs =
   };
 }
 
-export function createFakeEmail() {
-  const messages = [];
-  return { messages, async send(message) { messages.push(structuredClone(message)); return { accepted: true }; } };
-}
-
 /** Adapter construction is non-blocking; no provider calls happen at startup. */
 export function createEmailAdapter({ env = process.env, fetchImpl = fetch } = {}) {
   const provider = (env.EMAIL_PROVIDER || (String(env.NODE_ENV || '').trim().toLowerCase() === 'production' ? 'gmail' : 'resend')).trim().toLowerCase();
