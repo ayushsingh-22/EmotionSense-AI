@@ -71,3 +71,10 @@ Reproduced the reported mismatch on 4/4 signed-out loads of the running local de
 ### Render signup incident · unresolved
 
 Operator reported 503 on both GET /api/auth/me and POST /api/auth/bootstrap after applying F1 and F3. The shared checks are Admin token verification with revocation and a Neon user lookup. The existing logs do not establish the failing dependency. Added local structured diagnostics with allowlisted events, stages and codes. Responses stay generic. Reviewed for sensitive output and tested simulated provider, schema and unknown errors. Backend units 311/311, frontend units 86/86, guarded development Firebase/emergency/voice tests 12/12. Scoped users, sessions, challenges and pending jobs all zero. No production actions. Next evidence needed is the diagnostic event and code from the running backend after operator deployment. F5 remains on hold.
+
+### Production repair · database verified, login smoke pending
+
+- Subsequent report showed GET /api/auth/me 403 and POST /api/auth/bootstrap 503. Operator explicitly authorized a one-time Neon MCP production repair. Verified project fancy-union-28873755, production br-ancient-snow-b3si0kwz, endpoint ep-cold-hill-b3lffx1r and neondb against control plane and server.
+- Eight completed prior migrations. Migration 20261129120000 matched the repository SQL without its final newline. Left that historical checksum untouched. F1 already had the correct nullable text column and valid unique index. Neither Firebase migration was recorded. F3 table was absent.
+- One guarded MCP SQL transaction ran the F3 migration file and inserted the two missing Prisma history rows with repository SHA-256 checksums (F1 already present, F3 newly executed). No repeat of F1 DDL. Separate post-commit verification confirmed ten completed migrations, matching F1 and F3 schemas, zero queue entries and no login roles with users INSERT lacking queue access. No user data changes, Firebase operations or deployments.
+- Production exception ends here. Do not replay migrations. Operator must verify login/profile completion on the hosted site before closing this incident. F5 remains paused.
