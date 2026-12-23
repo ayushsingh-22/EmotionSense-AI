@@ -4,6 +4,7 @@
     "@neon/env": "^1.6.5",
     "@prisma/client": "^5.22.0",
     "@radix-ui/react-alert-dialog": "^1.1.15",
+    "firebase": "^13.5.1",
     "framer-motion": "^12.23.24",
     "react-beautiful-dnd": "^13.1.1"
   },
