@@ -50,6 +50,7 @@ test('filename uses the local calendar date', () => {
 
 test('settings section explains what is included in one sentence and offers the download', () => {
   const mod = load('../components/DataExportSettings.tsx', {
+    '@/contexts/AuthContext': { useAuth: () => ({ googleOnly: false }) },
     '@/lib/accountAuth': {}, '@/lib/demoSession': { inDemo: () => false },
     '@/lib/dataExport': lib, '@/lib/api': { api: { defaults: { baseURL: '' } }, authHeaders: async () => ({}) },
     '@/components/ui/button': { Button: ({ children, variant, ...props }) => React.createElement('button', props, children) }
@@ -60,4 +61,26 @@ test('settings section explains what is included in one sentence and offers the 
   assert.equal(lib.EXPORT_SUMMARY.split(/[.!?](\s|$)/).filter(s => s && s.trim()).length, 1, 'exactly one sentence');
   const settings = fs.readFileSync(new URL('../app/settings/page.tsx', import.meta.url), 'utf8');
   assert.match(settings, /<DataExportSettings \/>/);
+});
+
+test('Google-only export reauthenticates the same identity and refuses account swaps', async () => {
+  const identity = { email: 'fixture', emailVerified: true, providerData: [{ providerId: 'google.com' }] };
+  const auth = { currentUser: identity };
+  const calls = [];
+  const sdk = {
+    GoogleAuthProvider: class { setCustomParameters() {} },
+    browserPopupRedirectResolver: {},
+    reauthenticateWithPopup: async user => { assert.equal(user, identity); calls.push('google'); },
+    getIdToken: async (user, fresh) => { assert.equal(user, identity); assert.ok(fresh); calls.push('fresh'); }
+  };
+  const google = load('../lib/googleAuth.js', { 'firebase/auth': sdk });
+  const account = load('../lib/accountAuth.ts', {
+    'firebase/auth': sdk, './googleAuth': google,
+    './firebaseClient': { browserAuth: () => auth, unavailable: 'unavailable' }
+  });
+  await account.reauthenticatedHeaders('');
+  assert.deepEqual(calls, ['google', 'fresh']);
+  sdk.reauthenticateWithPopup = async () => { auth.currentUser = null; };
+  await assert.rejects(account.reauthenticatedHeaders(''), /unavailable/);
+  assert.equal(google.googleOnly({ providerData: [{ providerId: 'password' }] }), false);
 });

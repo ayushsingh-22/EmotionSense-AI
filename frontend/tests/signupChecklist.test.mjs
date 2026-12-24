@@ -22,12 +22,16 @@ test('signup page shows every password rule before submit, unticked, with the 12
     '@/components/ui/label': { Label: el('label') }, '@/hooks/use-toast': { useToast: () => ({ toast() {} }) },
     '@/components/ui/card': { Card: el('div'), CardContent: el('div'), CardDescription: el('p'), CardHeader: el('div'), CardTitle: el('h1') }
   };
+  const google = {};
+  vm.runInNewContext(transpile('../components/auth/GoogleButton.jsx', true), { exports: google, require: n => mocks[n] ?? require(n) });
+  mocks['@/components/auth/GoogleButton'] = google;
   const component = {};
   vm.runInNewContext(transpile('../components/auth/PasswordChecklist.tsx', true), { exports: component, require: n => mocks[n] ?? require(n) });
   mocks['@/components/auth/PasswordChecklist'] = component;
   const exports = {};
   vm.runInNewContext(transpile('../app/auth/signup/page.tsx', true), { exports, require: n => mocks[n] ?? require(n), console });
   const html = renderToStaticMarkup(React.createElement(exports.default));
+  assert.match(html, /Continue with Google/);
   for (const rule of ['length', 'maxBytes', 'common', 'repetitive', 'email', 'name']) assert.match(html, new RegExp(`data-rule="${rule}" data-ok="false"`), rule);
   assert.match(html, /href="\/privacy"/);
   assert.match(html, /At least 12 characters/);

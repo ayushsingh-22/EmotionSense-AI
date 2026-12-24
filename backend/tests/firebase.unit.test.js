@@ -41,6 +41,10 @@ test('verify requests revocation checks, preserves user shape and fails closed o
   assert.equal(calls, 0);
   const get = () => request(app).get('/').set('Authorization', 'Bearer fixture');
   await get().expect(200, ['local', { id: 'local', role: 'user' }]);
+  token.firebase.sign_in_provider = 'anonymous';
+  await get().expect(401);
+  token.firebase.sign_in_provider = 'google.com';
+  await get().expect(200, ['local', { id: 'local', role: 'user' }]);
   token.email_verified = false;
   await get().expect(403);
   token.email_verified = true;

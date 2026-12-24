@@ -171,3 +171,35 @@ test('a lost provider response is safe to retry and a failed transaction never d
   assert.ok(await finishDeletion(db, admin, uid, new Date(Date.now() + 120000)));
   assert.equal(await db.firebaseDeletionJob.count({ where }), 0);
 });
+
+test('verified Google identity completes the same adult gate and reuses a single Neon UUID', async () => {
+  const host = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  assert.match(host, /^127\.0\.0\.1:\d+$/);
+  const address = email();
+  const credential = JSON.stringify({ sub: randomUUID(), email: address, email_verified: true });
+  const login = async () => {
+    const response = await fetch('http://' + host + '/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=demo', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requestUri: 'http://localhost', returnSecureToken: true,
+        postBody: new URLSearchParams({ providerId: 'google.com', id_token: credential }).toString() })
+    });
+    assert.equal(response.status, 200);
+    return (await response.json()).idToken;
+  };
+  // Use a fresh rate-limit window so prior bootstrap tests cannot exhaust this fixture.
+  const googleApp = express().use(express.json()).use('/api/auth',
+    createFirebaseIdentity({ db, auth: firebaseAuth() }).router);
+  const me = token => request(googleApp).get('/api/auth/me').set('Authorization', 'Bearer ' + token);
+  const call = (token, body) => request(googleApp).post('/api/auth/bootstrap')
+    .set('Authorization', 'Bearer ' + token).send(body);
+  const first = await login();
+  await me(first).expect(403);
+  await call(first, { ...data, isAdult: false }).expect(403);
+  const created = await call(first, data).expect(200);
+  const second = await login();
+  const returning = await me(second).expect(200);
+  assert.equal(returning.body.user.id, created.body.user.id);
+  const repeat = await call(second, { ...data, name: 'Changed' }).expect(200);
+  assert.equal(repeat.body.user.fullName, data.name);
+  assert.equal(await db.user.count({ where: { email: address } }), 1);
+});

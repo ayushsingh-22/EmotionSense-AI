@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { DemoButton } from "@/components/auth/DemoButton";
+import { GoogleButton } from '@/components/auth/GoogleButton';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -75,6 +76,7 @@ export default function LoginPage() {
               <button type="button" className="underline" onClick={() => void signOut()}>Use another account</button>
             </form>
           ) : <>
+          <GoogleButton busy={isLoading} setBusy={setIsLoading} setError={setError} />
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-3">
               <Label htmlFor="email" className="text-sm font-medium">Email</Label>

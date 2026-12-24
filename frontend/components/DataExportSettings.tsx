@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/contexts/AuthContext';
 import { inDemo } from '@/lib/demoSession';
 import { api } from '@/lib/api';
 import { reauthenticatedHeaders } from '@/lib/accountAuth';
@@ -16,6 +17,7 @@ const progressText: Record<ExportPhase, string> = {
 };
 
 export function DataExportSettings() {
+  const { googleOnly } = useAuth();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
   const [phase, setPhase] = useState<ExportPhase>('idle');
@@ -24,7 +26,7 @@ export function DataExportSettings() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (busy || !password) return;
+    if (busy || (!googleOnly && !password)) return;
     setMessage('');
     try {
       const filename = await downloadMyData(password, {
@@ -60,13 +62,13 @@ export function DataExportSettings() {
         }}>Download my data</Button>
       ) : (
         <form onSubmit={submit} className="space-y-3">
-          <label className="block">
+          {googleOnly ? <p>Confirm your identity with Google to download your data.</p> : <label className="block">
             Confirm your password
             <input className={field} type="password" autoComplete="current-password" required value={password} disabled={busy} onChange={e => setPassword(e.target.value)} />
-          </label>
+          </label>}
           <p className="text-xs text-muted-foreground">You can download up to 3 copies a day. The file is saved as JSON on this device; keep it somewhere safe.</p>
           <div className="flex gap-3">
-            <Button type="submit" disabled={busy || !password}>{busy ? 'Preparing…' : 'Download'}</Button>
+            <Button type="submit" disabled={busy || (!googleOnly && !password)}>{busy ? 'Preparing…' : 'Download'}</Button>
             <Button type="button" variant="outline" disabled={busy} onClick={() => { setOpen(false); setPassword(''); setPhase('idle'); }}>Cancel</Button>
           </div>
         </form>
@@ -76,7 +78,7 @@ export function DataExportSettings() {
           <div className="h-full w-1/3 animate-pulse rounded bg-primary" />
         </div>
       )}
-      <p role="status" aria-live="polite" className="text-sm">{busy ? progressText[phase] : message}</p>
+      <p role="status" aria-live="polite" className="text-sm">{googleOnly && phase === 'verifying' ? 'Confirming your identity...' : busy ? progressText[phase] : message}</p>
     </section>
   );
 }
