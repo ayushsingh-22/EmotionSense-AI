@@ -72,3 +72,43 @@ test('a retry cannot combine a stale recipient with a replacement consent', asyn
 test('withdrawal between retries prevents additional provider calls',async()=>{let granted=true,calls=0;const db={emergencyContact:{findUnique:async()=>({notifyEnabled:true,contactEmail:'contact.invalid'})},userConsent:{findFirst:async()=>({granted})},alertLog:{create:async()=>({id:'event'}),updateMany:async()=>({count:1})},$queryRaw:async()=>[]};db.$transaction=async fn=>fn(db);const send=createGuardedEmergencySender({db,sleep:async()=>{},email:{send:async()=>{calls++;granted=false;throw Error('temporary')}}});assert.equal(await send({id:'u'},{contact_email:'contact.invalid'}),false);assert.equal(calls,1)});
 
 test('provider call occurs after dispatch transaction ends',async()=>{let active=false;const db={emergencyContact:{findUnique:async()=>({notifyEnabled:true,contactEmail:'contact.invalid'})},userConsent:{findFirst:async()=>({granted:true})},alertLog:{create:async()=>({id:'event'}),updateMany:async()=>({count:1})},$queryRaw:async()=>[]};db.$transaction=async fn=>{active=true;try{return await fn(db)}finally{active=false}};const send=createGuardedEmergencySender({db,email:{send:async()=>{assert.equal(active,false);return {accepted:true}}}});assert.equal(await send({id:'u'},{contact_email:'contact.invalid'}),true)});
+
+test('Talk checks both languages, ignores blank keywords and common negations, and separates support from dispatch', async () => {
+  const { assessTalk, generatedFromRisk, datedTitle } = await import('../src/utils/talkRisk.js');
+  const { shouldTriggerEmergencyAlert } = await import('../src/utils/safetyHelper.js');
+  const { default: config } = await import('../src/config/index.js');
+  const saved = config.safety;
+  try {
+    config.safety = { enableEmergencyAlerts: true, highRiskKeywords: ['want to die', '  '], mediumRiskKeywords: ['hopeless'] };
+    const phrase = 'I WANT   TO DIE';
+    assert.equal(assessTalk(phrase, 'other').riskLevel, 'high');
+    assert.equal(assessTalk('other', phrase).riskLevel, 'high');
+    for (const text of ["I don't want to die", 'want to diet', 'ordinary']) assert.equal(assessTalk(text).showSupport, false);
+    assert.deepEqual(assessTalk('overwhelmed'), { showSupport: true, riskLevel: null });
+    assert.deepEqual(assessTalk('hopeless'), { showSupport: true, riskLevel: 'medium' });
+    assert.equal(shouldTriggerEmergencyAlert('neutral', 'medium'), false);
+    assert.equal(shouldTriggerEmergencyAlert('sadness', 'medium'), true);
+    assert.equal(shouldTriggerEmergencyAlert('neutral', 'high'), true);
+    config.safety.enableEmergencyAlerts = false;
+    assert.equal(shouldTriggerEmergencyAlert('sadness', 'high'), false);
+    assert.equal(assessTalk(phrase).showSupport, true);
+    const row = { role: 'user', content: 'x'.repeat(70) + ' ' + phrase };
+    for (const n of [40, 50, 60]) assert.ok(generatedFromRisk('x'.repeat(n) + '...', [row]));
+    assert.ok(!generatedFromRisk('Personal title', [row]));
+    assert.ok(!generatedFromRisk(datedTitle(), [row]));
+    assert.ok(!generatedFromRisk(phrase, [{ role: 'assistant', content: phrase }]));
+    assert.ok(generatedFromRisk('translated', [{ role: 'user', content: 'translated', metadata: { translatedText: phrase } }]));
+  } finally { config.safety = saved; }
+});
+
+test('skip diagnostics only emit fixed reason codes', async t => {
+  const { skipped } = await import('../src/utils/emergencyEmail.js');
+  const lines = [];
+  t.mock.method(console, 'log', line => lines.push(JSON.parse(line)));
+  skipped('CONTACT_CHANGED');
+  skipped('untrusted payload');
+  assert.deepEqual(lines, [
+    { level: 'info', event: 'emergency alert skipped', code: 'CONTACT_CHANGED' },
+    { level: 'info', event: 'emergency alert skipped' }
+  ]);
+});

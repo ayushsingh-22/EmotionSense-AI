@@ -3,6 +3,7 @@
  * Detects high-risk messages and triggers emergency alerts
  */
 
+import { classify } from '../../../contracts/talkSafety.mjs';
 import config from '../config/index.js';
 
 /**
@@ -10,55 +11,7 @@ import config from '../config/index.js';
  * @param {string} message - User message text
  * @returns {Object} - { isHighRisk: boolean, riskLevel: 'high'|'medium'|null, matchedKeywords: string[] }
  */
-export const detectRiskLevel = (message) => {
-  if (!message || typeof message !== 'string') {
-    return { isHighRisk: false, riskLevel: null, matchedKeywords: [] };
-  }
-
-  const lowerMessage = message.toLowerCase();
-  const matchedKeywords = [];
-
-  // Check high-risk keywords
-  if (config.safety.highRiskKeywords && config.safety.highRiskKeywords.length > 0) {
-    for (const keyword of config.safety.highRiskKeywords) {
-      if (keyword && lowerMessage.includes(keyword.trim().toLowerCase())) {
-        matchedKeywords.push(keyword.trim());
-      }
-    }
-  }
-
-  if (matchedKeywords.length > 0) {
-    return {
-      isHighRisk: true,
-      riskLevel: 'high',
-      matchedKeywords
-    };
-  }
-
-  // Check medium-risk keywords
-  const mediumRiskMatched = [];
-  if (config.safety.mediumRiskKeywords && config.safety.mediumRiskKeywords.length > 0) {
-    for (const keyword of config.safety.mediumRiskKeywords) {
-      if (keyword && lowerMessage.includes(keyword.trim().toLowerCase())) {
-        mediumRiskMatched.push(keyword.trim());
-      }
-    }
-  }
-
-  if (mediumRiskMatched.length > 0) {
-    return {
-      isHighRisk: false,
-      riskLevel: 'medium',
-      matchedKeywords: mediumRiskMatched
-    };
-  }
-
-  return {
-    isHighRisk: false,
-    riskLevel: null,
-    matchedKeywords: []
-  };
-};
+export const detectRiskLevel = message => classify(message, config.safety);
 
 /**
  * Check if high-risk detection should trigger emergency alert

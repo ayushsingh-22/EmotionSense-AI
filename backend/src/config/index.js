@@ -1,3 +1,4 @@
+import { DEFAULT_HIGH, DEFAULT_MEDIUM } from '../../../contracts/talkSafety.mjs';
 import safeLog from '../utils/logger.js';
 /**
  * Configuration Module
@@ -153,8 +154,8 @@ const config = {
   // Safety and Emergency Contact Settings
   safety: {
     enableEmergencyAlerts: process.env.ENABLE_EMERGENCY_ALERTS !== 'false', // Enabled by default
-    highRiskKeywords: (process.env.HIGH_RISK_KEYWORDS || 'suicide,self-harm,harm myself,kill myself,end my life,hurt myself,suicidal').split(','),
-    mediumRiskKeywords: (process.env.MEDIUM_RISK_KEYWORDS || 'worthless,burden,give up,no point,hopeless').split(',')
+    highRiskKeywords: (process.env.HIGH_RISK_KEYWORDS || DEFAULT_HIGH).split(','),
+    mediumRiskKeywords: (process.env.MEDIUM_RISK_KEYWORDS || DEFAULT_MEDIUM).split(',')
   },
 
   // Dashboard and analytics configuration

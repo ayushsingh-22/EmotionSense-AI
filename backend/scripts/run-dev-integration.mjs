@@ -59,6 +59,7 @@ const env = {
   RESEND_API_KEY: '', GMAIL_REFRESH_TOKEN: '', ENABLE_EMERGENCY_ALERTS: 'false'
 };
 const suites = {
+  '--alerts-only': ['talkAlerts'],
   '--firebase-only': ['firebase', 'emergencyContact', 'voiceIsolation'],
   '--recommendations-only': ['recommendations'],
   '--export-only': ['dataExport'],

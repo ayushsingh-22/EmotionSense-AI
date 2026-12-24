@@ -191,6 +191,8 @@ function ChatStateProvider({ children }: { children: React.ReactNode }) {
     try {
 
       await sendChatMessageStream(content, user.id, sessionId!, false, {
+        onSupport: () => setMessages(prev => prev.map(msg => msg.id === assistantMessageId
+          ? { ...msg, metadata: { showSupport: true } } : msg)),
         onToken: (text) => {
           setMessages(prev => prev.map(msg =>
             msg.id === assistantMessageId

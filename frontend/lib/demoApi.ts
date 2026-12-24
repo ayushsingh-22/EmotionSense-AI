@@ -1,3 +1,4 @@
+import { assessTalk } from '../../contracts/talkSafety.mjs';
 import starter from '../../content/catalog.json';
 import { supportFor, eligibleActivity, groundingReason } from '../../contracts/recommendationSafety.mjs';
 import type { AxiosAdapter, InternalAxiosRequestConfig } from "axios";
@@ -252,9 +253,10 @@ export async function demoReply(message: string, sessionId: string | undefined, 
   const makeMessage = (role: string, content: string) => ({ id: uid(), session_id: chat.id, content,
     message: content, role, timestamp: now(), created_at: now(), emotion: null, confidence: null, emotionConfidence: null });
   const userMessage = makeMessage("user", message);
-  const aiResponse = makeMessage("assistant", reply);
+  const { showSupport } = assessTalk(message, undefined);
+  const aiResponse = { ...makeMessage("assistant", reply), metadata: { showSupport } };
   state.messages.push(userMessage, aiResponse);
-  if (!chat.preview) chat.session_title = message.slice(0, 40);
+  if (!chat.preview) chat.session_title = showSupport ? "Conversation " + chat.created_at.slice(0, 10) : message.slice(0, 40);
   chat.preview = reply;
   chat.updated_at = now();
   save(state);

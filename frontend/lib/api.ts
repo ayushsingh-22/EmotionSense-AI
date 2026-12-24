@@ -174,6 +174,7 @@ export const sendChatMessageStream = async (
   sessionId: string | undefined,
   includeAudio: boolean,
   callbacks: {
+    onSupport?: () => void;
     onToken: (text: string) => void;
     onDone: (result: ChatMessageResult) => void;
     onError: (message: string) => void;
@@ -223,7 +224,9 @@ export const sendChatMessageStream = async (
       return;
     }
 
-    if (eventName === 'token') {
+    if (eventName === 'support') {
+      callbacks.onSupport?.();
+    } else if (eventName === 'token') {
       const text = (parsed as { text?: string })?.text;
       if (typeof text === 'string') callbacks.onToken(text);
     } else if (eventName === 'done') {
