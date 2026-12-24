@@ -20,10 +20,7 @@ import {
   saveChatMessage, 
   getRecentChatMessages, 
   updateChatSessionTitle, 
-  deleteChatSession,
-  getEmergencyContact,
-  logSafetyAlert,
-  getUserProfile
+  deleteChatSession
 } from '../storage-service/index.js';
 import { 
   getUserChatSessionsUnified, 
@@ -36,9 +33,8 @@ import {
   isLanguageSupported
 } from '../utils/translationHelper.js';
 import { textToSpeech } from '../utils/voiceHelper.js';
-import { sendEmergencyAlert } from '../utils/mailHelper.js';
-import { detectRiskLevel, shouldTriggerEmergencyAlert } from '../utils/safetyHelper.js';
-import config from '../config/index.js';
+import { assessTalk, datedTitle } from '../utils/talkRisk.js';
+import { evaluateAlert, safeReply } from '../utils/talkSafety.js';
 import { bindUserId } from '../middleware/auth.js';
 import { createSseWriter } from '../utils/sseWriter.js';
 import { validate } from '../middleware/security.js';
@@ -173,6 +169,7 @@ router.post('/message', validate({ body: chatMessageBody }), requireOwnedSession
     }
 
     // Step 2: Get or create session ONLY when user sends actual message
+    const { riskLevel, showSupport } = assessTalk(message, englishText);
     let currentSessionId = sessionId;
     let isNewSession = false;
     
@@ -181,7 +178,7 @@ router.post('/message', validate({ body: chatMessageBody }), requireOwnedSession
       
       // Create meaningful title from the original user message (not translated)
       // Use first 40 characters for better readability in different languages
-      const sessionTitle = message.length > 40 
+      const sessionTitle = showSupport ? datedTitle() : message.length > 40
         ? message.substring(0, 40).trim() + '...' 
         : message.trim();
       
@@ -202,63 +199,8 @@ router.post('/message', validate({ body: chatMessageBody }), requireOwnedSession
     
     safeLog.log(`✅ Emotion detected: ${emotionResult.emotion} (confidence: ${emotionResult.confidence})`);
 
-    // Step 4.5: Check for high-risk messages and trigger emergency alert if needed
-    safeLog.log(`🚨 Checking for high-risk indicators...`);
-    const riskAnalysis = detectRiskLevel(englishText);
-    safeLog.log(`Risk level: ${riskAnalysis.riskLevel || 'none'}`);
-    
-    if (riskAnalysis.matchedKeywords.length > 0) {
-    }
-
-    // Log safety alert if high or medium risk detected
-    if (riskAnalysis.riskLevel) {
-      try {
-        const emergencyContact = await getEmergencyContact(userId);
-        let alertSent = false;
-        
-        if (emergencyContact && emergencyContact.notify_enabled) {
-          safeLog.log(`🚨 Emergency contact found for user, checking if alert should be sent...`);
-          
-          if (shouldTriggerEmergencyAlert(emotionResult.emotion, riskAnalysis.riskLevel)) {
-            safeLog.log(`📧 Attempting to send emergency alert via email...`);
-            
-            // Fetch user profile from database to get accurate user information
-            const userProfile = await getUserProfile(userId);
-            
-            // Prepare user data for emergency alert
-            let userData = {
-              id: userId,
-              full_name: userProfile?.full_name || userProfile?.name || req.user?.full_name || null,
-              email: userProfile?.email || userProfile?.user_email || userProfile?.auth_email || req.user?.email || 'Not available'
-            };
-            
-
-            
-            // Send email alert via the email adapter to the emergency contact's email
-            alertSent = await sendEmergencyAlert(
-              userData,
-              emergencyContact,
-              emotionResult.emotion,
-              englishText,
-              riskAnalysis.riskLevel
-            );
-          }
-        }
-        
-        // Log the safety alert event
-        await logSafetyAlert(
-          userId,
-          emotionResult.emotion,
-          englishText,
-          emergencyContact?.id || null,
-          alertSent
-        );
-        
-      } catch (alertError) {
-        safeLog.error('Emergency alert processing failed');
-        // Don't fail the chat request if alert handling fails
-      }
-    }
+    await evaluateAlert(userId, emotionResult.emotion, englishText, riskLevel);
+    res.locals.alertEvaluated = true;
 
     // Step 5: Save user message to database (save original message, not translated)
     safeLog.log(`💾 Saving user message...`);
@@ -273,6 +215,7 @@ router.post('/message', validate({ body: chatMessageBody }), requireOwnedSession
         detectedLanguage: detectedLanguage,
         languageName: getLanguageName(detectedLanguage),
         wasTranslated: needsTranslation,
+        showSupport,
         translatedText: needsTranslation ? englishText : null
       }
     );
@@ -283,6 +226,7 @@ router.post('/message', validate({ body: chatMessageBody }), requireOwnedSession
       emotion: emotionResult.emotion,
       confidence: emotionResult.confidence,
       context: {
+        showSupport,
         userMessage: englishText, // Use translated English text for LLM
         processedText: emotionResult.processedText,
         originalMessage: message, // Keep original for context
@@ -294,6 +238,7 @@ router.post('/message', validate({ body: chatMessageBody }), requireOwnedSession
 
 
     // Validate that we have a response
+    llmResponse.text = safeReply(llmResponse.text, showSupport);
     if (!llmResponse.text || llmResponse.text.trim().length === 0) {
       throw new Error('AI response is empty. This may be due to safety filters or API issues.');
     }
@@ -317,6 +262,7 @@ router.post('/message', validate({ body: chatMessageBody }), requireOwnedSession
       }
     }
 
+    finalResponse = safeReply(finalResponse, showSupport);
     // Step 8: Save AI response to database (save in user's language)
     safeLog.log(`💾 Saving AI response...`);
     const assistantMessage = await saveChatMessage(
@@ -325,6 +271,7 @@ router.post('/message', validate({ body: chatMessageBody }), requireOwnedSession
       'assistant', 
       finalResponse, // Save in user's language
       {
+        showSupport,
         originalEnglishText: responseTranslated ? llmResponse.text : null,
         targetLanguage: detectedLanguage,
         wasTranslated: responseTranslated,
@@ -333,7 +280,7 @@ router.post('/message', validate({ body: chatMessageBody }), requireOwnedSession
     );
 
     // Step 8.5: Update session title with better title for new sessions
-    if (isNewSession) {
+    if (isNewSession && !showSupport) {
       try {
         safeLog.log(`🏷️ Generating better session title for new session...`);
         
@@ -351,7 +298,6 @@ router.post('/message', validate({ body: chatMessageBody }), requireOwnedSession
         }
         
         await updateChatSessionTitle(userId, currentSessionId, betterTitle);
-        safeLog.log(`✅ Updated session title to: "${betterTitle}"`);
         
       } catch (error) {
         safeLog.warn(`⚠️ Failed to update session title:`, error.message);
@@ -535,12 +481,14 @@ router.post('/message/stream', validate({ body: chatMessageBody }), requireOwned
     safeLog.log(`🇮🇳 [stream] Indian Language: ${getIndianLanguageName(detectedLanguage)} ${isIndianLang ? '✓' : '(defaulted to English)'}`);
 
     // Step 2: Get or create session
+    const { riskLevel, showSupport } = assessTalk(message, englishText);
+    if (showSupport) sendEvent('support', {});
     let currentSessionId = sessionId;
     let isNewSession = false;
 
     if (!currentSessionId) {
       safeLog.log(`🆕 [stream] Creating new chat session with user message...`);
-      const sessionTitle = message.length > 40 ? message.substring(0, 40).trim() + '...' : message.trim();
+      const sessionTitle = showSupport ? datedTitle() : message.length > 40 ? message.substring(0, 40).trim() + '...' : message.trim();
       const newSession = await createChatSession(userId, sessionTitle);
       currentSessionId = newSession.id;
       isNewSession = true;
@@ -556,46 +504,8 @@ router.post('/message/stream', validate({ body: chatMessageBody }), requireOwned
     const emotionResult = await analyzeTextEmotion(englishText);
     safeLog.log(`✅ [stream] Emotion detected: ${emotionResult.emotion} (confidence: ${emotionResult.confidence})`);
 
-    // Step 4.5: Check for high-risk messages and trigger emergency alert if needed
-    safeLog.log(`🚨 [stream] Checking for high-risk indicators...`);
-    const riskAnalysis = detectRiskLevel(englishText);
-    safeLog.log(`Risk level: ${riskAnalysis.riskLevel || 'none'}`);
-
-    if (riskAnalysis.riskLevel) {
-      try {
-        const emergencyContact = await getEmergencyContact(userId);
-        let alertSent = false;
-
-        if (emergencyContact && emergencyContact.notify_enabled) {
-          if (shouldTriggerEmergencyAlert(emotionResult.emotion, riskAnalysis.riskLevel)) {
-            const userProfile = await getUserProfile(userId);
-            let userData = {
-              id: userId,
-              full_name: userProfile?.full_name || userProfile?.name || req.user?.full_name || null,
-              email: userProfile?.email || userProfile?.user_email || userProfile?.auth_email || req.user?.email || 'Not available'
-            };
-
-            alertSent = await sendEmergencyAlert(
-              userData,
-              emergencyContact,
-              emotionResult.emotion,
-              englishText,
-              riskAnalysis.riskLevel
-            );
-          }
-        }
-
-        await logSafetyAlert(
-          userId,
-          emotionResult.emotion,
-          englishText,
-          emergencyContact?.id || null,
-          alertSent
-        );
-      } catch (alertError) {
-        safeLog.error('Emergency alert processing failed');
-      }
-    }
+    await evaluateAlert(userId, emotionResult.emotion, englishText, riskLevel);
+    res.locals.alertEvaluated = true;
 
     // Step 5: Save user message to database
     safeLog.log(`💾 [stream] Saving user message...`);
@@ -610,6 +520,7 @@ router.post('/message/stream', validate({ body: chatMessageBody }), requireOwned
         detectedLanguage: detectedLanguage,
         languageName: getLanguageName(detectedLanguage),
         wasTranslated: needsTranslation,
+        showSupport,
         translatedText: needsTranslation ? englishText : null
       }
     );
@@ -620,6 +531,7 @@ router.post('/message/stream', validate({ body: chatMessageBody }), requireOwned
       emotion: emotionResult.emotion,
       confidence: emotionResult.confidence,
       context: {
+        showSupport,
         userMessage: englishText,
         processedText: emotionResult.processedText,
         originalMessage: message,
@@ -628,12 +540,14 @@ router.post('/message/stream', validate({ body: chatMessageBody }), requireOwned
       transcript: englishText,
       conversationHistory: conversationHistory
     }, (tokenText) => {
+      if (showSupport) return;
       if (!clientClosed) {
         sendEvent('token', { text: tokenText });
       }
     });
 
 
+    llmResponse.text = safeReply(llmResponse.text, showSupport);
     if (!llmResponse.text || llmResponse.text.trim().length === 0) {
       throw new Error('AI response is empty. This may be due to safety filters or API issues.');
     }
@@ -655,6 +569,7 @@ router.post('/message/stream', validate({ body: chatMessageBody }), requireOwned
       }
     }
 
+    finalResponse = safeReply(finalResponse, showSupport);
     // Step 8: Save AI response to database
     safeLog.log(`💾 [stream] Saving AI response...`);
     const assistantMessage = await saveChatMessage(
@@ -663,6 +578,7 @@ router.post('/message/stream', validate({ body: chatMessageBody }), requireOwned
       'assistant',
       finalResponse,
       {
+        showSupport,
         originalEnglishText: responseTranslated ? llmResponse.text : null,
         targetLanguage: detectedLanguage,
         wasTranslated: responseTranslated,
@@ -671,7 +587,7 @@ router.post('/message/stream', validate({ body: chatMessageBody }), requireOwned
     );
 
     // Step 8.5: Update session title for new sessions
-    if (isNewSession) {
+    if (isNewSession && !showSupport) {
       try {
         const titleText = message.length > 60 ? message.substring(0, 60).trim() + '...' : message.trim();
         let betterTitle = titleText;
@@ -683,7 +599,6 @@ router.post('/message/stream', validate({ body: chatMessageBody }), requireOwned
         }
 
         await updateChatSessionTitle(userId, currentSessionId, betterTitle);
-        safeLog.log(`✅ [stream] Updated session title to: "${betterTitle}"`);
       } catch (error) {
         safeLog.warn(`⚠️ [stream] Failed to update session title:`, error.message);
       }
@@ -1050,13 +965,14 @@ router.post('/voice', upload.single('audio'), bindUserId, validate({ body: voice
     }
 
     // Step 3: Get or create session
+    const { riskLevel, showSupport } = assessTalk(transcript, englishText);
     let currentSessionId = sessionId;
     let isNewSession = false;
     
     if (!currentSessionId) {
       safeLog.log(`🆕 Creating new voice chat session...`);
       
-      const sessionTitle = transcript.length > 40 
+      const sessionTitle = showSupport ? datedTitle() : transcript.length > 40
         ? transcript.substring(0, 40).trim() + '...' 
         : transcript.trim();
       
@@ -1078,6 +994,9 @@ router.post('/voice', upload.single('audio'), bindUserId, validate({ body: voice
     
     safeLog.log(`✅ Emotion detected: ${emotionResult.emotion} (confidence: ${emotionResult.confidence})`);
 
+    await evaluateAlert(userId, emotionResult.emotion, englishText, riskLevel);
+    res.locals.alertEvaluated = true;
+
     // Step 6: Save user message (voice transcript)
     safeLog.log(`💾 Saving voice message...`);
     const userMessage = await saveChatMessage(
@@ -1091,6 +1010,7 @@ router.post('/voice', upload.single('audio'), bindUserId, validate({ body: voice
         detectedLanguage: detectedLanguage,
         languageName: getLanguageName(detectedLanguage),
         wasTranslated: needsTranslation,
+        showSupport,
         translatedText: needsTranslation ? englishText : null,
         messageType: 'voice',
         audioFileName: req.file.originalname
@@ -1103,6 +1023,7 @@ router.post('/voice', upload.single('audio'), bindUserId, validate({ body: voice
       emotion: emotionResult.emotion,
       confidence: emotionResult.confidence,
       context: {
+        showSupport,
         userMessage: englishText,
         processedText: emotionResult.processedText,
         originalMessage: transcript,
@@ -1114,6 +1035,7 @@ router.post('/voice', upload.single('audio'), bindUserId, validate({ body: voice
 
     safeLog.log(`✅ AI response generated`);
 
+    llmResponse.text = safeReply(llmResponse.text, showSupport);
     // Step 8: Translate AI response back to user's language
     let finalResponse = llmResponse.text;
     let responseTranslated = false;
@@ -1140,6 +1062,7 @@ router.post('/voice', upload.single('audio'), bindUserId, validate({ body: voice
       safeLog.log(`ℹ️  No translation needed - using English response`);
     }
 
+    finalResponse = safeReply(finalResponse, showSupport);
     // Step 9: Save AI response to database
     safeLog.log(`💾 Saving AI response...`);
     const assistantMessage = await saveChatMessage(
@@ -1148,6 +1071,7 @@ router.post('/voice', upload.single('audio'), bindUserId, validate({ body: voice
       'assistant', 
       finalResponse,
       {
+        showSupport,
         originalEnglishText: responseTranslated ? llmResponse.text : null,
         targetLanguage: detectedLanguage,
         wasTranslated: responseTranslated,
@@ -1157,7 +1081,7 @@ router.post('/voice', upload.single('audio'), bindUserId, validate({ body: voice
     );
 
     // Step 10: Update session title for new sessions
-    if (isNewSession) {
+    if (isNewSession && !showSupport) {
       try {
         const titleText = transcript.length > 60 ? transcript.substring(0, 60).trim() + '...' : transcript.trim();
         let betterTitle = titleText;
@@ -1169,7 +1093,6 @@ router.post('/voice', upload.single('audio'), bindUserId, validate({ body: voice
         }
         
         await updateChatSessionTitle(userId, currentSessionId, betterTitle);
-        safeLog.log(`✅ Updated session title to: "${betterTitle}"`);
       } catch (error) {
         safeLog.warn(`⚠️ Failed to update session title:`, error.message);
       }
@@ -1389,12 +1312,13 @@ router.post('/voice/stream', upload.single('audio'), bindUserId, validate({ body
     const detectedLanguage = normalizedLanguage;
 
     // Step 3: Get or create session
+    const { riskLevel, showSupport } = assessTalk(transcript, englishText);
     let currentSessionId = sessionId;
     let isNewSession = false;
 
     if (!currentSessionId) {
       safeLog.log(`🆕 [stream] Creating new voice chat session...`);
-      const sessionTitle = transcript.length > 40 ? transcript.substring(0, 40).trim() + '...' : transcript.trim();
+      const sessionTitle = showSupport ? datedTitle() : transcript.length > 40 ? transcript.substring(0, 40).trim() + '...' : transcript.trim();
       const newSession = await createChatSession(userId, sessionTitle);
       currentSessionId = newSession.id;
       isNewSession = true;
@@ -1408,43 +1332,8 @@ router.post('/voice/stream', upload.single('audio'), bindUserId, validate({ body
     const emotionResult = await analyzeTextEmotion(englishText);
     safeLog.log(`✅ [stream] Emotion detected: ${emotionResult.emotion} (confidence: ${emotionResult.confidence})`);
 
-    // Step 5.5: Check for high-risk messages and trigger emergency alert if needed
-    const riskAnalysis = detectRiskLevel(englishText);
-    if (riskAnalysis.riskLevel) {
-      try {
-        const emergencyContact = await getEmergencyContact(userId);
-        let alertSent = false;
-
-        if (emergencyContact && emergencyContact.notify_enabled) {
-          if (shouldTriggerEmergencyAlert(emotionResult.emotion, riskAnalysis.riskLevel)) {
-            const userProfile = await getUserProfile(userId);
-            let userData = {
-              id: userId,
-              full_name: userProfile?.full_name || userProfile?.name || req.user?.full_name || null,
-              email: userProfile?.email || userProfile?.user_email || userProfile?.auth_email || req.user?.email || 'Not available'
-            };
-
-            alertSent = await sendEmergencyAlert(
-              userData,
-              emergencyContact,
-              emotionResult.emotion,
-              englishText,
-              riskAnalysis.riskLevel
-            );
-          }
-        }
-
-        await logSafetyAlert(
-          userId,
-          emotionResult.emotion,
-          englishText,
-          emergencyContact?.id || null,
-          alertSent
-        );
-      } catch (alertError) {
-        safeLog.error('Emergency alert processing failed');
-      }
-    }
+    await evaluateAlert(userId, emotionResult.emotion, englishText, riskLevel);
+    res.locals.alertEvaluated = true;
 
     // Step 6: Save user message (voice transcript)
     const userMessage = await saveChatMessage(
@@ -1458,6 +1347,7 @@ router.post('/voice/stream', upload.single('audio'), bindUserId, validate({ body
         detectedLanguage: detectedLanguage,
         languageName: getLanguageName(detectedLanguage),
         wasTranslated: needsTranslation,
+        showSupport,
         translatedText: needsTranslation ? englishText : null,
         messageType: 'voice',
         audioFileName: req.file.originalname
@@ -1522,6 +1412,7 @@ router.post('/voice/stream', upload.single('audio'), bindUserId, validate({ body
       emotion: emotionResult.emotion,
       confidence: emotionResult.confidence,
       context: {
+        showSupport,
         userMessage: englishText,
         processedText: emotionResult.processedText,
         originalMessage: transcript,
@@ -1530,6 +1421,7 @@ router.post('/voice/stream', upload.single('audio'), bindUserId, validate({ body
       transcript: englishText,
       conversationHistory: conversationHistory
     }, (tokenText) => {
+      if (showSupport) return;
       if (!clientClosed) {
         sendEvent('token', { text: tokenText });
       }
@@ -1554,6 +1446,7 @@ router.post('/voice/stream', upload.single('audio'), bindUserId, validate({ body
 
     safeLog.log(`✅ [stream] AI response generated`);
 
+    llmResponse.text = safeReply(llmResponse.text, showSupport);
     if (!llmResponse.text || llmResponse.text.trim().length === 0) {
       throw new Error('AI response is empty. This may be due to safety filters or API issues.');
     }
@@ -1581,6 +1474,7 @@ router.post('/voice/stream', upload.single('audio'), bindUserId, validate({ body
     // 'done' payload, so audioChunks is complete.
     await chunkChain;
 
+    finalResponse = safeReply(finalResponse, showSupport);
     // Step 9: Save AI response to database
     const assistantMessage = await saveChatMessage(
       userId,
@@ -1588,6 +1482,7 @@ router.post('/voice/stream', upload.single('audio'), bindUserId, validate({ body
       'assistant',
       finalResponse,
       {
+        showSupport,
         originalEnglishText: responseTranslated ? llmResponse.text : null,
         targetLanguage: detectedLanguage,
         wasTranslated: responseTranslated,
@@ -1597,7 +1492,7 @@ router.post('/voice/stream', upload.single('audio'), bindUserId, validate({ body
     );
 
     // Step 10: Update session title for new sessions
-    if (isNewSession) {
+    if (isNewSession && !showSupport) {
       try {
         const titleText = transcript.length > 60 ? transcript.substring(0, 60).trim() + '...' : transcript.trim();
         let betterTitle = titleText;

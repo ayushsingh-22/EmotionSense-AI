@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Mic, Sun } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -12,12 +12,14 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleChip } from "@/components/ui/toggle-chip";
+import { SupportBlock } from "@/components/recommendations/SupportBlock";
+import { supportFor } from "../../../contracts/recommendationSafety.mjs";
 import { ChatMessage } from "./ChatMessage";
 import { PastConversations } from "./PastConversations";
 
 const VoiceChat = lazy(() => import("./VoiceChatComponent").then(module => ({ default: module.VoiceChatComponent })));
 const starters = ["My mind won't slow down", "Talk through today"];
-type VoiceMessage = { id?: string; transcript?: string; message?: string; timestamp?: string };
+type VoiceMessage = { metadata?: Record<string, unknown>; id?: string; transcript?: string; message?: string; timestamp?: string };
 
 export function TalkHub() {
   const { user } = useAuth();
@@ -48,6 +50,7 @@ export function TalkHub() {
   }, [sessionParam, user?.id, loadExistingSession]);
 
   useEffect(() => {
+    if (chat.messages.at(-1)?.metadata?.showSupport) return;
     if (keepAtBottom.current && viewport.current) viewport.current.scrollTop = viewport.current.scrollHeight;
   }, [chat.messages]);
 
@@ -108,6 +111,7 @@ export function TalkHub() {
       user_id: user?.id ?? "",
       session_id: sessionId ?? currentSessionId ?? "",
       role,
+      metadata: item.metadata,
       message: item.transcript ?? item.message ?? "",
       content: item.transcript ?? item.message ?? "",
       created_at: item.timestamp ?? new Date().toISOString(),
@@ -134,15 +138,19 @@ export function TalkHub() {
         }} className="min-w-0 flex-1 space-y-3 lg:max-h-[59dvh] lg:overflow-y-auto">
           {messages.length ? (
             <div role="log" aria-label="Conversation messages" className="space-y-3 p-1">
-              {messages.map(message => {
+              {messages.map((message, index) => {
                 const edited = sessionOverrides?.editedMessages?.[message.id];
                 const text = edited ?? message.content ?? message.message ?? "";
-                return <ChatMessage key={message.id} id={message.id} role={message.role} message={text}
-                  timestamp={message.created_at} isLoading={Boolean(message.isStreaming) && !text}
-                  editable={message.role === "user" && !chat.isLoading} isEdited={Boolean(edited)}
-                  isHighlighted={editing === message.id}
-                  onEditRequest={() => { setEditing(message.id); setDraft(text); setMode("text"); }}
-                />;
+                const support = supportFor({ distress: message.role === "assistant" && message.metadata?.showSupport === true });
+                return <Fragment key={message.id}>
+                  {support && <SupportBlock headingId={`talk-support-${index}`} support={support} autoFocus={index === messages.length - 1} />}
+                  <ChatMessage id={message.id} role={message.role} message={text}
+                    timestamp={message.created_at} isLoading={Boolean(message.isStreaming) && !text}
+                    editable={message.role === "user" && !chat.isLoading} isEdited={Boolean(edited)}
+                    isHighlighted={editing === message.id}
+                    onEditRequest={() => { setEditing(message.id); setDraft(text); setMode("text"); }}
+                  />
+                </Fragment>;
               })}
             </div>
           ) : (

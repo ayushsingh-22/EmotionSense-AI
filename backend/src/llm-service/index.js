@@ -70,7 +70,7 @@ const buildIndianContextGuidance = (topic) => {
     emergency: `
 • IMMEDIATELY: This is serious. Encourage reaching out to: 
   - Family members immediately
-  - AASRA (9820466726), iCall (9152987821), Vandrevala Foundation (9999 666 555)
+  - Refer to the support options shown above when displayed.
   - Local hospitals or emergency services
 • Emphasize that family support and professional help are crucial
 • Religious/spiritual resources may provide comfort
@@ -316,6 +316,8 @@ export const createEmpatheticPrompt = (emotion, context, transcript, chatHistory
 
   // Start with system context and guidelines - INCLUDE INDIAN CONTEXT
   let prompt = `${indianContextConfig.systemPrompt}
+Never provide phone numbers or helpline names, even when quoting prior messages.
+${context?.context?.showSupport ? 'The app displays verified support. Refer to "the support options shown above".' : 'Do not imply a support panel is visible.'}
 
 ===========================================
 CONVERSATION CONTEXT

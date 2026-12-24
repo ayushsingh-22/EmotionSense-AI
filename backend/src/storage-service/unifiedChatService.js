@@ -4,6 +4,7 @@
  * Replaces old storage service functions with unified data architecture
  */
 
+import { datedTitle, riskySource, generatedFromRisk } from '../utils/talkRisk.js';
 import * as masterActivity from './masterActivityService.js';
 import prisma from '../lib/prisma.js';
 import logger from '../utils/logger.js';
@@ -21,9 +22,9 @@ export async function getUserChatSessionsUnified(userId) {
     });
 
     // The activity log predates session foreign keys. Ignore orphaned and mismatched rows.
-    const owned = new Set((await prisma.chatSession.findMany({
-      where: { userId }, select: { id: true }
-    })).map(session => session.id));
+    const owned = new Map((await prisma.chatSession.findMany({
+      where: { userId }, select: { id: true, sessionTitle: true, createdAt: true }
+    })).map(session => [session.id, session]));
     const activities = rows.filter(row => owned.has(row.sessionId)).map((row) => ({
       id: row.id,
       user_id: row.userId,
@@ -77,13 +78,17 @@ export async function getUserChatSessionsUnified(userId) {
       const userMessages = session.messages.filter(msg => msg.role === 'user');
       const lastUserMessage = userMessages[userMessages.length - 1];
       
+      const stored = owned.get(session.id);
+      const neutral = datedTitle(stored.createdAt);
+      const hideTitle = stored.sessionTitle === neutral || generatedFromRisk(stored.sessionTitle, userMessages)
+        || (lastUserMessage && riskySource(lastUserMessage));
       return {
         id: session.id,
         user_id: session.user_id,
-        session_title: lastUserMessage ? 
-          (lastUserMessage.content.length > 50 ? 
-            lastUserMessage.content.substring(0, 50) + '...' : 
-            lastUserMessage.content) : 
+        session_title: hideTitle ? neutral : lastUserMessage ?
+          (lastUserMessage.content.length > 50 ?
+            lastUserMessage.content.substring(0, 50) + '...' :
+            lastUserMessage.content) :
           'Chat Session',
         created_at: session.created_at,
         updated_at: session.updated_at,
@@ -164,7 +169,8 @@ export async function getChatMessagesUnified(sessionId, userId) {
         belongs_to_journal: activity.belongs_to_journal,
         journal_id: activity.journal_id,
         voice_transcript: activity.voice_transcript,
-        ...activity.meta
+        ...activity.meta,
+        showSupport: activity.meta?.metadata?.showSupport === true
       },
       audio_url: activity.meta?.audio_url || null,
       created_at: activity.created_at

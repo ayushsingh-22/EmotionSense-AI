@@ -8,16 +8,16 @@ import type { SupportBlock as Support } from '@/lib/recommendations';
 
 export const telHref = (tel: string) => `tel:${tel.replace(/[^\d+]/g, '')}`;
 
-export function SupportBlock({ support, autoFocus = true }: { support: Support; autoFocus?: boolean }) {
+export function SupportBlock({ support, autoFocus = true, headingId = "support-heading" }: { support: Support; headingId?: string; autoFocus?: boolean }) {
   const heading = useRef<HTMLHeadingElement | null>(null);
   useEffect(() => { if (autoFocus) heading.current?.focus(); }, [autoFocus]);
   return (
     // PENDING SAFETY REVIEW (D6): the wording still needs review before launch. The review
     // status is internal only (backend SUPPORT_BLOCK.reviewStatus + tests); the API never
     // sends it, so users see only the approved text and the phone links.
-    <section aria-labelledby="support-heading" data-section="support"
+    <section aria-labelledby={headingId} data-section="support"
       className="space-y-gutter-md rounded-xl border border-outline-variant bg-surface-container-low p-gutter-lg text-on-surface sm:p-gutter-xl">
-      <h2 id="support-heading" ref={heading} tabIndex={-1} className="text-headline-lg-mobile sm:text-headline-lg">{support.title}</h2>
+      <h2 id={headingId} ref={heading} tabIndex={-1} className="text-headline-lg-mobile sm:text-headline-lg">{support.title}</h2>
       <div aria-live="assertive" className="max-w-prose space-y-2 text-body-md text-on-surface-variant">
         {support.body.map((line, i) => <p key={i}>{line}</p>)}
       </div>

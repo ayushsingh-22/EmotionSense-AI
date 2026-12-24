@@ -109,6 +109,18 @@ const configureMiddleware = () => {
   app.set('trust proxy', resolveTrustProxyHops());
   app.disable('x-powered-by');
 
+  // Capture failures before the Talk handler reaches the alert decision.
+  app.use((req, res, next) => {
+    if (req.method === 'POST' && /^\/api\/chat\/(message|voice)(\/stream)?\/?$/i.test(req.path)) {
+      res.once('finish', () => {
+        if (!res.locals.alertEvaluated) safeLog.info({
+          event: 'emergency alert skipped', status: res.statusCode,
+          code: res.statusCode >= 400 && res.statusCode < 500 ? 'REQUEST_REJECTED' : 'PROCESSING_FAILED'
+        });
+      });
+    }
+    next();
+  });
   app.use(securityHeaders());
   app.use(buildCors());
   app.use(globalLimiter());

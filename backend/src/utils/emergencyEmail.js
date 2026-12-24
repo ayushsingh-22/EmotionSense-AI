@@ -3,6 +3,11 @@ import { currentConsent, lockConsent } from '../wellbeing/consents.js';
 import safeLog from './logger.js';
 import { createEmailAdapter } from '../auth/emailService.js';
 
+export function skipped(code) {
+  safeLog.info({ event: 'emergency alert skipped', code });
+  return false;
+}
+
 const escapeHtml = text => String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 export function emergencyAlertText(user, when = new Date()) {
@@ -21,7 +26,8 @@ export function createEmergencySender({ email, beforeAttempt = async () => true,
   if (!email) throw new Error('Email adapter required');
   return async (user, contact) => {
     const to=contact?.contact_email || contact?.email;
-    if (!to) return false;
+    if (!to) return skipped('CONTACT_ADDRESS_MISSING');
+    if (email.configured?.() === false) return skipped('EMAIL_NOT_CONFIGURED');
     const text=emergencyAlertText(user);
     let code='EMAIL_DELIVERY_FAILED';
     for (let attempt=0;attempt<(email.handlesRetries ? 1 : 3);attempt++) {
@@ -43,14 +49,20 @@ export function createEmergencySender({ email, beforeAttempt = async () => true,
 
 export function createGuardedEmergencySender({db,email,sleep}) {
   return async (user,contact) => {
-    if (!user?.id) return false;
+    if (!user?.id) return skipped('DISPATCH_FAILED');
     const requested=contact?.contact_email || contact?.email;
     const allowed=async client=>{
       await client.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`emergency-contact:${user.id}`}, 0))::text`;
       await lockConsent(client,user.id,'emergency_alert_sharing');
       const stored=await client.emergencyContact.findUnique({where:{userId:user.id},select:{notifyEnabled:true,contactEmail:true}});
       const consent=await currentConsent(client,user.id,'emergency_alert_sharing');
-      return !!(stored?.notifyEnabled && consent?.granted && requested && stored.contactEmail.toLowerCase()===requested.toLowerCase());
+      if (!stored) return skipped('CONTACT_MISSING');
+      if (!stored.notifyEnabled) return skipped('NOTIFY_DISABLED');
+      if (!consent) return skipped('CONSENT_MISSING');
+      if (!consent.granted) return skipped('CONSENT_WITHDRAWN');
+      if (!requested || !stored.contactEmail) return skipped('CONTACT_ADDRESS_MISSING');
+      if (stored.contactEmail.toLowerCase() !== requested.toLowerCase()) return skipped('CONTACT_CHANGED');
+      return true;
     };
     let eventId, withdrawn=false;
     try {
@@ -66,12 +78,15 @@ export function createGuardedEmergencySender({db,email,sleep}) {
           const ok=await db.$transaction(allowed,{maxWait:10000,timeout:15000});
           if(!ok) withdrawn=true;
           return ok;
-        } catch { return false; }
+        } catch { return skipped('CONSENT_CHECK_FAILED'); }
       }});
       const accepted=await send(user,contact);
-      await db.alertLog.updateMany({where:{id:eventId,userId:user.id},data:{additionalData:{status:accepted?'accepted':withdrawn?'withdrawn_or_disabled':'failed',alertSent:accepted}}});
+      if (accepted) safeLog.info({event: 'emergency alert accepted', provider: email.provider});
+      try {
+        await db.alertLog.updateMany({where:{id:eventId,userId:user.id},data:{additionalData:{status:accepted?'accepted':withdrawn?'withdrawn_or_disabled':'failed',alertSent:accepted}}});
+      } catch { safeLog.error({ event: 'emergency audit failed' }); }
       return accepted;
-    } catch (error) { safeLog.error({event:'emergency alert delivery failed',code:typeof error?.code==='string'&&/^P\d{4}$/.test(error.code)?error.code:'EMAIL_DELIVERY_FAILED',provider:email?.provider}); return false; }
+    } catch (error) { safeLog.error({event:'emergency alert delivery failed',code:typeof error?.code==='string'&&/^P\d{4}$/.test(error.code)?error.code:'EMAIL_DELIVERY_FAILED',provider:email?.provider}); return skipped('DISPATCH_FAILED'); }
   };
 }
 export async function sendEmergencyAlert(user, contact) {

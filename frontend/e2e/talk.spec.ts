@@ -14,7 +14,7 @@ const sessions = [
 const assistant = "We can take this slowly. What is on your mind right now?";
 const draft = "My mind won’t slow down today.";
 
-async function mockTalk(page: Page, hasContact = true, largeText = false) {
+async function mockTalk(page: Page, hasContact = true, largeText = false, support = false) {
   let contact = hasContact;
   let granted = false;
   let sends = 0;
@@ -52,10 +52,10 @@ async function mockTalk(page: Page, hasContact = true, largeText = false) {
     if (path === "/api/chat/message/stream") {
       sends++;
       const raw = 'event: token\ndata: {"text":"We can take this slowly."}\n\n';
-      const done = sends === 1 ? "" : 'event: done\ndata: ' + JSON.stringify({
-        userMessage: { id: "saved-message" }, aiResponse: { id: "saved-reply", message: assistant },
+      const done = !support && sends === 1 ? "" : 'event: done\ndata: ' + JSON.stringify({
+        userMessage: { id: "saved-message" }, aiResponse: { id: "saved-reply", message: assistant, metadata: { showSupport: support } },
       }) + "\n\n";
-      return route.fulfill({ headers, contentType: "text/event-stream", body: raw + done });
+      return route.fulfill({ headers, contentType: "text/event-stream", body: (support ? 'event: support\ndata: {}\n\n' : raw) + done });
     }
     return route.fulfill({ headers, json: { data: [] } });
   });
@@ -219,4 +219,16 @@ test("legacy routes preserve resume links and app load clears unscoped analyses"
     await page.getByRole("button", { name: "Past conversations" }).click();
     await access(page);
   }
+});
+
+test("Talk places focused support before a flagged reply", async ({ page }) => {
+  await mockTalk(page, true, false, true);
+  await page.goto("/talk");
+  await page.getByRole("textbox", { name: "Message", exact: true }).fill("overwhelmed");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  const log = page.getByRole("log");
+  await expect(log.getByText(assistant)).toBeVisible();
+  await expect(log.getByRole("heading").first()).toBeFocused();
+  await expect(log.locator('a[href^="tel:"]').first()).toBeVisible();
+  expect(await log.evaluate(node => node.querySelector('a')!.compareDocumentPosition(node.lastElementChild!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
 });

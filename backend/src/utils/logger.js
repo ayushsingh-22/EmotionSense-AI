@@ -1,12 +1,15 @@
 // Privacy logger: every line is JSON containing ONLY allowlisted, non-personal fields.
 // Anything else passed in (strings, messages, bodies, emails, stacks) is dropped.
 const allowedNames = new Set(['Error', 'TypeError', 'RangeError', 'SyntaxError', 'PrismaClientKnownRequestError', 'PrismaClientInitializationError', 'AbortError']);
-const allowedProviders = new Set(['gemini', 'groq', 'google', 'sarvam', 'murf', 'resend', 'huggingface']);
+const allowedProviders = new Set(['gmail', 'gemini', 'groq', 'google', 'sarvam', 'murf', 'resend', 'huggingface']);
 const allowedCodes = new Set([
   'P1000', 'P1002', 'P1010', 'P1011', 'P2003', 'P2010', 'P2011', 'P2021', 'P2022', 'P2034',
   'auth/insufficient-permission', 'auth/internal-error', 'auth/invalid-credential', 'auth/project-not-found',
   'app/invalid-credential', 'app/network-error', 'PRISMA_VALIDATION', 'UNCLASSIFIED',
   'UNAUTHENTICATED', 'RATE_LIMITED', 'VALIDATION_FAILED', 'EXPORT_TOO_LARGE', 'P1001', 'P1008', 'P2002', 'P2024', 'P2028',
+  'REQUEST_REJECTED', 'PROCESSING_FAILED', 'NO_RISK', 'BELOW_THRESHOLD', 'ALERTS_DISABLED', 'CONTACT_MISSING', 'CONTACT_CHANGED',
+  'NOTIFY_DISABLED', 'CONTACT_ADDRESS_MISSING', 'CONSENT_MISSING', 'CONSENT_WITHDRAWN',
+  'CONTACT_LOOKUP_FAILED', 'CONSENT_CHECK_FAILED', 'DISPATCH_FAILED',
   // Emergency email delivery outcomes
   'EMAIL_NOT_CONFIGURED', 'EMAIL_AUTH_INVALID', 'EMAIL_AUTH_UNAVAILABLE', 'EMAIL_REJECTED', 'EMAIL_RATE_LIMITED', 'EMAIL_TIMEOUT', 'EMAIL_NETWORK_ERROR', 'EMAIL_DELIVERY_FAILED'
 ]);
@@ -18,7 +21,7 @@ const allowedEvents = new Set([
   'data export completed', 'data export denied', 'data export too large', 'data export rate limited', 'data export failed',
   'recommendation run created', 'recommendation selected', 'recommendation history cleared', 'recommendation retention purge',
   'http request',
-  'email provider check', 'emergency alert delivery failed'
+  'emergency alert skipped', 'emergency alert accepted', 'emergency audit failed', 'email provider check', 'emergency alert delivery failed'
 ]);
 const allowedMethods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD']);
 const allowedTriggers = new Set(['startup', 'endpoint']);
