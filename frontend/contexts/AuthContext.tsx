@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, useSyncExternal
 import { usePathname } from 'next/navigation';
 import { createUserWithEmailAndPassword, onIdTokenChanged, signInWithEmailAndPassword, signOut as firebaseSignOut, type User } from 'firebase/auth';
 import { browserAuth, authMessage, errorCode, sendVerification, unavailable } from '@/lib/firebaseClient';
+import { googleLogin, googleOnly } from '@/lib/googleAuth';
 import { accountAction, confirmIdentity } from '@/lib/accountAuth';
 import { api, backendLoginRequiredEvent } from '@/lib/api';
 import { recommendations } from '@/lib/recommendations';
@@ -17,6 +18,8 @@ type Result = Promise<{ error?: string }>;
 type Status = 'loading' | 'signedOut' | 'unverified' | 'incomplete' | 'unavailable' | 'ready';
 interface AuthContextType {
   demo: boolean;
+  googleOnly: boolean;
+  signInGoogle: () => Result;
   user: AuthUser | null;
   profile: UserProfile | null;
   loading: boolean;
@@ -132,6 +135,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, [user?.id]);
 
+  async function signInGoogle() {
+    try {
+      const { user: identity } = await googleLogin(browserAuth());
+      if (!identity.emailVerified) {
+        await firebaseSignOut(browserAuth());
+        return { error: 'Please choose a verified Google account.' };
+      }
+      // onIdTokenChanged owns the single /me lookup and profile gate.
+      return {};
+    } catch (error) {
+      switch (errorCode(error)) {
+        case 'auth/popup-closed-by-user':
+        case 'auth/cancelled-popup-request': return {};
+        case 'auth/popup-blocked': return { error: 'Allow pop-ups for this site and try again.' };
+        case 'auth/account-exists-with-different-credential':
+          return { error: 'Please use your original sign-in method.' };
+        default: return { error: unavailable };
+      }
+    }
+  }
+
   async function signIn(email: string, password: string) {
     try {
       clearSuggestions();
@@ -202,7 +226,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return <AuthContext.Provider value={{
     user, demo, profile, status, loading: !demo && status === 'loading',
-    signIn, signUp, completeProfile, signOut, updateProfile, deleteAccount, deleteAllData: deleteAccount,
+    googleOnly: !!account && !!current.current && googleOnly(current.current),
+    signInGoogle, signIn, signUp, completeProfile, signOut, updateProfile, deleteAccount, deleteAllData: deleteAccount,
   }}>{children}</AuthContext.Provider>;
 }
 

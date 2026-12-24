@@ -6,6 +6,7 @@ import { validateNewPassword, PASSWORD_MIN_LENGTH, NAME_MAX_LENGTH } from '@/lib
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
+import { GoogleButton } from '@/components/auth/GoogleButton';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,16 +22,16 @@ export default function SignUpPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string>('');
-  const { signUp, user } = useAuth();
+  const { signUp, user, status } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
 
   // Redirect if already authenticated (FIXED: moved to useEffect)
   useEffect(() => {
-    if (user) {
-      router.push('/');
-    }
-  }, [user, router]);
+    if (status === 'incomplete' || (user && window.location.search)) {
+      router.replace('/auth/login' + window.location.search);
+    } else if (user) router.replace('/');
+  }, [user, status, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,10 +94,11 @@ export default function SignUpPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="pb-6">
+          <GoogleButton busy={isLoading} setBusy={setIsLoading} setError={setError} />
           <form onSubmit={handleSubmit} className="space-y-5">
-            {error && (
+            {(error || status === 'unavailable') && (
               <div className="p-4 text-sm text-on-error-container bg-error-container border border-error rounded-xl">
-                {error}
+                {error || 'Service unavailable. Please try again.'}
               </div>
             )}
             <div className="space-y-2">

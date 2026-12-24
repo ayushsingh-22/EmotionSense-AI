@@ -5,7 +5,6 @@ export const metadata: Metadata = { title: "Privacy policy", robots: { index: fa
 export default function PrivacyPage() {
   return (
     <div className="mx-auto w-full max-w-3xl rounded-xl border bg-card p-5 sm:p-10">
-      <p className="text-sm font-semibold uppercase tracking-wide text-primary">Draft — review before publishing</p>
       <h1 className="mt-3 text-4xl font-bold tracking-tight">Privacy policy</h1>
       <p className="mt-4 leading-7">This draft explains how MindHaven handles information when you use its website and app. The operator, contact address, retention periods and deployed service providers must be confirmed before publication.</p>
       <div className="mt-10 space-y-9 leading-7">

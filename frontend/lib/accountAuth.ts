@@ -1,11 +1,13 @@
 import { EmailAuthProvider, getIdToken, reauthenticateWithCredential, type User } from 'firebase/auth';
+import { googleOnly, confirmGoogle } from './googleAuth';
 import { browserAuth, unavailable } from './firebaseClient';
 
 export async function confirmIdentity(password: string) {
   const auth = browserAuth();
   const user = auth.currentUser;
   if (!user?.email || !user.emailVerified) throw new Error(unavailable);
-  await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+  if (googleOnly(user)) await confirmGoogle(user);
+  else await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
   if (auth.currentUser !== user) throw new Error(unavailable);
   return user;
 }

@@ -8,7 +8,7 @@ import { authMessage, browserAuth } from '@/lib/firebaseClient';
 import { PasswordChecklist } from '@/components/auth/PasswordChecklist';
 import { validateNewPassword, PASSWORD_MIN_LENGTH } from '@/lib/passwordPolicy';
 export default function ChangePasswordPage() {
-  const { demo, user, signOut } = useAuth();
+  const { demo, user, signOut, googleOnly } = useAuth();
   const [currentPassword, setCurrent] = useState(''),
     [newPassword, setNew] = useState(''),
     [message, setMessage] = useState(''),
@@ -64,7 +64,8 @@ export default function ChangePasswordPage() {
   }
   return (
     <div className="auth-panel">
-      <h1 className="text-2xl font-semibold">Change password</h1>
+      <h1 className="text-2xl font-semibold">{googleOnly ? 'Account security' : 'Change password'}</h1>
+      {googleOnly ? <p className="mt-2">You sign in with Google. Manage your password in your Google Account.</p> : <>
       <p className="mt-2">
         {demo
           ? 'Use any test values. Never enter your real password.'
@@ -106,7 +107,7 @@ export default function ChangePasswordPage() {
         >
           Change password
         </button>
-      </form>
+      </form></>}
       {!demo && <button type="button" className="mt-4 underline" disabled={busy} onClick={logoutAll}>Sign out on all devices</button>}
       {message && <p role="status">{message}</p>}
     </div>

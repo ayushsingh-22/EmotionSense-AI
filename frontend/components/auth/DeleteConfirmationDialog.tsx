@@ -1,5 +1,6 @@
 'use client';
 
+import { useAuth } from '@/contexts/AuthContext';
 import { inDemo } from '@/lib/demoSession';
 import { useState } from 'react';
 import {
@@ -32,12 +33,13 @@ export function DeleteAccountDialog({
   isLoading = false,
 }: DeleteAccountDialogProps) {
   const [confirmText, setConfirmText] = useState('');
+  const { googleOnly } = useAuth();
   const [password, setPassword] = useState('');
   const [confirmEmail, setConfirmEmail] = useState('');
   
   const isConfirmValid = 
     confirmText.toLowerCase() === 'delete my account' && 
-    confirmEmail.toLowerCase() === userEmail.toLowerCase() && password.length > 0;
+    confirmEmail.toLowerCase() === userEmail.toLowerCase() && (googleOnly || password.length > 0);
 
   const handleConfirm = async () => {
     if (!isConfirmValid) return;
@@ -120,7 +122,7 @@ export function DeleteAccountDialog({
                   />
                 </div>
               </div>
-              <div><Label htmlFor="confirm-password">{inDemo() ? "Enter any test password to exit the demo" : "Password"}</Label><Input id="confirm-password" type="password" autoComplete={inDemo() ? "off" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} /></div>
+              {googleOnly ? <p>Confirm your identity with Google to continue.</p> : <div><Label htmlFor="confirm-password">{inDemo() ? "Enter any test password to exit the demo" : "Password"}</Label><Input id="confirm-password" type="password" autoComplete={inDemo() ? "off" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} /></div>}
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -165,9 +167,10 @@ export function DeleteDataDialog({
   isLoading = false,
 }: DeleteDataDialogProps) {
   const [confirmText, setConfirmText] = useState('');
+  const { googleOnly } = useAuth();
   const [password, setPassword] = useState('');
   
-  const isConfirmValid = confirmText.toLowerCase() === 'delete all data' && password.length > 0;
+  const isConfirmValid = confirmText.toLowerCase() === 'delete all data' && (googleOnly || password.length > 0);
 
   const handleConfirm = async () => {
     if (!isConfirmValid) return;
@@ -232,7 +235,7 @@ export function DeleteDataDialog({
                   disabled={isLoading}
                 />
               </div>
-              <div><Label htmlFor="confirm-password">{inDemo() ? "Enter any test password to exit the demo" : "Password"}</Label><Input id="confirm-password" type="password" autoComplete={inDemo() ? "off" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} /></div>
+              {googleOnly ? <p>Confirm your identity with Google to continue.</p> : <div><Label htmlFor="confirm-password">{inDemo() ? "Enter any test password to exit the demo" : "Password"}</Label><Input id="confirm-password" type="password" autoComplete={inDemo() ? "off" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} /></div>}
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>

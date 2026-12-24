@@ -86,7 +86,7 @@ export function createFirebaseIdentity({ db, auth, transactionOptions }) {
       // Admin verifies the signature, issuer and audience against the pinned project.
       const token = await auth.verifyIdToken(match[1], true);
       const now = Math.floor(Date.now() / 1000);
-      if (!token.uid || token.uid !== token.sub || token.firebase?.sign_in_provider !== 'password' ||
+      if (!token.uid || token.uid !== token.sub || !['password', 'google.com'].includes(token.firebase?.sign_in_provider) ||
           token.firebase.tenant || typeof token.email !== 'string' || !token.email.trim() ||
           ![token.exp, token.iat, token.auth_time].every(Number.isSafeInteger) ||
           token.exp <= now || token.iat > now + 30 || token.auth_time > now + 30) return invalid(res);

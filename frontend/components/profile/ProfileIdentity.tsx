@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 export function ProfileIdentity({ settings = false }: { settings?: boolean }) {
-  const { profile, user, updateProfile } = useAuth();
+  const { profile, user, updateProfile, googleOnly } = useAuth();
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -63,7 +63,7 @@ export function ProfileIdentity({ settings = false }: { settings?: boolean }) {
         )}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-sm font-medium text-primary">
           <Link href="/auth/change-password" className="inline-flex min-h-11 items-center gap-2 hover:underline">
-            <KeyRound size={17} aria-hidden="true" /> Change password
+            <KeyRound size={17} aria-hidden="true" /> {googleOnly ? 'Account security' : 'Change password'}
           </Link>
           <Link href={settings ? '/profile' : '/settings'} className="inline-flex min-h-11 items-center gap-1 hover:underline">
             {settings ? 'Full profile' : 'Settings'} <ChevronRight size={17} aria-hidden="true" />
