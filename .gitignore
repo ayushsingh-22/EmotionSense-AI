@@ -73,6 +73,8 @@ frontend/build/
 *.pem
 *.tsbuildinfo
 next-env.d.ts
+/.agents/skills/security-audit/
+
 # Development-only media fixtures
 frontend/public/media/audio/development-tone.wav
 frontend/public/media/images/development-pixel.png
